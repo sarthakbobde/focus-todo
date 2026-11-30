@@ -8,3 +8,6 @@ createRoot(document.getElementById('root')!).render(
     <App />
   </StrictMode>,
 )
+
+// Ask the browser not to evict our IndexedDB under storage pressure (it may ignore this).
+navigator.storage?.persist?.()
