@@ -1,0 +1,17 @@
+:root { font-family: system-ui, sans-serif; color: #1c1c1e; }
+body { margin: 0; background: #f6f6f7; }
+main { max-width: 480px; margin: 0 auto; padding: 16px; }
+button, input, select { font: inherit; padding: 6px 10px; border-radius: 6px; border: 1px solid #ccc; background: #fff; }
+button { cursor: pointer; }
+.timer { text-align: center; color: #fff; border-radius: 16px; padding: 24px; background: #e5484d; transition: background .3s; }
+.timer.short { background: #30a46c; } .timer.long { background: #3e63dd; }
+.time { font-size: 4rem; font-variant-numeric: tabular-nums; font-weight: 700; }
+.controls { display: flex; gap: 8px; justify-content: center; }
+nav { display: flex; gap: 8px; margin: 16px 0; } nav button.on { background: #1c1c1e; color: #fff; }
+.row { display: flex; gap: 8px; margin-bottom: 8px; } .row input:first-child { flex: 1; min-width: 0; }
+ul { list-style: none; padding: 0; } li { display: flex; gap: 8px; align-items: center; padding: 8px; background: #fff; border-radius: 8px; margin-bottom: 6px; }
+li .title { flex: 1; cursor: pointer; } li.active { outline: 2px solid #e5484d; } li.completed .title { text-decoration: line-through; opacity: .5; }
+.bars { display: flex; gap: 6px; height: 120px; align-items: flex-end; } .bar { flex: 1; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; font-size: 12px; }
+.bar div { width: 100%; background: #e5484d; border-radius: 4px 4px 0 0; min-height: 2px; }
+.settings { display: grid; gap: 8px; } .settings label { display: flex; justify-content: space-between; align-items: center; }
+.account { display: grid; gap: 8px; padding-bottom: 12px; border-bottom: 1px solid #ddd; } .account .err { color: #c00; margin: 0; }
