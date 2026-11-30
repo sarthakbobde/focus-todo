@@ -5,13 +5,21 @@ An offline-first Pomodoro timer and task manager (PWA) with cross-device sync, r
 - **Client** (`src/`): React + TypeScript + Vite. State is local first (IndexedDB), so the app works offline and syncs when it can.
 - **Server** (`server/`): Fastify. Stores each user's records and serves the PWA from the same origin. SQLite for development, Postgres for production.
 
-## Run it
+## Run it on your machine
+
+Needs **Node 22.13 or newer** (the dev database uses Node's built-in SQLite) and git.
 
 ```bash
-npm install && (cd server && npm install)
-(cd server && npm run dev)      # API on :8787 (SQLite file ./focus.db)
-npm run dev                     # PWA on :5173
+git clone https://github.com/sarthakbobde/focus-todo.git
+cd focus-todo
+npm install && npm --prefix server install
+npm run app
 ```
+
+Open **http://localhost:8787**. That one process serves the app and the API, and your data is stored in `server/focus.db`.
+Chrome and Edge offer to *install* it from the address bar (a PWA with its own window), which also works offline.
+
+For development with hot reload, run `npm --prefix server run dev` in one terminal and `npm run dev` in another, and open http://localhost:5173.
 
 Checks: `npm run typecheck && npm test`, `(cd server && npm test)`, and `npm run e2e` (real browser, production server).
 Run the server suite against Postgres too with `TEST_DATABASE_URL=postgresql://... npm test` in `server/`.

@@ -12,7 +12,8 @@
     "typecheck": "tsc -b && tsc -p extension/tsconfig.json --noEmit",
     "e2e": "scripts/e2e.sh",
     "ext:build": "tsc -p extension/tsconfig.json && node extension/build.mjs",
-    "ext:e2e": "scripts/ext-e2e.sh"
+    "ext:e2e": "scripts/ext-e2e.sh",
+    "app": "npm run build && npm --prefix server run dev"
   },
   "dependencies": {
     "exceljs": "^4.4.0",
@@ -34,5 +35,8 @@
     "typescript": "~7.0.2",
     "vite": "^8.4.0",
     "vitest": "^5.1.2"
+  },
+  "engines": {
+    "node": ">=22.13"
   }
 }

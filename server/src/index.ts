@@ -1,3 +1,5 @@
+import { existsSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
 import { sendNotification } from 'web-push'
 import { buildApp } from './app.js'
 import { deliverDuePush, type PushSender } from './push.js'
@@ -18,11 +20,18 @@ const vapid = process.env.VAPID_PUBLIC_KEY && process.env.VAPID_PRIVATE_KEY
   ? { publicKey: process.env.VAPID_PUBLIC_KEY, privateKey: process.env.VAPID_PRIVATE_KEY, subject: process.env.VAPID_SUBJECT ?? 'mailto:admin@example.com' }
   : null
 
+// Development conveniences (never applied in production, where both must be set explicitly):
+//  * accept the Vite dev server (http://localhost:5173) as a browser origin
+//  * if the app has been built (`npm run build` in the repo root), serve it, so ONE process on ONE port is the whole app
+const builtApp = fileURLToPath(new URL('../../dist', import.meta.url))
+const staticDir = process.env.STATIC_DIR ?? (!prod && existsSync(`${builtApp}/index.html`) ? builtApp : undefined)
+const corsOrigin = process.env.CORS_ORIGIN ?? (!prod ? 'http://localhost:5173' : undefined)
+
 const app = await buildApp(repo, {
   push: vapid ? { publicKey: vapid.publicKey } : undefined,
   jwtSecret: secret ?? 'dev-only-secret',
-  corsOrigin: process.env.CORS_ORIGIN,
-  staticDir: process.env.STATIC_DIR,
+  corsOrigin,
+  staticDir,
   secureCookies: prod,
   trustProxy: process.env.TRUST_PROXY === '1',
   accessTtlSeconds: Number(process.env.ACCESS_TTL_SECONDS) || undefined, // default 15 min; tests shorten it
