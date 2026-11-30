@@ -1,4 +1,6 @@
+import { sendNotification } from 'web-push'
 import { buildApp } from './app.js'
+import { deliverDuePush, type PushSender } from './push.js'
 import { postgresRepo } from './postgres.js'
 import { sqliteRepo } from './sqlite.js'
 
@@ -11,7 +13,13 @@ const repo = process.env.DATABASE_URL
   ? postgresRepo(process.env.DATABASE_URL, { max: Number(process.env.PG_POOL_MAX ?? 10) })
   : sqliteRepo(process.env.DB_PATH ?? 'focus.db')
 
+// Web Push is optional: set VAPID_PUBLIC_KEY / VAPID_PRIVATE_KEY (generate with `npx web-push generate-vapid-keys`).
+const vapid = process.env.VAPID_PUBLIC_KEY && process.env.VAPID_PRIVATE_KEY
+  ? { publicKey: process.env.VAPID_PUBLIC_KEY, privateKey: process.env.VAPID_PRIVATE_KEY, subject: process.env.VAPID_SUBJECT ?? 'mailto:admin@example.com' }
+  : null
+
 const app = await buildApp(repo, {
+  push: vapid ? { publicKey: vapid.publicKey } : undefined,
   jwtSecret: secret ?? 'dev-only-secret',
   corsOrigin: process.env.CORS_ORIGIN,
   staticDir: process.env.STATIC_DIR,
@@ -34,9 +42,19 @@ const housekeeping = async () => {
 const timer = setInterval(housekeeping, 24 * 3600_000)
 timer.unref()
 
+// Push scheduler: every few seconds deliver the notifications that are due. Claiming is atomic, so running
+// several app instances is safe (each job goes to exactly one).
+let pushTimer: NodeJS.Timeout | undefined
+if (vapid) {
+  const send: PushSender = (sub, payload) =>
+    sendNotification({ endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } }, JSON.stringify(payload), { TTL: 120, vapidDetails: vapid }).then(() => undefined)
+  pushTimer = setInterval(() => { deliverDuePush(repo, send, Date.now(), app.log).catch((e) => app.log.error(e, 'push scheduler')) }, 5000)
+  pushTimer.unref()
+}
+
 // Graceful shutdown: stop accepting, finish in-flight requests, close the DB.
 for (const sig of ['SIGTERM', 'SIGINT'] as const) {
-  process.on(sig, async () => { clearInterval(timer); await app.close(); await repo.close(); process.exit(0) })
+  process.on(sig, async () => { clearInterval(timer); if (pushTimer) clearInterval(pushTimer); await app.close(); await repo.close(); process.exit(0) })
 }
 
 await app.listen({ port: Number(process.env.PORT ?? 8787), host: '0.0.0.0' })

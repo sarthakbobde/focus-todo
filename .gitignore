@@ -28,3 +28,4 @@ dist-ssr
 *.db
 *.db-*
 dist
+extension/dist

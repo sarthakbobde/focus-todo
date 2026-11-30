@@ -26,6 +26,9 @@ export interface SyncResult { cursor: number; hasMore: boolean; changes: Change[
 // it may have missed deletions, so it must do a full resync.
 export interface ResyncRequired { resync: true }
 
+export interface PushSub { endpoint: string; p256dh: string; auth: string }
+export interface DuePush { userId: string; title: string; body: string }
+
 export interface RefreshRecord { tokenHash: string; userId: string; familyId: string; expiresAt: number }
 
 // The whole persistence surface. server logic never touches SQL; swapping the database means
@@ -44,6 +47,15 @@ export interface Repo {
   revokeFamily(familyId: string): Promise<void>
   revokeUser(userId: string): Promise<void>
   purgeExpiredRefresh(now: number): Promise<number>
+
+  // Web Push. A subscription is a browser's push endpoint; a job is "notify this user at time T" (one per user+key).
+  savePushSub(userId: string, sub: PushSub): Promise<void>
+  deletePushSub(endpoint: string): Promise<void>
+  listPushSubs(userId: string): Promise<PushSub[]>
+  schedulePush(userId: string, key: string, fireAt: number, title: string, body: string): Promise<void> // replaces
+  cancelPush(userId: string, key: string): Promise<void>
+  /** Atomically removes and returns jobs due at `now`. At-most-once: safe with several server instances. */
+  claimDuePush(now: number, limit: number): Promise<DuePush[]>
 
   ping(): Promise<void>
   close(): Promise<void>

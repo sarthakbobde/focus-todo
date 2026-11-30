@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react'
-import { Account } from './components/Account'
+import { Account, PushToggle } from './components/Account'
+import { startExtensionBridge } from './extensionBridge'
+import { startPushScheduling } from './push'
 import { startSync } from './sync'
 import { Reports } from './components/reports/Reports'
 import { Tasks } from './components/Tasks'
@@ -20,7 +22,11 @@ export default function App() {
   const [tab, setTab] = useState<'tasks' | 'stats' | 'settings'>('tasks')
   const { settings, updateSettings, goals, setDailyGoal } = useStore()
   const goal = goals.find((g) => g.id === 'daily' && !g.deleted)
-  useEffect(() => (hydrated ? startSync() : undefined), [hydrated])
+  useEffect(() => {
+    if (!hydrated) return
+    const stopSync = startSync(), stopPush = startPushScheduling(), stopBridge = startExtensionBridge()
+    return () => { stopSync(); stopPush(); stopBridge() }
+  }, [hydrated])
   if (!hydrated) return null
   return (
     <main>
@@ -35,6 +41,7 @@ export default function App() {
       {tab === 'settings' && (
         <section className="settings">
           <Account />
+          <PushToggle />
           {(['focusMin', 'shortMin', 'longMin', 'longEvery'] as const).map((k) => (
             <label key={k}>{k}
               <input type="number" min={1} value={settings[k]} onChange={(e) => updateSettings({ [k]: Math.max(1, +e.target.value || 1) })} />

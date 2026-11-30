@@ -34,6 +34,7 @@ Put a TLS-terminating reverse proxy in front. Refresh cookies are `Secure`, so t
 | `TOMBSTONE_DAYS` | `90` | How long deletion records are kept. |
 | `ACCESS_TTL_SECONDS` | `900` | Access token lifetime. |
 | `PG_POOL_MAX` | `10` | Postgres pool size. |
+| `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` | unset | Enable background notifications. Generate with `cd server && node -e "console.log(require('web-push').generateVAPIDKeys())"`. `VAPID_SUBJECT` (a `mailto:` address) is recommended. |
 
 ## How sync works
 
@@ -50,8 +51,39 @@ Put a TLS-terminating reverse proxy in front. Refresh cookies are `Secure`, so t
 Access token (15 min, in memory only) plus a rotating refresh token in an httpOnly, SameSite=Strict, `Secure` cookie scoped to `/auth`.
 Reusing a spent refresh token after a short grace window revokes the whole session. Refresh tokens are stored hashed.
 
+## Background notifications (Web Push)
+
+A running countdown schedules a job on the server (`PUT /push/schedule`, cancelled on pause/reset). A scheduler delivers it when
+due, so the alert arrives even with the app closed. Jobs are claimed atomically (`DELETE ... RETURNING`, `SKIP LOCKED` on
+Postgres): delivery is at-most-once and safe with several instances. The server only accepts HTTPS endpoints on real browser
+push-service hosts, because it POSTs to whatever endpoint a client registers (SSRF). Push needs HTTPS in production.
+
+## Site blocker (Chrome extension, optional)
+
+A PWA cannot block other sites, so `extension/` is a small Manifest V3 extension.
+
+```bash
+npm run ext:build          # -> extension/dist, load it unpacked in chrome://extensions
+```
+
+Open its options page, enter your Focus Todo address and the sites to block, and click Save. Chrome then asks for access to
+exactly those sites and your app (nothing is granted at install). While a *focus* session runs, top-level navigations to those
+sites are redirected to a "Stay focused" page. Breaks, idle time and background requests are never blocked.
+
+The PWA announces a short lease ("focusing until T", renewed every 20 s) and the extension unblocks by itself when it lapses,
+so closing the tab can never leave sites blocked. The extension accepts leases only from your configured app origin and caps
+them at 10 minutes. `npm run ext:e2e` tests all of this in a real browser.
+
+## Performance
+
+Reports are computed on the client. With 50,000 sessions (about 7 years of heavy use) the whole Reports page takes ~260 ms cold;
+this is guarded by a test. (It was 63 s before caching `Intl.DateTimeFormat` and per-session day keys.) On the server a
+single small instance handled ~900 sync requests/s on Postgres in `npm run load` (shared CPU, indicative only).
+
 ## Not done yet
 
 - Schema migrations use `CREATE TABLE IF NOT EXISTS`. Adopt a migration tool before the first schema change in production.
 - No email verification or password reset.
-- Web Push notifications (see the plan, phase 6).
+- Real push delivery and the extension's permission prompt are verified only up to what a headless browser allows (see `e2e/push-sw.cjs`).
+- Extension is not packaged for the Chrome Web Store (needs icons, a store listing and review).
+- Per-record IndexedDB tables (Dexie) if histories grow far beyond what one JSON blob handles well.
