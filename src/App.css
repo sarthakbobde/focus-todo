@@ -39,3 +39,13 @@ li .title { flex: 1; cursor: pointer; } li.active { outline: 2px solid #e5484d; 
   .card, li { background: #26262b; } .seg { border-color: #44444c; } .seg button.on, nav button.on { background: #ececec; color: #17171a; }
   .heat.l0 { fill: #34343a; } .donut-empty { stroke: #34343a; } .meter { background: #34343a; } .eff th, .eff td { border-color: #34343a; }
 }
+
+/* ---- phase 4 ---- */
+.modes { margin-bottom: 8px; } .modes button { background: transparent; color: #fff; border-color: rgba(255,255,255,.5); } .modes button.on { background: #fff; color: #1c1c1e; }
+.timer .mode { opacity: .9; }
+.chips { display: flex; gap: 6px; flex-wrap: wrap; margin: 8px 0; } .chips button { border-radius: 999px; padding: 4px 12px; font-size: 13px; }
+.chips button.on { background: #1c1c1e; color: #fff; } .chips button.warn { border-color: #c0392b; }
+.badge { background: #e5484d; color: #fff; border-radius: 999px; padding: 0 6px; font-size: 11px; margin-left: 2px; }
+.prio { font-weight: 700; } .prio.p1 { color: #3e63dd; } .prio.p2 { color: #f5a524; } .prio.p3 { color: #e5484d; }
+.count.late { color: #c0392b; font-weight: 600; }
+@media (prefers-color-scheme: dark) { .chips button.on { background: #ececec; color: #17171a; } }

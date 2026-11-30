@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import type { Db } from './db.js'
 
-export const KINDS = ['task', 'project', 'session', 'goal'] as const
+export const KINDS = ['task', 'project', 'session', 'goal', 'timer', 'prefs'] as const
 
 // Client clocks are untrusted. A device with a wrong clock must not be able to win every
 // future conflict, so timestamps are capped at server-now + tolerance.
