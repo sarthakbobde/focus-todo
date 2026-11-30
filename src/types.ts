@@ -1,5 +1,7 @@
-export type Mode = 'focus' | 'short' | 'long'
-export type Kind = 'task' | 'project' | 'session' | 'goal'
+export type Mode = 'focus' | 'short' | 'long' | 'stopwatch'
+// 'timer' and 'prefs' are single-record kinds (ids 'current' / 'main') that carry the running timer and synced settings.
+export type Kind = 'task' | 'project' | 'session' | 'goal' | 'timer' | 'prefs'
+export type Repeat = 'none' | 'daily' | 'weekly' | 'monthly'
 
 // Every synced record carries updatedAt (for last-write-wins) and a soft-delete flag.
 interface Synced { updatedAt: number; deleted?: boolean }
@@ -13,6 +15,7 @@ export interface Task extends Synced {
   estimate: number // planned pomodoros
   priority: 0 | 1 | 2 | 3 // 0 = none
   dueDate: string | null // 'YYYY-MM-DD' calendar date in the user's time zone (not a timestamp)
+  repeat?: Repeat // recurring: completing it creates the next occurrence
   completed: boolean
   completedAt: number | null // needed for "tasks completed per day" reports
   createdAt: number
@@ -41,5 +44,7 @@ export interface Settings {
   longMin: number
   longEvery: number
   autoStartNext: boolean
+  alarm: boolean // play a sound when a session ends
+  noise: 'off' | 'white' | 'brown' // ambient noise while focusing
   timeZone: string // IANA zone; "today"/"this week" in reports are computed in this zone
 }

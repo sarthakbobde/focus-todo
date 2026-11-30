@@ -5,6 +5,8 @@ import {
 } from '../../reports/compute'
 import { useStore } from '../../store'
 import { addDays, dayKey } from '../../time'
+import { buildSheets } from '../../export/build'
+import { downloadCsv, downloadXlsx } from '../../export/download'
 import { BarChart, Donut, Heatmap, PALETTE, TimelineChart } from './charts'
 
 type Preset = '7d' | '30d' | '90d' | '365d' | 'all' | 'custom'
@@ -17,7 +19,7 @@ function Delta({ cur, prev }: { cur: number; prev: number }) {
   return <small className={`delta ${d >= 0 ? 'up' : 'down'}`}>{d >= 0 ? '▲' : '▼'} {Math.abs(Math.round(d))}%</small>
 }
 
-export function Reports({ onExport }: { onExport?: (range: DayRange, projectId: string) => void }) {
+export function Reports() {
   const sessions = useStore((s) => s.sessions)
   const tasks = useStore((s) => s.tasks)
   const projects = useStore((s) => s.projects)
@@ -30,6 +32,18 @@ export function Reports({ onExport }: { onExport?: (range: DayRange, projectId: 
   const [dist, setDist] = useState<'project' | 'task'>('project')
   const today = dayKey(Date.now(), tz)
   const [tlDay, setTlDay] = useState(today)
+
+  const [exporting, setExporting] = useState(false)
+  const [exportErr, setExportErr] = useState('')
+  const runExport = async (kind: 'xlsx' | 'csv') => {
+    setExporting(true); setExportErr('')
+    try {
+      const sheets = buildSheets({ data, tz, range, projectId, goal, today })
+      if (kind === 'csv') downloadCsv(sheets, range)
+      else await downloadXlsx(sheets, range)
+    } catch (e) { setExportErr(`Export failed: ${(e as Error).message}`) }
+    finally { setExporting(false) }
+  }
 
   const heatRef = useRef<HTMLDivElement>(null)
   useEffect(() => { const el = heatRef.current; if (el) el.scrollLeft = el.scrollWidth }, []) // open on the most recent weeks
@@ -78,8 +92,10 @@ export function Reports({ onExport }: { onExport?: (range: DayRange, projectId: 
         <div className="seg">
           {PRESETS.map((p) => <button key={p} className={preset === p ? 'on' : ''} onClick={() => setPreset(p)}>{p}</button>)}
         </div>
-        {onExport && <button onClick={() => onExport(range, projectId)}>Export Excel</button>}
+        <button disabled={exporting} onClick={() => runExport('xlsx')}>{exporting ? 'Exporting…' : 'Export Excel'}</button>
+        <button disabled={exporting} onClick={() => runExport('csv')}>CSV</button>
       </div>
+      {exportErr && <p className="err" role="alert">{exportErr}</p>}
       {preset === 'custom' && (
         <div className="row">
           <input type="date" value={custom.from} onChange={(e) => setCustom({ ...custom, from: e.target.value })} aria-label="From" />

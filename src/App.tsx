@@ -54,6 +54,12 @@ export default function App() {
               {[...new Set([settings.timeZone, ...Intl.supportedValuesOf('timeZone')])].map((z) => <option key={z}>{z}</option>)}
             </select>
           </label>
+          <label>Ambient noise
+            <select value={settings.noise} onChange={(e) => updateSettings({ noise: e.target.value as 'off' | 'white' | 'brown' })}>
+              <option value="off">Off</option><option value="white">White</option><option value="brown">Brown</option>
+            </select>
+          </label>
+          <label><input type="checkbox" checked={settings.alarm} onChange={(e) => updateSettings({ alarm: e.target.checked })} /> Alarm sound</label>
           <label><input type="checkbox" checked={settings.autoStartNext} onChange={(e) => updateSettings({ autoStartNext: e.target.checked })} /> Auto-start next</label>
         </section>
       )}

@@ -1,6 +1,5 @@
 import { API, useAuth } from './auth'
-import { findRecord, type RemoteChange, useStore } from './store'
-import type { Kind } from './types'
+import { type RemoteChange, serialize, useStore } from './store'
 
 let inFlight: Promise<void> | null = null
 let again = false
@@ -33,12 +32,10 @@ async function runOnce() {
       const sent: { key: string; updatedAt: number }[] = []
       const changes: RemoteChange[] = []
       for (const key of keys) {
-        const rec = findRecord(st, key)
-        if (!rec) continue
-        const kind = key.split(':')[0] as Kind
-        const { id, updatedAt, deleted, ...data } = rec as typeof rec & { deleted?: boolean }
-        changes.push({ kind, id, data, updatedAt, deleted: !!deleted })
-        sent.push({ key, updatedAt })
+        const change = serialize(st, key)
+        if (!change) continue
+        changes.push(change)
+        sent.push({ key, updatedAt: change.updatedAt })
       }
 
       const res = await fetch(`${API}/sync`, {

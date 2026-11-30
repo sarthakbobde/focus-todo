@@ -23,3 +23,14 @@ export function lastDays(n: number, now: number, timeZone: string): string[] {
 
 export const weekdayLabel = (key: string) =>
   new Date(`${key}T12:00:00Z`).toLocaleDateString(undefined, { weekday: 'short', timeZone: 'UTC' })
+
+// Next occurrence of a recurring task. Monthly clamps to the end of shorter months
+// (Jan 31 -> Feb 28), and keeps the original day-of-month where possible only from the due date itself.
+export function nextDue(due: string, repeat: 'daily' | 'weekly' | 'monthly'): string {
+  if (repeat === 'daily') return addDays(due, 1)
+  if (repeat === 'weekly') return addDays(due, 7)
+  const y = +due.slice(0, 4), m = +due.slice(5, 7), d = +due.slice(8, 10)
+  const ny = m === 12 ? y + 1 : y, nm = m === 12 ? 1 : m + 1
+  const last = new Date(Date.UTC(ny, nm, 0)).getUTCDate()
+  return `${ny}-${String(nm).padStart(2, '0')}-${String(Math.min(d, last)).padStart(2, '0')}`
+}

@@ -1,25 +1,34 @@
 import { create } from 'zustand'
 import { createJSONStorage, persist } from 'zustand/middleware'
 import { appStorage } from './storage'
-import { defaultTimeZone } from './time'
-import type { Goal, Kind, Mode, Project, Session, Settings, Task } from './types'
+import { dayKey, defaultTimeZone, nextDue } from './time'
+import type { Goal, Kind, Mode, Project, Repeat, Session, Settings, Task } from './types'
 
 export interface RemoteChange { kind: Kind; id: string; data: Record<string, unknown>; updatedAt: number; deleted: boolean }
 
 const uid = () => crypto.randomUUID()
 
 const DEFAULTS: Settings = {
-  focusMin: 25, shortMin: 5, longMin: 15, longEvery: 4, autoStartNext: false, timeZone: defaultTimeZone(),
+  focusMin: 25, shortMin: 5, longMin: 15, longEvery: 4, autoStartNext: false, alarm: true, noise: 'off',
+  timeZone: defaultTimeZone(),
 }
 const INBOX: Project = { id: 'inbox', name: 'Inbox', updatedAt: 0 } // built in on every device, never synced
 
-// A focus block abandoned before this much time is noise (misclicks), not a session.
-const MIN_ABANDONED_MS = 60_000
+// A focus block abandoned (or a stopwatch finished) before this much time is noise, not a session.
+const MIN_SESSION_MS = 60_000
 
 export const modeMs = (mode: Mode, s: Settings) =>
-  (mode === 'focus' ? s.focusMin : mode === 'short' ? s.shortMin : s.longMin) * 60_000
+  mode === 'stopwatch' ? 0 : (mode === 'focus' ? s.focusMin : mode === 'short' ? s.shortMin : s.longMin) * 60_000
 
-export interface NewTask { title: string; projectId: string | null; estimate: number; priority?: Task['priority']; dueDate?: string | null }
+export interface NewTask {
+  title: string; projectId: string | null; estimate: number
+  priority?: Task['priority']; dueDate?: string | null; repeat?: Repeat
+}
+
+// Timer fields that travel between devices as one record (kind 'timer', id 'current').
+const TIMER_FIELDS = ['mode', 'status', 'endsAt', 'remainingMs', 'startedAt', 'resumedAt', 'focusCount', 'activeTaskId'] as const
+// Settings that sync (kind 'prefs'). timeZone is deliberately per-device: it describes where the device is.
+const PREF_FIELDS = ['focusMin', 'shortMin', 'longMin', 'longEvery', 'autoStartNext', 'alarm', 'noise'] as const
 
 interface State {
   projects: Project[]
@@ -27,16 +36,20 @@ interface State {
   sessions: Session[]
   goals: Goal[]
   settings: Settings
-  activeTaskId: string | null
 
-  // Timer: we store *timestamps*, not a ticking counter. Remaining time is derived
-  // from the clock, so it survives tab throttling, reloads and (later) multi-device sync.
+  // Timer: we store *timestamps*, not a ticking counter. Remaining time is derived from the clock,
+  // so it survives tab throttling and reloads, and can be shared with another device.
+  activeTaskId: string | null
   mode: Mode
   status: 'idle' | 'running' | 'paused'
-  endsAt: number | null // when running
-  remainingMs: number // when idle/paused
-  startedAt: number | null // when the current focus block began (for stats)
+  endsAt: number | null // countdown modes, while running
+  // Countdown modes: time left while idle/paused. Stopwatch: elapsed time banked before the current run.
+  remainingMs: number
+  resumedAt: number | null // stopwatch only: when the current run segment began
+  startedAt: number | null // when the current focus block began (identifies the session)
   focusCount: number // focus blocks completed in total; drives the long-break cadence
+  timerUpdatedAt: number
+  prefsUpdatedAt: number
 
   // Sync bookkeeping. `dirty` = records changed locally and not yet acknowledged by the server.
   cursor: number
@@ -54,6 +67,7 @@ interface State {
   setDailyGoal: (metric: Goal['metric'], target: number) => void
   updateSettings: (p: Partial<Settings>) => void
 
+  setMode: (m: 'focus' | 'stopwatch') => void
   start: () => void
   pause: () => void
   reset: () => void
@@ -62,6 +76,15 @@ interface State {
 }
 
 type Set = (p: Partial<State> | ((s: State) => Partial<State>)) => void
+
+// Every timer transition stamps the timer record so other devices can pick it up (LWW).
+const touchTimer = (s: State): Partial<State> => ({
+  timerUpdatedAt: bump(s.timerUpdatedAt),
+  dirty: { ...s.dirty, 'timer:current': true },
+})
+
+export const elapsedMs = (s: Pick<State, 'status' | 'remainingMs' | 'resumedAt'>, now: number) =>
+  s.remainingMs + (s.status === 'running' && s.resumedAt ? now - s.resumedAt : 0)
 
 export const useStore = create<State>()(
   persist(
@@ -76,8 +99,11 @@ export const useStore = create<State>()(
       status: 'idle',
       endsAt: null,
       remainingMs: DEFAULTS.focusMin * 60_000,
+      resumedAt: null,
       startedAt: null,
       focusCount: 0,
+      timerUpdatedAt: 0,
+      prefsUpdatedAt: 0,
       cursor: 0,
       dirty: {},
 
@@ -86,11 +112,11 @@ export const useStore = create<State>()(
           const p: Project = { id: uid(), name, updatedAt: Date.now() }
           return { projects: [...s.projects, p], dirty: { ...s.dirty, [`project:${p.id}`]: true } }
         }),
-      addTask: ({ title, projectId, estimate, priority = 0, dueDate = null }) =>
+      addTask: ({ title, projectId, estimate, priority = 0, dueDate = null, repeat = 'none' }) =>
         set((s) => {
           const now = Date.now()
           const t: Task = {
-            id: uid(), title, projectId, estimate, priority, dueDate,
+            id: uid(), title, projectId, estimate, priority, dueDate, repeat,
             completed: false, completedAt: null, createdAt: now, updatedAt: now,
           }
           return { tasks: [...s.tasks, t], dirty: { ...s.dirty, [`task:${t.id}`]: true } }
@@ -98,23 +124,34 @@ export const useStore = create<State>()(
       toggleTask: (id) =>
         set((s) => {
           const now = Date.now()
-          return {
-            tasks: s.tasks.map((t) =>
-              t.id === id
-                ? { ...t, completed: !t.completed, completedAt: t.completed ? null : now, updatedAt: bump(t.updatedAt) }
-                : t,
-            ),
-            dirty: { ...s.dirty, [`task:${id}`]: true },
+          const cur = s.tasks.find((t) => t.id === id)
+          if (!cur) return {}
+          const completing = !cur.completed
+          let tasks = s.tasks.map((t) =>
+            t.id === id ? { ...t, completed: completing, completedAt: completing ? now : null, updatedAt: bump(t.updatedAt) } : t,
+          )
+          const dirty: Record<string, true> = { ...s.dirty, [`task:${id}`]: true }
+
+          // Recurring: completing creates the next occurrence. Its id is derived from (task, due date), so two
+          // devices completing the same task offline produce the same record instead of two duplicates.
+          if (completing && cur.repeat && cur.repeat !== 'none' && cur.dueDate) {
+            const due = nextDue(cur.dueDate, cur.repeat)
+            const nid = `${cur.id.split(':next:')[0]}:next:${due}`
+            if (!tasks.some((t) => t.id === nid)) {
+              tasks = [...tasks, { ...cur, id: nid, dueDate: due, completed: false, completedAt: null, createdAt: now, updatedAt: now }]
+              dirty[`task:${nid}`] = true
+            }
           }
+          return { tasks, dirty }
         }),
       // Soft delete: the tombstone must sync so other devices delete it too.
       removeTask: (id) =>
         set((s) => ({
           tasks: s.tasks.map((t) => (t.id === id ? { ...t, deleted: true, updatedAt: bump(t.updatedAt) } : t)),
           dirty: { ...s.dirty, [`task:${id}`]: true },
-          activeTaskId: s.activeTaskId === id ? null : s.activeTaskId,
+          ...(s.activeTaskId === id ? { activeTaskId: null, ...touchTimer(s) } : {}),
         })),
-      setActiveTask: (id) => set({ activeTaskId: id }),
+      setActiveTask: (id) => set((s) => ({ activeTaskId: id, ...touchTimer(s) })),
       setDailyGoal: (metric, target) =>
         set((s) => {
           const prev = s.goals.find((g) => g.id === 'daily')
@@ -124,26 +161,44 @@ export const useStore = create<State>()(
 
       applyRemote: (changes, cursor) =>
         set((s) => {
-          const lists: Record<Kind, { id: string; updatedAt: number }[]> = {
+          const lists: Record<'task' | 'project' | 'session' | 'goal', { id: string; updatedAt: number }[]> = {
             task: [...s.tasks], project: [...s.projects], session: [...s.sessions], goal: [...s.goals],
           }
+          let extra: Partial<State> = {}
           for (const c of changes) {
-            const list = lists[c.kind]
+            const key = `${c.kind}:${c.id}`
+            // Dirty local edit: keep it unless the server copy is newer (LWW). Clean local copy: the server is
+            // the source of truth, which also adopts the server's clamped timestamp for records we just pushed.
+            const skip = (local: number) => (s.dirty[key] ? local >= c.updatedAt : local === c.updatedAt)
+
+            if (c.kind === 'timer') {
+              if (skip(s.timerUpdatedAt)) continue
+              const d = c.data as Partial<State>
+              extra = { ...extra, ...pick(d, TIMER_FIELDS), timerUpdatedAt: c.updatedAt }
+              continue
+            }
+            if (c.kind === 'prefs') {
+              if (skip(s.prefsUpdatedAt)) continue
+              extra = { ...extra, settings: { ...s.settings, ...pick(c.data as Partial<Settings>, PREF_FIELDS) }, prefsUpdatedAt: c.updatedAt }
+              continue
+            }
+            const list = lists[c.kind as keyof typeof lists]
             if (!list) continue // unknown kind from a newer server: ignore rather than crash
             const i = list.findIndex((r) => r.id === c.id)
-            if (i >= 0) {
-              // Dirty local edit: keep it unless the server copy is newer (LWW).
-              // Clean local copy: the server is the source of truth. This also adopts the
-              // server's clamped timestamp for records we just pushed, so devices cannot diverge.
-              if (s.dirty[`${c.kind}:${c.id}`] ? list[i].updatedAt >= c.updatedAt : list[i].updatedAt === c.updatedAt) continue
-            }
+            if (i >= 0 && skip(list[i].updatedAt)) continue
             const rec = { ...c.data, id: c.id, updatedAt: c.updatedAt, deleted: c.deleted }
             if (i >= 0) list[i] = rec
             else list.push(rec)
           }
+          // Synced timer lengths must also refresh an idle countdown, exactly as editing them locally does.
+          const fin = { mode: s.mode, status: s.status, ...pick(extra, ['mode', 'status']) } as Pick<State, 'mode' | 'status'>
+          const settings = (extra.settings ?? s.settings) as Settings
+          if (extra.settings && fin.status === 'idle' && fin.mode !== 'stopwatch' && !('remainingMs' in extra)) {
+            extra = { ...extra, remainingMs: modeMs(fin.mode, settings) }
+          }
           return {
             tasks: lists.task as Task[], projects: lists.project as Project[],
-            sessions: lists.session as Session[], goals: lists.goal as Goal[], cursor,
+            sessions: lists.session as Session[], goals: lists.goal as Goal[], ...extra, cursor,
           }
         }),
       // Clear dirty only if the record has not been edited again while the request was in flight.
@@ -163,46 +218,67 @@ export const useStore = create<State>()(
           s.sessions.forEach((x) => (dirty[`session:${x.id}`] = true))
           s.goals.forEach((g) => (dirty[`goal:${g.id}`] = true))
           s.projects.forEach((p) => p.id !== 'inbox' && (dirty[`project:${p.id}`] = true))
+          if (s.timerUpdatedAt > 0) dirty['timer:current'] = true
+          if (s.prefsUpdatedAt > 0) dirty['prefs:main'] = true
           return { dirty, cursor: 0 }
         }),
       // Called on logout so the next account never inherits this account's data.
       resetData: () =>
-        set({ tasks: [], sessions: [], goals: [], projects: [INBOX], dirty: {}, cursor: 0, activeTaskId: null }),
+        set({
+          tasks: [], sessions: [], goals: [], projects: [INBOX], dirty: {}, cursor: 0, activeTaskId: null,
+          timerUpdatedAt: 0, prefsUpdatedAt: 0, mode: 'focus', status: 'idle', endsAt: null, resumedAt: null, startedAt: null,
+          remainingMs: DEFAULTS.focusMin * 60_000, focusCount: 0,
+        }),
 
       updateSettings: (p) =>
         set((s) => {
           const settings = { ...s.settings, ...p }
-          return { settings, ...(s.status === 'idle' ? { remainingMs: modeMs(s.mode, settings) } : {}) }
+          const synced = Object.keys(p).some((k) => k !== 'timeZone')
+          return {
+            settings,
+            ...(s.status === 'idle' && s.mode !== 'stopwatch' ? { remainingMs: modeMs(s.mode, settings) } : {}),
+            ...(synced ? { prefsUpdatedAt: bump(s.prefsUpdatedAt), dirty: { ...s.dirty, 'prefs:main': true } } : {}),
+          }
         }),
 
+      setMode: (m) => {
+        const s = get()
+        if (s.status !== 'idle') return // switching mid-session would silently discard it
+        set({ mode: m, remainingMs: modeMs(m, s.settings), endsAt: null, resumedAt: null, startedAt: null, ...touchTimer(s) })
+      },
       start: () => {
-        const { status, remainingMs, mode, startedAt } = get()
-        if (status === 'running') return
+        const s = get()
+        if (s.status === 'running') return
         const now = Date.now()
         set({
           status: 'running',
-          endsAt: now + remainingMs,
-          startedAt: mode === 'focus' ? (startedAt ?? now) : null,
+          endsAt: s.mode === 'stopwatch' ? null : now + s.remainingMs,
+          resumedAt: s.mode === 'stopwatch' ? now : null,
+          startedAt: s.mode === 'focus' || s.mode === 'stopwatch' ? (s.startedAt ?? now) : null,
+          ...touchTimer(s),
         })
       },
       pause: () => {
-        const { status, endsAt } = get()
-        if (status !== 'running' || endsAt == null) return
-        set({ status: 'paused', endsAt: null, remainingMs: Math.max(0, endsAt - Date.now()) })
+        const s = get()
+        if (s.status !== 'running') return
+        const now = Date.now()
+        if (s.mode === 'stopwatch') set({ status: 'paused', resumedAt: null, remainingMs: elapsedMs(s, now), ...touchTimer(s) })
+        else if (s.endsAt != null) set({ status: 'paused', endsAt: null, remainingMs: Math.max(0, s.endsAt - now), ...touchTimer(s) })
       },
       reset: () => {
         const s = get()
         set({
           ...abandonPatch(s),
-          status: 'idle', endsAt: null, startedAt: null, remainingMs: modeMs(s.mode, s.settings),
+          status: 'idle', endsAt: null, resumedAt: null, startedAt: null, remainingMs: modeMs(s.mode, s.settings),
+          ...touchTimer({ ...s, ...abandonPatch(s) } as State),
         })
       },
-      skip: () => advance(set, get, false),
+      skip: () => (get().mode === 'stopwatch' ? get().reset() : advance(set, get, false)),
       complete: () => advance(set, get, true),
     }),
     {
       name: 'focus-todo-v1',
-      version: 3,
+      version: 4,
       storage: createJSONStorage(() => appStorage),
       migrate: (old, version) => migrate(old as Record<string, any>, version) as unknown as State,
       // Persisted state from older versions may lack newer settings keys: layer it over the defaults.
@@ -213,6 +289,12 @@ export const useStore = create<State>()(
     },
   ),
 )
+
+function pick<T extends object>(o: T, keys: readonly string[]): Partial<T> {
+  const out: Record<string, unknown> = {}
+  for (const k of keys) if (k in o) out[k] = (o as Record<string, unknown>)[k]
+  return out as Partial<T>
+}
 
 export function migrate(old: Record<string, any>, version: number) {
   let s = old
@@ -239,6 +321,10 @@ export function migrate(old: Record<string, any>, version: number) {
       settings: { ...s.settings, timeZone: s.settings?.timeZone ?? defaultTimeZone() },
     }
   }
+  if (version < 4) {
+    // v4: synced timer + prefs, recurring tasks, stopwatch. New settings keys come from merge() defaults.
+    s = { ...s, resumedAt: null, timerUpdatedAt: 0, prefsUpdatedAt: 0, tasks: (s.tasks ?? []).map((t: any) => ({ repeat: 'none', ...t })) }
+  }
   return s
 }
 
@@ -248,27 +334,42 @@ function abandonPatch(s: State): Partial<State> {
   if (s.mode !== 'focus' || s.status === 'idle' || s.startedAt == null) return {}
   const left = s.status === 'running' && s.endsAt ? Math.max(0, s.endsAt - Date.now()) : s.remainingMs
   const elapsed = modeMs('focus', s.settings) - left
-  if (elapsed < MIN_ABANDONED_MS) return {}
+  if (elapsed < MIN_SESSION_MS) return {}
   const session: Session = {
-    id: uid(), taskId: s.activeTaskId, startedAt: s.startedAt, durationMs: elapsed,
+    id: `focus-${s.startedAt}-x`, taskId: s.activeTaskId, startedAt: s.startedAt, durationMs: elapsed,
     status: 'abandoned', updatedAt: s.startedAt,
   }
-  return { sessions: [...s.sessions, session], dirty: { ...s.dirty, [`session:${session.id}`]: true } }
+  return { sessions: [...s.sessions.filter((x) => x.id !== session.id), session], dirty: { ...s.dirty, [`session:${session.id}`]: true } }
 }
 
 function advance(set: Set, get: () => State, record: boolean) {
   const s = get()
+  const now = Date.now()
+
+  // Stopwatch: "complete" = Finish. Log the elapsed time as a session and go back to idle (no breaks).
+  if (s.mode === 'stopwatch') {
+    const elapsed = elapsedMs(s, now)
+    let patch: Partial<State> = {}
+    if (record && s.startedAt != null && elapsed >= MIN_SESSION_MS) {
+      const session: Session = { id: `focus-${s.startedAt}`, taskId: s.activeTaskId, startedAt: s.startedAt, durationMs: elapsed, status: 'completed', updatedAt: s.startedAt }
+      patch = { sessions: [...s.sessions.filter((x) => x.id !== session.id), session], dirty: { ...s.dirty, [`session:${session.id}`]: true } }
+    }
+    set({ ...patch, status: 'idle', endsAt: null, resumedAt: null, startedAt: null, remainingMs: 0, ...touchTimer({ ...s, ...patch } as State) })
+    return
+  }
+
   let { focusCount } = s
   let patch: Partial<State> = {}
 
   if (s.mode === 'focus' && record) {
     focusCount += 1
-    const started = s.startedAt ?? Date.now()
+    const started = s.startedAt ?? now
+    // Deterministic id: if two devices both see the shared timer run out, they write the SAME session, not two.
     const session: Session = {
-      id: uid(), taskId: s.activeTaskId, startedAt: started, durationMs: modeMs('focus', s.settings),
+      id: `focus-${started}`, taskId: s.activeTaskId, startedAt: started, durationMs: modeMs('focus', s.settings),
       status: 'completed', updatedAt: started,
     }
-    patch = { sessions: [...s.sessions, session], dirty: { ...s.dirty, [`session:${session.id}`]: true } }
+    patch = { sessions: [...s.sessions.filter((x) => x.id !== session.id), session], dirty: { ...s.dirty, [`session:${session.id}`]: true } }
   } else if (s.mode === 'focus') {
     patch = abandonPatch(s) // skipped mid-focus
   }
@@ -284,9 +385,12 @@ function advance(set: Set, get: () => State, record: boolean) {
     focusCount,
     mode: next,
     status: auto ? 'running' : 'idle',
-    endsAt: auto ? Date.now() + ms : null,
+    // Chain from the previous end so two devices auto-starting compute the same next window.
+    endsAt: auto ? (s.endsAt ?? now) + ms : null,
+    resumedAt: null,
     remainingMs: ms,
-    startedAt: auto && next === 'focus' ? Date.now() : null,
+    startedAt: auto && next === 'focus' ? (s.endsAt ?? now) : null,
+    ...touchTimer({ ...s, ...patch } as State),
   })
 }
 
@@ -294,8 +398,26 @@ function advance(set: Set, get: () => State, record: boolean) {
 // (or the device clock stepped backwards), otherwise LWW could drop the second edit.
 const bump = (prev: number) => Math.max(Date.now(), prev + 1)
 
-export function findRecord(s: Pick<State, 'tasks' | 'projects' | 'sessions' | 'goals'>, key: string) {
-  const [kind, id] = key.split(':')
+type Syncable = Pick<State, 'tasks' | 'projects' | 'sessions' | 'goals' | 'timerUpdatedAt' | 'prefsUpdatedAt'>
+
+export function findRecord(s: Syncable, key: string) {
+  const kind = key.slice(0, key.indexOf(':'))
+  if (kind === 'timer') return { id: 'current', updatedAt: s.timerUpdatedAt }
+  if (kind === 'prefs') return { id: 'main', updatedAt: s.prefsUpdatedAt }
   const list = kind === 'task' ? s.tasks : kind === 'project' ? s.projects : kind === 'goal' ? s.goals : s.sessions
-  return (list as { id: string; updatedAt: number }[]).find((r) => r.id === id)
+  const rid = key.slice(kind.length + 1) // ids may themselves contain ':' (recurring tasks)
+  return (list as { id: string; updatedAt: number }[]).find((r) => r.id === rid)
 }
+
+// What goes over the wire for a dirty key.
+export function serialize(s: State, key: string): RemoteChange | null {
+  const kind = key.split(':')[0] as Kind
+  const rec = findRecord(s, key)
+  if (!rec) return null
+  if (kind === 'timer') return { kind, id: 'current', data: pick(s as unknown as Record<string, unknown>, TIMER_FIELDS), updatedAt: s.timerUpdatedAt, deleted: false }
+  if (kind === 'prefs') return { kind, id: 'main', data: pick(s.settings as unknown as Record<string, unknown>, PREF_FIELDS), updatedAt: s.prefsUpdatedAt, deleted: false }
+  const { id, updatedAt, deleted, ...data } = rec as typeof rec & { deleted?: boolean }
+  return { kind, id, data, updatedAt, deleted: !!deleted }
+}
+
+export const todayKey = (tz: string) => dayKey(Date.now(), tz)
