@@ -1,5 +1,5 @@
 import pg from 'pg'
-import { type Change, MAX_CLOCK_SKEW_MS, PULL_LIMIT, type Repo, type ResyncRequired, type SyncResult, dedupe } from './repo.js'
+import { type Change, type PushSub, MAX_CLOCK_SKEW_MS, PULL_LIMIT, type Repo, type ResyncRequired, type SyncResult, dedupe } from './repo.js'
 
 // Postgres differences that matter:
 //  * Many requests run concurrently, so correctness comes from the per-user row lock (SELECT ... FOR UPDATE):
@@ -27,7 +27,16 @@ export function postgresRepo(connectionString: string, opts: { max?: number } = 
         token_hash TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, family_id TEXT NOT NULL,
         expires_at BIGINT NOT NULL, used_at BIGINT
       );
-      CREATE INDEX IF NOT EXISTS refresh_family ON refresh_tokens(family_id);`)
+      CREATE INDEX IF NOT EXISTS refresh_family ON refresh_tokens(family_id);
+      CREATE TABLE IF NOT EXISTS push_subs (
+        endpoint TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, p256dh TEXT NOT NULL, auth TEXT NOT NULL
+      );
+      CREATE INDEX IF NOT EXISTS push_subs_user ON push_subs(user_id);
+      CREATE TABLE IF NOT EXISTS push_jobs (
+        user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, key TEXT NOT NULL, fire_at BIGINT NOT NULL, title TEXT NOT NULL, body TEXT NOT NULL,
+        PRIMARY KEY (user_id, key)
+      );
+      CREATE INDEX IF NOT EXISTS push_jobs_due ON push_jobs(fire_at);`)
   })())
   const q = async <T extends pg.QueryResultRow = any>(text: string, params?: unknown[]) => { await init(); return pool.query<T>(text, params) }
   const num = (v: unknown) => Number(v) // BIGINT comes back as string; our values fit safely in a double
@@ -106,8 +115,26 @@ export function postgresRepo(connectionString: string, opts: { max?: number } = 
     async revokeUser(u) { await q('DELETE FROM refresh_tokens WHERE user_id=$1', [u]) },
     async purgeExpiredRefresh(now) { return (await q('DELETE FROM refresh_tokens WHERE expires_at < $1', [now])).rowCount ?? 0 },
 
+    async savePushSub(userId, sub) {
+      await q(`INSERT INTO push_subs (endpoint,user_id,p256dh,auth) VALUES ($1,$2,$3,$4)
+        ON CONFLICT (endpoint) DO UPDATE SET user_id=EXCLUDED.user_id, p256dh=EXCLUDED.p256dh, auth=EXCLUDED.auth`, [sub.endpoint, userId, sub.p256dh, sub.auth])
+    },
+    async deletePushSub(endpoint) { await q('DELETE FROM push_subs WHERE endpoint=$1', [endpoint]) },
+    async listPushSubs(userId) { return (await q('SELECT endpoint,p256dh,auth FROM push_subs WHERE user_id=$1', [userId])).rows as PushSub[] },
+    async schedulePush(userId, key, fireAt, title, body) {
+      await q(`INSERT INTO push_jobs (user_id,key,fire_at,title,body) VALUES ($1,$2,$3,$4,$5)
+        ON CONFLICT (user_id,key) DO UPDATE SET fire_at=EXCLUDED.fire_at, title=EXCLUDED.title, body=EXCLUDED.body`, [userId, key, fireAt, title, body])
+    },
+    async cancelPush(userId, key) { await q('DELETE FROM push_jobs WHERE user_id=$1 AND key=$2', [userId, key]) },
+    // SKIP LOCKED: several app instances can run the scheduler at once and each job is claimed by exactly one.
+    async claimDuePush(now, limit) {
+      const r = await q(`DELETE FROM push_jobs WHERE (user_id,key) IN (
+          SELECT user_id,key FROM push_jobs WHERE fire_at <= $1 ORDER BY fire_at LIMIT $2 FOR UPDATE SKIP LOCKED) RETURNING user_id,title,body`, [now, limit])
+      return r.rows.map((x) => ({ userId: x.user_id, title: x.title, body: x.body }))
+    },
+
     async ping() { await q('SELECT 1') },
     async close() { await pool.end() },
-    async reset() { await q('TRUNCATE refresh_tokens, records, users CASCADE') },
+    async reset() { await q('TRUNCATE push_jobs, push_subs, refresh_tokens, records, users CASCADE') },
   }
 }

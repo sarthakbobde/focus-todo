@@ -1,5 +1,5 @@
 import { DatabaseSync } from 'node:sqlite'
-import { type Change, MAX_CLOCK_SKEW_MS, PULL_LIMIT, type RefreshRecord, type Repo, type ResyncRequired, type SyncResult, dedupe } from './repo.js'
+import { type Change, type PushSub, MAX_CLOCK_SKEW_MS, PULL_LIMIT, type RefreshRecord, type Repo, type ResyncRequired, type SyncResult, dedupe } from './repo.js'
 
 // node:sqlite is synchronous, so each method below runs to completion without yielding: BEGIN IMMEDIATE
 // ... COMMIT can never interleave with another request. Fine for dev, tests and small single-node deploys.
@@ -25,6 +25,15 @@ export function sqliteRepo(path = ':memory:'): Repo {
       expires_at INTEGER NOT NULL, used_at INTEGER
     );
     CREATE INDEX IF NOT EXISTS refresh_family ON refresh_tokens(family_id);
+    CREATE TABLE IF NOT EXISTS push_subs (
+      endpoint TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id), p256dh TEXT NOT NULL, auth TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS push_subs_user ON push_subs(user_id);
+    CREATE TABLE IF NOT EXISTS push_jobs (
+      user_id TEXT NOT NULL REFERENCES users(id), key TEXT NOT NULL, fire_at INTEGER NOT NULL, title TEXT NOT NULL, body TEXT NOT NULL,
+      PRIMARY KEY (user_id, key)
+    );
+    CREATE INDEX IF NOT EXISTS push_jobs_due ON push_jobs(fire_at);
   `)
 
   return {
@@ -94,9 +103,28 @@ export function sqliteRepo(path = ':memory:'): Repo {
     async revokeUser(u) { db.prepare('DELETE FROM refresh_tokens WHERE user_id=?').run(u) },
     async purgeExpiredRefresh(now) { return Number(db.prepare('DELETE FROM refresh_tokens WHERE expires_at < ?').run(now).changes) },
 
+    async savePushSub(userId, sub) {
+      db.prepare(`INSERT INTO push_subs (endpoint,user_id,p256dh,auth) VALUES (?,?,?,?)
+        ON CONFLICT (endpoint) DO UPDATE SET user_id=excluded.user_id, p256dh=excluded.p256dh, auth=excluded.auth`).run(sub.endpoint, userId, sub.p256dh, sub.auth)
+    },
+    async deletePushSub(endpoint) { db.prepare('DELETE FROM push_subs WHERE endpoint=?').run(endpoint) },
+    async listPushSubs(userId) {
+      return (db.prepare('SELECT endpoint,p256dh,auth FROM push_subs WHERE user_id=?').all(userId) as unknown as PushSub[]).map((r) => ({ endpoint: r.endpoint, p256dh: r.p256dh, auth: r.auth }))
+    },
+    async schedulePush(userId, key, fireAt, title, body) {
+      db.prepare(`INSERT INTO push_jobs (user_id,key,fire_at,title,body) VALUES (?,?,?,?,?)
+        ON CONFLICT (user_id,key) DO UPDATE SET fire_at=excluded.fire_at, title=excluded.title, body=excluded.body`).run(userId, key, fireAt, title, body)
+    },
+    async cancelPush(userId, key) { db.prepare('DELETE FROM push_jobs WHERE user_id=? AND key=?').run(userId, key) },
+    async claimDuePush(now, limit) {
+      const rows = db.prepare(`DELETE FROM push_jobs WHERE rowid IN (SELECT rowid FROM push_jobs WHERE fire_at <= ? ORDER BY fire_at LIMIT ?)
+        RETURNING user_id, title, body`).all(now, limit) as { user_id: string; title: string; body: string }[]
+      return rows.map((r) => ({ userId: r.user_id, title: r.title, body: r.body }))
+    },
+
     async ping() { db.prepare('SELECT 1').get() },
     async close() { db.close() },
-    async reset() { db.exec('DELETE FROM refresh_tokens; DELETE FROM records; DELETE FROM users;') },
+    async reset() { db.exec('DELETE FROM push_jobs; DELETE FROM push_subs; DELETE FROM refresh_tokens; DELETE FROM records; DELETE FROM users;') },
   }
 }
 export type { RefreshRecord }

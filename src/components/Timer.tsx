@@ -29,7 +29,7 @@ export function Timer() {
     if (!stopwatch && status === 'running' && endsAt && now >= endsAt) {
       if (settings.alarm) playAlarm()
       if ('Notification' in window && Notification.permission === 'granted') {
-        new Notification(mode === 'focus' ? 'Focus session done!' : 'Break over!')
+        new Notification(mode === 'focus' ? 'Focus session done!' : 'Break over!', { tag: 'timer' }) // same tag as the push notification: one alert, not two
       }
       complete()
     }

@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { disablePush, enablePush, getPushState, type PushState } from '../push'
 import { authenticate, logout, useAuth } from '../auth'
 import { useStore } from '../store'
 import { syncNow } from '../sync'
@@ -51,5 +52,35 @@ export function Account() {
       {err && <p className="err">{err}</p>}
       <div className="row"><button>Sign in</button><button type="button" onClick={() => submit('register')}>Register</button></div>
     </form>
+  )
+}
+
+const PUSH_TEXT: Record<PushState, string> = {
+  unsupported: 'This browser cannot receive background notifications.',
+  'signed-out': 'Sign in to get a notification when a session ends, even with the app closed.',
+  denied: 'Notifications are blocked for this site in your browser settings.',
+  off: 'Notify me when a session ends, even with the app closed',
+  on: 'Notifications on: you will be alerted even when the app is closed',
+}
+
+export function PushToggle() {
+  const signedIn = useAuth((s) => s.signedIn)
+  const [state, setState] = useState<PushState>('signed-out')
+  const [err, setErr] = useState('')
+  useEffect(() => { void getPushState().then(setState) }, [signedIn])
+
+  const toggle = async () => {
+    setErr('')
+    try { if (state === 'on') await disablePush(); else await enablePush() } catch (e) {
+      setErr((e as Error).message === 'push_not_configured' ? 'The server has no push keys configured.' : 'Could not change notification settings.')
+    }
+    setState(await getPushState())
+  }
+  const usable = state === 'on' || state === 'off'
+  return (
+    <div className="account">
+      <label><input type="checkbox" checked={state === 'on'} disabled={!usable} onChange={toggle} /> {PUSH_TEXT[state]}</label>
+      {err && <p className="err" role="alert">{err}</p>}
+    </div>
   )
 }

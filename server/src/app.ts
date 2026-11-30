@@ -10,6 +10,7 @@ import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { promisify } from 'node:util'
 import { z } from 'zod'
+import { MAX_SCHEDULE_AHEAD_MS, MAX_SUBS_PER_USER, endpointAllowed, scheduleSchema, subscribeSchema, type PushSender } from './push.js'
 import { type Repo, syncRequestSchema } from './repo.js'
 
 const scrypt = promisify(scryptCb) as (pw: string, salt: Buffer, len: number) => Promise<Buffer>
@@ -37,6 +38,7 @@ export interface AppOptions {
   accessTtlSeconds?: number
   refreshTtlDays?: number
   refreshGraceMs?: number
+  push?: { publicKey: string; extraHosts?: string[] } // Web Push configured (VAPID public key); delivery is run by the scheduler
   syncRatePerMin?: number // per user; default 240 (4/s is far above a real client, which syncs every 1.5s at most)
 }
 
@@ -147,6 +149,35 @@ export async function buildApp(repo: Repo, o: AppOptions) {
     return res
   })
 
+  // ---- Web Push: lets a timer notification arrive even when the app is closed ----
+  const authed = { onRequest: [(r: FastifyRequest) => r.jwtVerify()] }
+  const uid = (r: FastifyRequest) => (r.user as { sub: string }).sub
+  app.get('/push/key', authed, async (_req, reply) => (o.push ? { publicKey: o.push.publicKey } : reply.code(404).send({ error: 'push_not_configured' })))
+  app.post('/push/subscribe', authed, async (req, reply) => {
+    if (!o.push) return reply.code(404).send({ error: 'push_not_configured' })
+    const body = subscribeSchema.safeParse(req.body)
+    if (!body.success || !endpointAllowed(body.data.endpoint, o.push.extraHosts)) return reply.code(400).send({ error: 'invalid_subscription' })
+    if ((await repo.listPushSubs(uid(req))).length >= MAX_SUBS_PER_USER) return reply.code(429).send({ error: 'too_many_subscriptions' })
+    await repo.savePushSub(uid(req), { endpoint: body.data.endpoint, p256dh: body.data.keys.p256dh, auth: body.data.keys.auth })
+    return reply.code(204).send()
+  })
+  app.post('/push/unsubscribe', authed, async (req, reply) => {
+    const ep = (req.body as { endpoint?: unknown } | null)?.endpoint
+    if (typeof ep !== 'string') return reply.code(400).send({ error: 'invalid_input' })
+    // Only remove the caller's own subscription.
+    if ((await repo.listPushSubs(uid(req))).some((s) => s.endpoint === ep)) await repo.deletePushSub(ep)
+    return reply.code(204).send()
+  })
+  app.put('/push/schedule', authed, async (req, reply) => {
+    if (!o.push) return reply.code(404).send({ error: 'push_not_configured' })
+    const body = scheduleSchema.safeParse(req.body)
+    const now = Date.now()
+    if (!body.success || body.data.fireAt > now + MAX_SCHEDULE_AHEAD_MS || body.data.fireAt < now - 60_000) return reply.code(400).send({ error: 'invalid_input' })
+    await repo.schedulePush(uid(req), 'timer', body.data.fireAt, body.data.title, body.data.body)
+    return reply.code(204).send()
+  })
+  app.delete('/push/schedule', authed, async (req, reply) => { await repo.cancelPush(uid(req), 'timer'); return reply.code(204).send() })
+
   // Serve the built PWA from the same origin. Hashed assets are immutable; the shell and service worker must revalidate.
   if (o.staticDir && existsSync(join(o.staticDir, 'index.html'))) {
     await app.register(fastifyStatic, {
@@ -156,7 +187,7 @@ export async function buildApp(repo: Repo, o: AppOptions) {
       },
     })
     app.setNotFoundHandler((req, reply) => {
-      if (req.method === 'GET' && !req.url.startsWith('/auth') && !req.url.startsWith('/sync')) return reply.header('Cache-Control', 'no-cache').sendFile('index.html')
+      if (req.method === 'GET' && !['/auth', '/sync', '/push', '/health'].some((p) => req.url.startsWith(p))) return reply.header('Cache-Control', 'no-cache').sendFile('index.html')
       return reply.code(404).send({ error: 'not_found' })
     })
   }

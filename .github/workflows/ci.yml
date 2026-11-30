@@ -61,6 +61,7 @@ jobs:
         working-directory: server
       - run: npm install --no-save playwright && npx playwright install --with-deps chromium
       - run: npm run e2e
+      - run: npm run ext:e2e
 
   docker:
     runs-on: ubuntu-latest

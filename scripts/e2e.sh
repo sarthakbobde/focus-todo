@@ -7,11 +7,16 @@ cd "$(dirname "$0")/.."
 PORT="${PORT:-8791}"
 npm run build >/dev/null
 TMP="$(mktemp -d)"
+# Throwaway VAPID keys so the server enables its Web Push endpoints.
+VAPID="$(cd server && node -e "const k=require('web-push').generateVAPIDKeys();console.log(k.publicKey+' '+k.privateKey)")"
+VAPID_PUBLIC="${VAPID% *}"; VAPID_PRIVATE="${VAPID#* }"
 # Own process group, so cleanup also kills the node child that npx spawns (killing only the wrapper leaks the server).
 setsid bash -c "cd server && NODE_ENV=production JWT_SECRET=e2e-secret-e2e-secret-e2e-secret-123 PORT=$PORT \
-    STATIC_DIR=$PWD/dist ACCESS_TTL_SECONDS=3 DB_PATH=$TMP/e2e.db exec npx tsx src/index.ts" >"$TMP/server.log" 2>&1 &
+    STATIC_DIR=$PWD/dist ACCESS_TTL_SECONDS=3 DB_PATH=$TMP/e2e.db VAPID_PUBLIC_KEY=$VAPID_PUBLIC VAPID_PRIVATE_KEY=$VAPID_PRIVATE exec npx tsx src/index.ts" >"$TMP/server.log" 2>&1 &
 SERVER_PID=$!
 trap 'kill -- -$SERVER_PID 2>/dev/null || true; pkill -f "tsx.*src/index.ts" 2>/dev/null || true; rm -rf "$TMP"' EXIT
 if curl -sf "http://localhost:$PORT/health" >/dev/null 2>&1 && ! kill -0 $SERVER_PID 2>/dev/null; then echo "port $PORT already in use" >&2; exit 1; fi
 for i in $(seq 1 40); do curl -sf "http://localhost:$PORT/health" >/dev/null && break || sleep 0.25; done
-BASE_URL="http://localhost:$PORT" ACCESS_TTL_SECONDS=3 EXPECT_SECURE=1 node e2e/two-devices.cjs || { echo '--- server log ---'; tail -20 "$TMP/server.log"; exit 1; }
+export BASE_URL="http://localhost:$PORT"
+ACCESS_TTL_SECONDS=3 EXPECT_SECURE=1 node e2e/two-devices.cjs || { echo '--- server log ---'; tail -20 "$TMP/server.log"; exit 1; }
+node e2e/push-sw.cjs || { echo '--- server log ---'; tail -20 "$TMP/server.log"; exit 1; }

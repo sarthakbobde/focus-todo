@@ -9,8 +9,11 @@
     "lint": "oxlint",
     "preview": "vite preview",
     "test": "vitest run",
-    "typecheck": "tsc -b",
-    "e2e": "scripts/e2e.sh"
+    "typecheck": "tsc -b && tsc -p extension/tsconfig.json --noEmit",
+    "e2e": "scripts/e2e.sh",
+    "ext:build": "tsc -p extension/tsconfig.json && node extension/build.mjs",
+    "ext:e2e": "scripts/ext-e2e.sh",
+    "app": "npm run build && npm --prefix server run dev"
   },
   "dependencies": {
     "exceljs": "^4.4.0",
@@ -18,9 +21,12 @@
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "vite-plugin-pwa": "^2.0.0",
+    "workbox-core": "^7.4.1",
+    "workbox-precaching": "^7.4.1",
     "zustand": "^5.1.0"
   },
   "devDependencies": {
+    "@types/chrome": "^0.3.9",
     "@types/node": "^26.6.6",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
@@ -29,5 +35,8 @@
     "typescript": "~7.0.2",
     "vite": "^8.4.0",
     "vitest": "^5.1.2"
+  },
+  "engines": {
+    "node": ">=22.13"
   }
 }
