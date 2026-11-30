@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { authenticate, useAuth } from '../auth'
+import { authenticate, logout, useAuth } from '../auth'
 import { useStore } from '../store'
 import { syncNow } from '../sync'
 
@@ -9,7 +9,7 @@ const ERR: Record<string, string> = {
 }
 
 export function Account() {
-  const { token, email, status, lastSyncedAt, setSession, clear } = useAuth()
+  const { signedIn, email, status, lastSyncedAt, setSession } = useAuth()
   const [em, setEm] = useState('')
   const [pw, setPw] = useState('')
   const [err, setErr] = useState('')
@@ -27,7 +27,7 @@ export function Account() {
     }
   }
 
-  if (token) {
+  if (signedIn) {
     return (
       <div className="account">
         <p>Signed in as <b>{email}</b></p>
@@ -38,7 +38,7 @@ export function Account() {
         </p>
         <div className="row">
           <button onClick={syncNow}>Sync now</button>
-          <button onClick={() => { clear(); useStore.getState().resetData() }}>Sign out</button>
+          <button onClick={async () => { await logout(); useStore.getState().resetData() }}>Sign out</button>
         </div>
       </div>
     )

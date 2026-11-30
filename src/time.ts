@@ -3,9 +3,14 @@
 
 export const defaultTimeZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'
 
+// Building an Intl.DateTimeFormat is expensive (tens of microseconds), and reports format tens of thousands of
+// timestamps, so formatters are created once per zone and reused.
+const dayFormatters = new Map<string, Intl.DateTimeFormat>()
 export function dayKey(ts: number, timeZone: string): string {
+  let f = dayFormatters.get(timeZone)
   // 'en-CA' formats as YYYY-MM-DD.
-  return new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(ts)
+  if (!f) dayFormatters.set(timeZone, (f = new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' })))
+  return f.format(ts)
 }
 
 // Calendar arithmetic on the key itself, so DST (23h/25h days) can never skip or repeat a day.

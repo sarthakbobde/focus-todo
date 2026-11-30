@@ -53,7 +53,10 @@ interface State {
 
   // Sync bookkeeping. `dirty` = records changed locally and not yet acknowledged by the server.
   cursor: number
+  resync: boolean // server asked for a full re-pull (we were offline past its tombstone retention)
   dirty: Record<string, true> // key: `${kind}:${id}`
+  beginResync: () => void
+  finishResync: () => void
   applyRemote: (changes: RemoteChange[], cursor: number) => void
   markSynced: (sent: { key: string; updatedAt: number }[]) => void
   markAllDirty: () => void
@@ -74,6 +77,10 @@ interface State {
   skip: () => void
   complete: () => void
 }
+
+// Keys the server returned during an in-progress full resync. Deliberately NOT persisted: if the app is closed
+// mid-resync we restart it from cursor 0 (see merge below), because a partial set would delete live records.
+let resyncSeen: globalThis.Set<string> | null = null
 
 type Set = (p: Partial<State> | ((s: State) => Partial<State>)) => void
 
@@ -105,7 +112,24 @@ export const useStore = create<State>()(
       timerUpdatedAt: 0,
       prefsUpdatedAt: 0,
       cursor: 0,
+      resync: false,
       dirty: {},
+
+      beginResync: () => { resyncSeen = new Set(); set({ cursor: 0, resync: true }) },
+      // After a full pull, anything that is clean locally but was NOT sent by the server was purged there
+      // (deleted long ago): drop it. Dirty records are our own unsynced work and are kept and re-pushed.
+      finishResync: () => {
+        const seen = resyncSeen; resyncSeen = null
+        set((s) => {
+          if (!seen) return { resync: false }
+          const keep = <T extends { id: string }>(kind: string, l: T[], protectedIds: string[] = []) =>
+            l.filter((r) => seen.has(`${kind}:${r.id}`) || s.dirty[`${kind}:${r.id}`] || protectedIds.includes(r.id))
+          return {
+            tasks: keep('task', s.tasks), projects: keep('project', s.projects, ['inbox']), sessions: keep('session', s.sessions),
+            goals: keep('goal', s.goals), resync: false,
+          }
+        })
+      },
 
       addProject: (name) =>
         set((s) => {
@@ -167,6 +191,7 @@ export const useStore = create<State>()(
           let extra: Partial<State> = {}
           for (const c of changes) {
             const key = `${c.kind}:${c.id}`
+            resyncSeen?.add(key)
             // Dirty local edit: keep it unless the server copy is newer (LWW). Clean local copy: the server is
             // the source of truth, which also adopts the server's clamped timestamp for records we just pushed.
             const skip = (local: number) => (s.dirty[key] ? local >= c.updatedAt : local === c.updatedAt)
@@ -206,6 +231,7 @@ export const useStore = create<State>()(
         set((s) => {
           const dirty = { ...s.dirty }
           for (const { key, updatedAt } of sent) {
+            resyncSeen?.add(key) // acknowledged by the server, so it exists there: never prune it in finishResync
             const rec = findRecord(s, key)
             if (!rec || rec.updatedAt === updatedAt) delete dirty[key]
           }
@@ -226,7 +252,7 @@ export const useStore = create<State>()(
       resetData: () =>
         set({
           tasks: [], sessions: [], goals: [], projects: [INBOX], dirty: {}, cursor: 0, activeTaskId: null,
-          timerUpdatedAt: 0, prefsUpdatedAt: 0, mode: 'focus', status: 'idle', endsAt: null, resumedAt: null, startedAt: null,
+          timerUpdatedAt: 0, prefsUpdatedAt: 0, resync: false, mode: 'focus', status: 'idle', endsAt: null, resumedAt: null, startedAt: null,
           remainingMs: DEFAULTS.focusMin * 60_000, focusCount: 0,
         }),
 
@@ -284,6 +310,7 @@ export const useStore = create<State>()(
       // Persisted state from older versions may lack newer settings keys: layer it over the defaults.
       merge: (persisted, current) => {
         const p = (persisted ?? {}) as Partial<State>
+        if (p.resync) { resyncSeen = new globalThis.Set(); p.cursor = 0 } // interrupted resync: start over
         return { ...current, ...p, settings: { ...current.settings, ...p.settings } }
       },
     },

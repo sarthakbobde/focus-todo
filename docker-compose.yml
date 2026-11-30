@@ -1,0 +1,32 @@
+# Production-like stack: the app (serves the PWA + API on one origin) and Postgres.
+#   JWT_SECRET="$(openssl rand -hex 32)" POSTGRES_PASSWORD="$(openssl rand -hex 16)" docker compose up --build
+# Put a TLS-terminating reverse proxy (Caddy, nginx, a cloud load balancer) in front: refresh cookies are
+# `Secure`, so the app only works over https:// (http://localhost is the one exception browsers allow).
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: focus
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+      POSTGRES_DB: focus
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U focus -d focus"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+  app:
+    build: .
+    depends_on:
+      db: { condition: service_healthy }
+    environment:
+      JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET to at least 32 random characters}
+      DATABASE_URL: postgresql://focus:${POSTGRES_PASSWORD}@db:5432/focus
+      TRUST_PROXY: "1" # we sit behind a reverse proxy: rate limits must see the real client IP
+    ports: ["8787:8787"]
+    restart: unless-stopped
+
+volumes:
+  pgdata:

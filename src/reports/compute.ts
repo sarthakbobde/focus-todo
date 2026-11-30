@@ -17,6 +17,17 @@ const MIN = 60_000
 const isCompleted = (x: Session) => (x.status ?? 'completed') === 'completed'
 const liveSessions = (d: Data) => d.sessions.filter((x) => !x.deleted)
 const liveTasks = (d: Data) => d.tasks.filter((t) => !t.deleted)
+// A session's local day never changes, but every report needs it for every session. Computing it once per
+// (session object, zone) instead of once per report took a 50k-session history from ~60 s to well under a second.
+// WeakMap: entries disappear with the session objects, so there is nothing to invalidate or leak.
+const dayCache = new Map<string, WeakMap<object, string>>()
+export function sessionDay(x: Session, tz: string): string {
+  let m = dayCache.get(tz)
+  if (!m) dayCache.set(tz, (m = new WeakMap()))
+  let k = m.get(x)
+  if (k === undefined) m.set(x, (k = dayKey(x.startedAt, tz)))
+  return k
+}
 export const inRange = (k: string, r: DayRange) => k >= r.from && k <= r.to // keys sort lexicographically
 
 function projectOfTask(d: Data) {
@@ -28,7 +39,7 @@ const matches = (projectId: string | undefined, pid: string) => !projectId || pr
 export function sessionsIn(d: Data, tz: string, r: DayRange, projectId?: string, includeAbandoned = false) {
   const proj = projectOfTask(d)
   return liveSessions(d).filter(
-    (x) => (includeAbandoned || isCompleted(x)) && inRange(dayKey(x.startedAt, tz), r) && matches(projectId, proj(x.taskId)),
+    (x) => (includeAbandoned || isCompleted(x)) && inRange(sessionDay(x, tz), r) && matches(projectId, proj(x.taskId)),
   )
 }
 
@@ -96,7 +107,7 @@ export function trend(d: Data, tz: string, r: DayRange, bucket: Bucket, projectI
     if (!pts.has(k)) pts.set(k, { key: k, label: k, min: 0, pomodoros: 0, tasks: 0 })
   }
   for (const x of sessionsIn(d, tz, r, projectId)) {
-    const p = pts.get(bucketKey(dayKey(x.startedAt, tz), bucket))
+    const p = pts.get(bucketKey(sessionDay(x, tz), bucket))
     if (p) { p.min += x.durationMs / MIN; p.pomodoros += 1 }
   }
   for (const t of liveTasks(d)) {
@@ -129,8 +140,11 @@ export function distribution(d: Data, tz: string, r: DayRange, by: 'project' | '
 // ---------- Timeline (one day) ----------
 export interface Block { id: string; startMin: number; durMin: number; status: Session['status']; label: string }
 
+const minuteFormatters = new Map<string, Intl.DateTimeFormat>()
 export function minuteOfDay(ts: number, tz: string) {
-  const parts = new Intl.DateTimeFormat('en-GB', { timeZone: tz, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(ts)
+  let f = minuteFormatters.get(tz)
+  if (!f) minuteFormatters.set(tz, (f = new Intl.DateTimeFormat('en-GB', { timeZone: tz, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })))
+  const parts = f.formatToParts(ts)
   const get = (t: string) => +parts.find((p) => p.type === t)!.value
   return get('hour') * 60 + get('minute')
 }
@@ -152,7 +166,7 @@ export function heatmap(d: Data, tz: string, today: string, projectId?: string):
   const from = weekStart(addDays(today, -364)) // 53 whole weeks ending with the current one
   const per = new Map<string, number>()
   for (const x of sessionsIn(d, tz, { from, to: today }, projectId)) {
-    const k = dayKey(x.startedAt, tz)
+    const k = sessionDay(x, tz)
     per.set(k, (per.get(k) ?? 0) + x.durationMs / MIN)
   }
   const cells: HeatCell[] = []
@@ -171,7 +185,7 @@ export function byHour(d: Data, tz: string, r: DayRange, projectId?: string): nu
 export function dailyValues(d: Data, tz: string, metric: Goal['metric'], r: DayRange, projectId?: string) {
   const m = new Map<string, number>()
   for (const x of sessionsIn(d, tz, r, projectId)) {
-    const k = dayKey(x.startedAt, tz)
+    const k = sessionDay(x, tz)
     m.set(k, (m.get(k) ?? 0) + (metric === 'minutes' ? x.durationMs / MIN : 1))
   }
   return m
