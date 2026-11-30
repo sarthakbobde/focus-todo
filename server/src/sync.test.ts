@@ -72,4 +72,18 @@ describe('sync', () => {
     const p2 = await s.push(h, p1.cursor)
     expect(p1.changes.length + p2.changes.length).toBe(600)
   })
+
+  it('clamps timestamps from a clock that is far in the future', async () => {
+    const h = await s.reg('a@x.com')
+    const year = Date.now() + 365 * 86_400_000
+    await s.push(h, 0, [task('1', year, 'skewed')])
+    const r = await s.push(h, 0)
+    expect(r.changes[0].updatedAt).toBeLessThanOrEqual(Date.now() + 5 * 60_000)
+  })
+
+  it('accepts the new goal kind', async () => {
+    const h = await s.reg('a@x.com')
+    await s.push(h, 0, [{ kind: 'goal', id: 'daily', data: { metric: 'minutes', target: 120 }, updatedAt: 1, deleted: false }])
+    expect((await s.push(h, 0)).changes[0].kind).toBe('goal')
+  })
 })

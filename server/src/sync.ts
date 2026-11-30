@@ -1,7 +1,11 @@
 import { z } from 'zod'
 import type { Db } from './db.js'
 
-export const KINDS = ['task', 'project', 'session'] as const
+export const KINDS = ['task', 'project', 'session', 'goal'] as const
+
+// Client clocks are untrusted. A device with a wrong clock must not be able to win every
+// future conflict, so timestamps are capped at server-now + tolerance.
+export const MAX_CLOCK_SKEW_MS = 5 * 60_000
 
 export const changeSchema = z.object({
   kind: z.enum(KINDS),
@@ -34,7 +38,9 @@ export function sync(db: Db, userId: string, cursor: number, changes: Change[]) 
         data = excluded.data, updated_at = excluded.updated_at,
         deleted = excluded.deleted, seq = excluded.seq`)
 
-    for (const c of changes) {
+    const ceiling = Date.now() + MAX_CLOCK_SKEW_MS
+    for (const raw of changes) {
+      const c = raw.updatedAt > ceiling ? { ...raw, updatedAt: ceiling } : raw
       const row = existing.get(userId, c.kind, c.id) as { updated_at: number } | undefined
       // LWW: stale writes are ignored. Ties keep the existing record (idempotent re-push).
       if (row && row.updated_at >= c.updatedAt) continue
