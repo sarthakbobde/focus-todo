@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Account } from './components/Account'
 import { startSync } from './sync'
-import { Stats } from './components/Stats'
+import { Reports } from './components/reports/Reports'
 import { Tasks } from './components/Tasks'
 import { Timer } from './components/Timer'
 import { useStore } from './store'
@@ -31,7 +31,7 @@ export default function App() {
         ))}
       </nav>
       {tab === 'tasks' && <Tasks />}
-      {tab === 'stats' && <Stats />}
+      {tab === 'stats' && <Reports />}
       {tab === 'settings' && (
         <section className="settings">
           <Account />
