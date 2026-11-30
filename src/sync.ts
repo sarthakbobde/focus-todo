@@ -50,8 +50,11 @@ async function runOnce() {
       if (!res.ok) throw new Error(`sync ${res.status}`)
       const body = (await res.json()) as { cursor: number; hasMore: boolean; changes: RemoteChange[] }
 
-      useStore.getState().applyRemote(body.changes, body.cursor)
+      // Order matters: mark pushed records clean FIRST, so applyRemote adopts the server's
+      // canonical copy of them (including any clamped timestamp). Records edited again
+      // while the request was in flight stay dirty and keep their local version.
       useStore.getState().markSynced(sent.slice(0, 500))
+      useStore.getState().applyRemote(body.changes, body.cursor)
       hasMore = body.hasMore || sent.length > 500
       if (sent.length > 500) again = true // remaining dirty records go in the next round
     }
