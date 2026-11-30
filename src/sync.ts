@@ -1,4 +1,4 @@
-import { API, useAuth } from './auth'
+import { API, refreshAccess, useAuth } from './auth'
 import { type RemoteChange, serialize, useStore } from './store'
 
 let inFlight: Promise<void> | null = null
@@ -16,8 +16,23 @@ export function syncNow(): Promise<void> {
   return inFlight
 }
 
+async function getToken(): Promise<string | null> {
+  const { token, signedIn } = useAuth.getState()
+  return token ?? (signedIn ? refreshAccess() : null) // after a reload we only hold the cookie
+}
+
+type SyncBody = { cursor: number; hasMore: boolean; changes: RemoteChange[] }
+
+async function post(token: string, cursor: number, changes: RemoteChange[]) {
+  return fetch(`${API}/sync`, {
+    method: 'POST', credentials: 'include',
+    headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
+    body: JSON.stringify({ cursor, changes }),
+  })
+}
+
 async function runOnce() {
-  const { token } = useAuth.getState()
+  let token = await getToken()
   if (!token) return
   useAuth.setState({ status: 'syncing' })
 
@@ -37,15 +52,25 @@ async function runOnce() {
         changes.push(change)
         sent.push({ key, updatedAt: change.updatedAt })
       }
+      const batch = changes.slice(0, 500)
 
-      const res = await fetch(`${API}/sync`, {
-        method: 'POST',
-        headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
-        body: JSON.stringify({ cursor: st.cursor, changes: changes.slice(0, 500) }),
-      })
-      if (res.status === 401) { useAuth.getState().clear(); return } // token expired/revoked
+      let res = await post(token, st.cursor, batch)
+      if (res.status === 401) { // access token expired (they last 15 minutes): refresh once, retry once
+        const fresh = await refreshAccess()
+        if (!fresh) { useAuth.setState({ status: 'idle' }); return }
+        token = fresh
+        res = await post(token, st.cursor, batch)
+        if (res.status === 401) { useAuth.getState().clear(); return }
+      }
+      if (res.status === 409) {
+        // We were offline longer than the server keeps deletion records, so we may have missed deletes.
+        // Re-pull everything from cursor 0, then drop local records the server no longer has.
+        useStore.getState().beginResync()
+        first = true
+        continue
+      }
       if (!res.ok) throw new Error(`sync ${res.status}`)
-      const body = (await res.json()) as { cursor: number; hasMore: boolean; changes: RemoteChange[] }
+      const body = (await res.json()) as SyncBody
 
       // Order matters: mark pushed records clean FIRST, so applyRemote adopts the server's
       // canonical copy of them (including any clamped timestamp). Records edited again
@@ -55,6 +80,7 @@ async function runOnce() {
       hasMore = body.hasMore || sent.length > 500
       if (sent.length > 500) again = true // remaining dirty records go in the next round
     }
+    if (useStore.getState().resync) useStore.getState().finishResync()
     useAuth.setState({ status: 'idle', lastSyncedAt: Date.now() })
   } catch {
     // Network failure is normal for a local-first app: dirty stays set, we retry later.
