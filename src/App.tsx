@@ -4,6 +4,8 @@ import { Forest } from './components/Forest'
 import { Icon } from './components/icons'
 import { Reports } from './components/reports/Reports'
 import { Settings } from './components/Settings'
+import { ThemeToggle } from './components/ThemeToggle'
+import { TodayCard } from './components/TodayCard'
 import { Tasks } from './components/Tasks'
 import { Timer } from './components/Timer'
 import { useGame } from './game/useGame'
@@ -58,6 +60,7 @@ function Header({ onOpenForest }: { onOpenForest: () => void }) {
         <span className={`chip-stat ${streak > 0 ? 'hot' : ''}`} title="Consecutive days reaching your goal (or any focus if no goal is set). One missed day a week is forgiven.">
           <Icon name="flame" size={15} /> <b>{streak}</b> day{streak === 1 ? '' : 's'}{g.streak.freezeAvailable && streak > 0 && <span aria-label="streak freeze ready" title="Streak freeze ready this week">❄️</span>}
         </span>
+        <ThemeToggle />
       </div>
     </header>
   )
@@ -101,7 +104,7 @@ export default function App() {
     <div className="app">
       <Header onOpenForest={() => setTab('forest')} />
       <div className="layout">
-        <aside className="side"><Timer /></aside>
+        <aside className="side"><Timer /><TodayCard /></aside>
         <main className="content">
           <nav className="tabs" aria-label="Sections">
             {TABS.map((t) => (

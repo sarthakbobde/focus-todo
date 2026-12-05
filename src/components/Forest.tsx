@@ -1,3 +1,4 @@
+import { progressText } from '../game/format'
 import { useGame } from '../game/useGame'
 import { Icon } from './icons'
 
@@ -6,8 +7,6 @@ const prettyDay = (k: string, today: string) => {
   const d = new Date(`${k}T12:00:00Z`)
   return d.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' })
 }
-const progressText = (id: string, value: number, target: number) =>
-  id.startsWith('hours') ? `${Math.floor(Math.min(value, target) / 60)}/${target / 60} h` : `${Math.min(value, target)}/${target}`
 
 export function Forest() {
   const g = useGame()
