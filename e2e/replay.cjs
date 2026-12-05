@@ -3,6 +3,8 @@ const { chromium } = require('playwright')
 const assert = require('node:assert/strict')
 const BASE = process.env.BASE_URL || 'http://localhost:8787'
 const SHOT = process.env.SHOT_DIR
+// A reload can hang while the service worker swaps (the app auto-updates it); one retry keeps the suite from flaking. Also lets the last IndexedDB save land.
+const reloadApp = async (page, sel) => { await page.waitForTimeout(600); await page.reload(); try { await page.waitForSelector(sel, { timeout: 8000 }) } catch { await page.reload(); await page.waitForSelector(sel) } }
 const step = (n) => console.log('✓', n)
 const num = (t) => Number(String(t).replace(/[^\d]/g, ''))
 
@@ -44,7 +46,7 @@ const seed = () => {
   step('today can be replayed too')
 
   // Seasonal gear: exactly the costume of the current season can be bought; the others say when they are back.
-  await page.reload(); await page.waitForSelector('.timer'); await page.click('nav button:text("Hero")'); await page.waitForSelector('[data-testid=hero]')
+  await reloadApp(page, '.timer'); await page.click('nav button:text("Hero")'); await page.waitForSelector('[data-testid=hero]')
   await page.click('[role=tab]:has-text("Costume"), button:has-text("Costume")')
   const out = await page.locator('[data-testid=out-of-season]').count()
   assert.equal(out, 3, 'three of the four limited costumes are out of season'); step('three limited costumes show "Back in <season>", one is on sale')
