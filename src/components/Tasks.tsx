@@ -170,7 +170,7 @@ export function Tasks() {
                 const label = running ? 'Pause' : mine && status === 'paused' ? 'Resume' : status === 'idle' ? 'Start focusing' : 'Switch the timer to this task'
                 return <button className={`icon-btn play ${running ? 'on' : ''}`} onClick={() => play(t.id)} aria-label={`${label}: ${t.title}`} title={label} data-play={t.id}><Icon name={running ? 'pause' : 'play'} size={16} /></button>
               })()}
-              <button className="icon-btn" onClick={() => toggleOpen(t.id)} aria-expanded={open} aria-label={`${open ? 'Hide' : 'Show'} details for ${t.title}`} title="Notes and sub-tasks">{open ? '▾' : '▸'}</button>
+              <button className="icon-btn" onClick={() => toggleOpen(t.id)} aria-expanded={open} aria-label={`${open ? 'Hide' : 'Show'} details for ${t.title}`} title="Notes and sub-tasks"><Icon name="more" size={16} /></button>
               <button className="icon-btn" onClick={() => removeTask(t.id)} aria-label="Delete" title="Delete"><Icon name="trash" size={16} /></button>
               {open && <TaskDetails task={t} />}
             </li>
