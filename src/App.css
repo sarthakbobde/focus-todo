@@ -402,3 +402,20 @@ html[data-theme='dark'] .forest3d-canvas { background: #0b1026; }
 @media (max-width: 640px) { .palette-btn kbd, .palette-text { display: none; } .palette-btn { padding: 8px; } }
 .setting-control { min-width: 0; max-width: 100%; } .setting-control select, .setting-control input { max-width: 100%; min-width: 0; }
 @media (max-width: 520px) { .setting-control select { width: 100%; } }
+
+/* quests */
+.quest-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.quest { display: flex; align-items: center; gap: 10px; }
+.quest-emoji { font-size: 20px; width: 26px; text-align: center; }
+.quest-body { flex: 1; min-width: 0; display: grid; gap: 4px; }
+.quest-title { font-weight: 600; font-size: 14px; }
+.quest.done .quest-title { text-decoration: line-through; opacity: .6; }
+.quest-reward { white-space: nowrap; }
+.weekly, .season { margin-top: 14px; display: grid; gap: 6px; }
+.weekly.done .quest-title { color: var(--focus); }
+.season-pips { display: flex; gap: 6px; }
+.season-pips span { width: 22px; height: 8px; border-radius: 4px; background: var(--border, #ddd); }
+.season-pips span.on { background: var(--focus); }
+.badges { display: flex; flex-wrap: wrap; gap: 6px; }
+.badge { padding: 2px 8px; border-radius: 999px; background: var(--card-2, rgba(0, 0, 0, .06)); font-size: 12px; }
+.quest-mini { margin-top: 12px; display: grid; gap: 6px; }
