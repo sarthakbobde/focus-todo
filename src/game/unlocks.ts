@@ -1,14 +1,17 @@
 // The rewards shop. Cosmetics cost XP and hero gear costs gold. Your LEVEL comes from total XP and never drops;
 // only the spendable balances do.
 import type { Settings, Unlock } from '../types'
+import { ARMY } from './balance'
 import { GEAR } from './gear'
 import { treeGlyph } from './trees'
+import { UNITS } from './unitTypes'
 
 export type Category = 'theme' | 'sound' | 'trees' | 'weapon' | 'shield' | 'armor' | 'costume'
+export type ItemCategory = Category | 'army' // army units are bought but never "equipped"
 export type Currency = 'xp' | 'gold'
 export interface Bonus { strength?: number; focus?: number; resolve?: number }
 export interface Item {
-  id: string; category: Category; key: string; name: string; description: string; cost: number; emoji: string; swatch?: string
+  id: string; category: ItemCategory; key: string; name: string; description: string; cost: number; emoji: string; swatch?: string
   currency?: Currency // what it is paid in; xp when absent
   bonus?: Bonus // hero stats it adds while equipped
 }
@@ -45,6 +48,12 @@ export const CATALOG: Item[] = [
   { id: 'trees-orchard', category: 'trees', key: 'orchard', name: 'Orchard', description: '🌱 🍎 🍊 🍇', cost: 200, emoji: '🍎' },
 
   ...GEAR,
+
+  // Army: one purchase record per unit, numbered per type (army-archer-1, army-archer-2, ...). Two devices recruiting the
+  // same numbered unit write the same record, so that is one purchase, not two.
+  ...UNITS.flatMap((u) => Array.from({ length: ARMY.perType }, (_, i) => ({
+    id: `army-${u.id}-${i + 1}`, category: 'army' as const, key: `${u.id}-${i + 1}`, name: u.name, description: u.blurb, cost: u.cost, emoji: '⚔️', currency: 'gold' as const,
+  }))),
 ]
 
 const live = (u: Unlock[]) => u.filter((x) => !x.deleted)

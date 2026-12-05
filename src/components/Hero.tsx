@@ -37,7 +37,7 @@ export function Hero() {
   const balances = { xp: g.spendable, gold: g.gold.spendable }
 
   const buy = (item: Item) => {
-    if (buyUnlock(item.id)) { equip(item.category, item.key); setMsg(`Bought and equipped ${item.name}.`) }
+    if (buyUnlock(item.id)) { equip(item.category as Category, item.key); setMsg(`Bought and equipped ${item.name}.`) }
     else setMsg(`Not enough gold for ${item.name} yet.`)
   }
 
@@ -81,7 +81,7 @@ export function Hero() {
       </div>
       <ul className="shop-grid">
         {CATALOG.filter((i) => i.category === tab).map((item) => {
-          const owned = isOwned(item, unlocks), equipped = g.equipped[item.category] === item.key
+          const owned = isOwned(item, unlocks), equipped = g.equipped[item.category as Category] === item.key
           const afford = balanceFor(item, balances) >= item.cost
           return (
             <li key={item.id} className={`shop-item ${owned ? 'owned' : ''} ${equipped ? 'equipped' : ''}`} data-item={item.id}>
@@ -92,7 +92,7 @@ export function Hero() {
               <div className="shop-desc">{item.description}{bonusText(item) && <><br /><b>{bonusText(item)}</b></>}</div>
               <div className="shop-actions">
                 {owned
-                  ? <button disabled={equipped} aria-pressed={equipped} onClick={() => equip(item.category, item.key)}>{equipped ? 'Equipped ✓' : 'Equip'}</button>
+                  ? <button disabled={equipped} aria-pressed={equipped} onClick={() => equip(item.category as Category, item.key)}>{equipped ? 'Equipped ✓' : 'Equip'}</button>
                   : <button className="primary" disabled={!afford} onClick={() => buy(item)} aria-label={`Buy ${item.name} for ${item.cost} gold`} title={afford ? `Buy ${item.name}` : `You need ${item.cost - g.gold.spendable} more gold`}>🪙 {item.cost}</button>}
               </div>
               {!owned && !afford && <div className="hint">{item.cost - g.gold.spendable} gold to go</div>}

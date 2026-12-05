@@ -3,6 +3,7 @@ import { createJSONStorage, persist } from 'zustand/middleware'
 import { appStorage } from './storage'
 import { dayKey, defaultTimeZone, nextDue } from './time'
 import { computeXp } from './game/xp'
+import { recruitBlock } from './game/army'
 import { battleReport } from './game/battle'
 import { goldEarned } from './game/hero'
 import { CATALOG, SETTING_OF, balanceFor, isOwned, itemFor, spendableGold, spendableXp, type Category } from './game/unlocks'
@@ -198,7 +199,7 @@ export const useStore = create<State>()(
       buyUnlock: (itemId) => {
         const s = get()
         const item = CATALOG.find((i) => i.id === itemId)
-        if (!item || item.cost <= 0 || isOwned(item, s.unlocks)) return false
+        if (!item || item.cost <= 0 || isOwned(item, s.unlocks) || recruitBlock(item, s.unlocks)) return false
         const goal = s.goals.find((g) => g.id === 'daily' && !g.deleted)
         const data = { sessions: s.sessions, tasks: s.tasks, projects: s.projects }, today = dayKey(Date.now(), s.settings.timeZone)
         const xp = computeXp(data, s.settings.timeZone, goal, today)

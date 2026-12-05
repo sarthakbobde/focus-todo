@@ -3,6 +3,7 @@ import { BATTLE } from '../game/balance'
 import type { Battle } from '../game/battle'
 import { enemyPixels } from '../game/enemies'
 import { useGame } from '../game/useGame'
+import { Warband } from './Army'
 
 // An enemy drawn as pixel art (game/enemies.ts), like the hero: no image files.
 export function EnemyArt({ id, size = 96, label }: { id: string; size?: number; label?: string }) {
@@ -80,6 +81,7 @@ export function BattlePanel() {
           <div className="battle-name">{b.boss && <span className="boss-tag">BOSS</span>}{b.enemy.name}</div>
           <div className="hint">{b.enemy.blurb}</div>
           <HpBar b={b} />
+          {b.power.army.size > 0 && <div className="battle-army"><Warband counts={b.power.army.counts} size={26} /><span className="hint">+{Math.round(b.power.army.bonus * 100)}% from your army</span></div>}
           <div className="hint">
             {b.sessions} session{b.sessions === 1 ? '' : 's'}{b.tasks > 0 ? ` and ${b.tasks} task${b.tasks === 1 ? '' : 's'}` : ''} dealt <b>{b.damage}</b> damage (your hero hits ×{b.power.multiplier.toFixed(2)}).
             {' '}{b.defeated ? <b>The enemy is beaten! {b.enemy.gold} gold at midnight.</b> : <>About <b>{Math.ceil(need / b.power.multiplier)}</b> more focus minutes to win ({b.enemy.gold} gold).</>}

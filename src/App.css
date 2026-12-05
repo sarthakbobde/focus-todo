@@ -331,3 +331,8 @@ html[data-theme='dark'] .forest3d-canvas { background: #0b1026; }
 .battle-log li.won { border-color: #1f9d6b; } .battle-log li.lost { opacity: .75; } .battle-log small { font-size: 10px; color: var(--muted); }
 .battle-log .log-icon { position: absolute; top: -6px; right: -4px; font-size: 13px; }
 @media (max-width: 520px) { .battle-today { grid-template-columns: minmax(0, 1fr); justify-items: center; text-align: center; } }
+
+/* army (7.3) */
+.unit-art { image-rendering: pixelated; flex: none; } .warband { display: flex; flex-wrap: wrap; gap: 2px 4px; align-items: flex-end; margin: 8px 0; min-height: 30px; }
+.battle-army { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; } .battle-army .warband { margin: 0; }
+.army-grid .shop-visual { min-height: 60px; } .shop-name small { opacity: .7; font-weight: 500; } .army-empty { margin: 8px 0; }

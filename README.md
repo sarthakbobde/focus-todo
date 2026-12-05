@@ -92,7 +92,10 @@ cannot conflict between devices, and the rules can be tuned later. The code is i
   resolves: a win pays gold loot, a loss pays nothing and breaks your win streak (never gear or levels), a streak-freeze day is a rest day,
   and losing to a boss never breaks the streak. Nothing is stored: past days are recomputed with the stats and gear you had then, so a
   later purchase cannot change a past result. Numbers are in `src/game/balance.ts`, enemies in `src/game/enemies.ts`, the rules in
-  `src/game/battle.ts`. The army comes next (see `docs/ROADMAP.md`).
+  `src/game/battle.ts`. 
+- **Army (RPG, phase 7.3):** recruit squires, archers, knights and mages with gold (max 4 of each, 10 in all). Each unit adds a flat share of
+  damage in the daily battle from the day you recruit it, and never changes the enemy's HP. Recruits are numbered per type
+  (`army-<type>-<n>`), so two devices buying the same unit make one purchase. Rules in `src/game/army.ts`, unit stats in `src/game/unitTypes.ts`.
 
 ## Detailed stats
 

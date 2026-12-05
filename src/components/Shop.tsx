@@ -15,7 +15,7 @@ export function Shop() {
   const [tab, setTab] = useState<Category>('theme') // one category at a time keeps the shop short
 
   const buy = (item: Item) => {
-    if (buyUnlock(item.id)) { equip(item.category, item.key); setMsg(`Unlocked and equipped ${item.name}.`) }
+    if (buyUnlock(item.id)) { equip(item.category as Category, item.key); setMsg(`Unlocked and equipped ${item.name}.`) }
     else setMsg(`Not enough XP for ${item.name} yet.`)
   }
   const preview = (key: string) => { unlockAudio(); playAlarm(key) } // audio needs a click first, which this is
@@ -59,7 +59,7 @@ export function Shop() {
                   <div className="shop-desc">{cat.id === 'trees' ? TREE_SETS[item.key].pine.label + ' · ' + TREE_SETS[item.key].oak.label + ' · ' + TREE_SETS[item.key].palm.label : item.description}</div>
                   <div className="shop-actions">
                     {owned
-                      ? <button disabled={equipped} aria-pressed={equipped} onClick={() => equip(item.category, item.key)}>{equipped ? 'Equipped ✓' : 'Equip'}</button>
+                      ? <button disabled={equipped} aria-pressed={equipped} onClick={() => equip(item.category as Category, item.key)}>{equipped ? 'Equipped ✓' : 'Equip'}</button>
                       : <button className="primary" disabled={!afford} onClick={() => buy(item)} aria-label={`Unlock ${item.name} for ${item.cost} XP`} title={afford ? `Unlock ${item.name} for ${item.cost} XP` : `You need ${item.cost - g.spendable} more XP`}>🔒 {item.cost} XP</button>}
                     {cat.id === 'sound' && <button className="link-btn" onClick={() => preview(item.key)} aria-label={`Preview ${item.name}`}>▶ Preview</button>}
                   </div>

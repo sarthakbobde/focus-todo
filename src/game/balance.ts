@@ -27,3 +27,9 @@ export const BATTLE = {
   bossEvery: 7, // every 7th day is a boss: tougher, richer, and losing to it never breaks your win streak
   maxHistoryShown: 14,
 }
+
+// The army: units you recruit with gold. Each adds a flat share of damage in the daily battle.
+export const ARMY = {
+  perType: 4, // at most this many of each kind
+  total: 10, // and at most this many in all, so power cannot grow without limit
+}
