@@ -83,6 +83,20 @@ cannot conflict between devices, and the rules can be tuned later. The code is i
   `unlock` record that syncs, so buying the same item on two devices is one purchase. Your **level** uses total XP and never drops;
   only the spendable balance does. If two offline devices together overspend, the balance clamps at 0.
 
+## Detailed stats
+
+The Stats tab is a grid of cards, all computed by pure, tested functions in `src/reports/` (nothing is stored):
+
+- **Overview** (today / week / month / all time) and, for the selected range, **8 figures with change vs the previous period**: focus
+  time, sessions, active days, average per active day, completion rate, average session, best day, goal days or tasks done.
+- **Insights** in plain language ("Tuesdays are your strongest day", "you finished 91% of the sessions you started", ...).
+- **Trend stacked by project**, **project time** (ranked bars), **growth** (running total), **distribution** (donut), with one
+  colour per project everywhere.
+- **Weekly rhythm** (average per weekday) and a **weekday × hour punch card** of when you start sessions.
+- **7-day timeline** (one row per day, blocks coloured by project, interrupted sessions in amber), a **month calendar**,
+  the **12-month heatmap**, **session-length histogram**, best time of day, goal and streak, and **top tasks** with estimate vs done.
+- Filter by project and range (7 days to all time, or custom); Excel/CSV export; sticky jump links because the page is long.
+
 ## Background notifications (Web Push)
 
 A running countdown schedules a job on the server (`PUT /push/schedule`, cancelled on pause/reset). A scheduler delivers it when

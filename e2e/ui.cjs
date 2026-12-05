@@ -195,10 +195,40 @@ const step = (n) => console.log('✓', n)
   await page.setViewportSize({ width: 1920, height: 1080 })
   assert.ok((await page.locator('.app').boundingBox()).width >= 1500, 'the app uses a wide container on a 1920px screen')
   await page.click('nav button:text("Stats")'); await page.waitForSelector('.rgrid')
-  const dist = await page.locator('.rsec:has(h3:text("Distribution"))').boundingBox(), line = await page.locator('.rsec:has(h3:text("Timeline"))').boundingBox()
-  assert.ok(Math.abs(dist.y - line.y) < 3 && line.x > dist.x + dist.width - 5, 'Distribution and Timeline sit side by side')
+  const dist = await page.locator('.rsec:has(h3:text("Distribution"))').boundingBox(), rhythm = await page.locator('.rsec:has(h3:text("Weekly rhythm"))').boundingBox()
+  assert.ok(Math.abs(dist.y - rhythm.y) < 3 && rhythm.x > dist.x + dist.width - 5, 'Distribution and Weekly rhythm sit side by side')
   assert.equal(await page.evaluate(() => { const s = document.querySelector('.side'); return s.scrollHeight <= s.clientHeight + 1 }), true, 'the sticky timer column is not clipped')
   step('on a 1920px screen the app is wide, report cards sit side by side, and the timer column is not clipped')
+
+  // ---- detailed stats (this session: 4 finished + 1 given up, all in the Inbox project) ----
+  assert.equal(await page.locator('.detail-kpis .card').count(), 8)
+  const kp = await page.textContent('.detail-kpis')
+  assert.match(kp, /Active days\s*1\/\d+/); assert.match(kp, /Completion rate\s*80%/); assert.match(kp, /1 given up/); assert.match(kp, /Best day\s*1h 40m/)
+  assert.match(await page.textContent('.insights'), /You finished 80% of the sessions you started/)
+  step('the range summary shows 8 detailed figures (active days, 80% completion, best day 1h 40m) and plain-language insights')
+
+  assert.ok((await page.locator('#sec-trends svg rect').count()) >= 1); assert.match(await page.textContent('#sec-trends .legend-row'), /Inbox/)
+  assert.match(await page.textContent('#sec-projects'), /Inbox[\s\S]*100%/)
+  step('the trend is stacked by project with a legend, and Project time ranks Inbox at 100%')
+
+  assert.equal(await page.locator('.punch rect.heat').count(), 7 * 24)
+  assert.equal(await page.locator('.timeline-week .row-track').count(), 7)
+  assert.ok((await page.locator('.cal-cell').count()) % 7 === 0 && (await page.locator('.cal-cell').count()) >= 28)
+  assert.ok(await page.locator('.cal-cell.today').count())
+  step('the weekday×hour punch card (168 cells), the 7-day timeline and the month calendar are drawn')
+
+  const title0 = await page.textContent('.cal-head b')
+  assert.equal(await page.locator('button[aria-label="Next month"]').isDisabled(), true, 'cannot browse into the future')
+  await page.click('button[aria-label="Previous month"]'); assert.notEqual(await page.textContent('.cal-head b'), title0)
+  assert.equal(await page.locator('button[aria-label="Next month"]').isDisabled(), false)
+  await page.click('button[aria-label="Next month"]'); assert.equal(await page.textContent('.cal-head b'), title0)
+  step('the calendar pages back and forward a month, and stops at the current month')
+
+  await page.evaluate(() => window.scrollTo(0, 0))
+  await page.click('.report-jump button:text("Calendar")'); await page.waitForTimeout(900)
+  const jumped = await page.locator('#sec-calendar').boundingBox()
+  assert.ok(jumped.y >= -5 && jumped.y < 250, `the jump link scrolled the calendar into view (y=${Math.round(jumped.y)})`)
+  step('the sticky jump links scroll straight to a section')
   await page.click('nav button:text("Tasks")')
 
   // ---- phone ----
