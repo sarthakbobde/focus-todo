@@ -7,9 +7,10 @@ import { recruitBlock } from './game/army'
 import { battleReport } from './game/battle'
 import { goldEarned } from './game/hero'
 import { checkSession } from './sessions'
+import { clampNotes, clampSubtasks, reset } from './taskDetails'
 import { feedBlock, feedId, hatchBlock, hatchId, stableOf } from './game/pets'
 import { CATALOG, SETTING_OF, balanceFor, isOwned, itemFor, spendableGold, spendableXp, type Category } from './game/unlocks'
-import type { Goal, Kind, Mode, Project, Repeat, Session, Settings, Task, Unlock } from './types'
+import type { Goal, Kind, Mode, Project, Repeat, Session, Settings, Subtask, Task, Unlock } from './types'
 
 export interface RemoteChange { kind: Kind; id: string; data: Record<string, unknown>; updatedAt: number; deleted: boolean }
 
@@ -76,6 +77,7 @@ interface State {
   addTask: (t: NewTask) => void
   toggleTask: (id: string) => void
   removeTask: (id: string) => void
+  updateTask: (id: string, patch: { title?: string; notes?: string; subtasks?: Subtask[] }) => void // clamps to the limits in taskDetails.ts
   setActiveTask: (id: string | null) => void
   // Hand-made sessions (forgot the timer, or worked without it). Return an error message, or null when it worked.
   logSession: (o: { taskId: string | null; startedAt: number; minutes: number }) => string | null
@@ -181,12 +183,24 @@ export const useStore = create<State>()(
             const due = nextDue(cur.dueDate, cur.repeat)
             const nid = `${cur.id.split(':next:')[0]}:next:${due}`
             if (!tasks.some((t) => t.id === nid)) {
-              tasks = [...tasks, { ...cur, id: nid, dueDate: due, completed: false, completedAt: null, createdAt: now, updatedAt: now }]
+              tasks = [...tasks, { ...cur, id: nid, dueDate: due, completed: false, completedAt: null, createdAt: now, updatedAt: now, ...(cur.subtasks ? { subtasks: reset(cur.subtasks) } : {}) }]
               dirty[`task:${nid}`] = true
             }
           }
           return { tasks, dirty }
         }),
+      updateTask: (id, patch) =>
+        set((s) => ({
+          tasks: s.tasks.map((t) => {
+            if (t.id !== id || t.deleted) return t
+            const next: Task = { ...t, updatedAt: bump(t.updatedAt) }
+            if (patch.title !== undefined && patch.title.trim()) next.title = patch.title.trim()
+            if (patch.notes !== undefined) { if (patch.notes) next.notes = clampNotes(patch.notes); else delete next.notes }
+            if (patch.subtasks !== undefined) { const l = clampSubtasks(patch.subtasks); if (l.length) next.subtasks = l; else delete next.subtasks }
+            return next
+          }),
+          dirty: { ...s.dirty, [`task:${id}`]: true },
+        })),
       // Soft delete: the tombstone must sync so other devices delete it too.
       removeTask: (id) =>
         set((s) => ({
