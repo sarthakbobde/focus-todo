@@ -44,7 +44,7 @@ export function Army() {
       <div className="meter" role="progressbar" aria-label="Army size" aria-valuenow={sum.size} aria-valuemin={0} aria-valuemax={ARMY.total}><div style={{ width: `${(sum.size / ARMY.total) * 100}%` }} /></div>
       {sum.size === 0
         ? <p className="hint army-empty">No one has joined you yet. Earn gold from focus and battles, then recruit your first Squire.</p>
-        : <Warband counts={sum.counts} size={44} />}
+        : <Warband counts={sum.counts} size={72} />}
       {msg && <p className="shop-msg" role="status">{msg}</p>}
       <ul className="shop-grid army-grid">
         {UNITS.map((u) => {
@@ -54,7 +54,7 @@ export function Army() {
           const afford = g.gold.spendable >= u.cost
           return (
             <li key={u.id} className={`shop-item ${have > 0 ? 'owned' : ''}`} data-unit={u.id}>
-              <div className="shop-visual" aria-hidden="true"><UnitArt id={u.id} size={56} /></div>
+              <div className="shop-visual" aria-hidden="true"><UnitArt id={u.id} size={104} /></div>
               <div className="shop-name">{u.name} <small>{have}/{ARMY.perType}</small></div>
               <div className="shop-desc">{u.blurb}<br /><b>+{Math.round(u.power * 100)}% damage each</b></div>
               <div className="shop-actions">

@@ -335,4 +335,4 @@ html[data-theme='dark'] .forest3d-canvas { background: #0b1026; }
 /* army (7.3) */
 .unit-art { image-rendering: pixelated; flex: none; } .warband { display: flex; flex-wrap: wrap; gap: 2px 4px; align-items: flex-end; margin: 8px 0; min-height: 30px; }
 .battle-army { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; } .battle-army .warband { margin: 0; }
-.army-grid .shop-visual { min-height: 60px; } .shop-name small { opacity: .7; font-weight: 500; } .army-empty { margin: 8px 0; }
+.army-grid .shop-visual { min-height: 110px; align-items: end; border-radius: 10px; background: radial-gradient(ellipse at 50% 100%, color-mix(in srgb, var(--accent) 22%, transparent), transparent 70%), linear-gradient(var(--surface-2, transparent), transparent); padding-top: 6px; } .shop-name small { opacity: .7; font-weight: 500; } .army-empty { margin: 8px 0; }
