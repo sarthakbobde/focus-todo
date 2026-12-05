@@ -390,3 +390,15 @@ html[data-theme='dark'] .forest3d-canvas { background: #0b1026; }
 .sub-progress { display: flex; align-items: center; gap: 8px; } .sub-progress .meter { flex: 1; } .sub-add input { width: 100%; }
 .notes { display: grid; gap: 4px; font-size: 12px; opacity: .9; } .notes textarea { width: 100%; resize: vertical; font: inherit; font-size: 14px; }
 .sub-pill.all { color: #1f9d6b; }
+
+/* command palette */
+.palette-backdrop { position: fixed; inset: 0; background: #0006; z-index: 50; display: grid; justify-items: center; align-items: start; padding: 12vh 16px 16px; }
+.palette { width: min(560px, 100%); background: var(--surface); border: 1px solid var(--border); border-radius: 16px; box-shadow: 0 20px 60px #0005; overflow: hidden; display: grid; }
+.palette input { border: 0; border-bottom: 1px solid var(--border); border-radius: 0; padding: 16px 18px; font-size: 16px; background: transparent; outline: none; width: 100%; box-sizing: border-box; }
+.palette ul { list-style: none; margin: 0; padding: 6px; max-height: min(50vh, 380px); overflow-y: auto; } .palette li { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 9px 12px; border-radius: 10px; cursor: pointer; }
+.palette li.on { background: var(--focus); color: #fff; } .pal-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .pal-group { font-size: 11px; opacity: .65; text-transform: uppercase; letter-spacing: .05em; flex: none; } .pal-empty { cursor: default; opacity: .7; }
+.pal-foot { padding: 8px 14px; border-top: 1px solid var(--border); font-size: 12px; opacity: .7; } .pal-foot kbd { margin: 0 2px; }
+.palette-btn { padding: 6px 10px; font-size: 12.5px; border-radius: 10px; display: inline-flex; align-items: center; gap: 6px; } .palette-btn kbd { font-size: 11px; opacity: .7; }
+@media (max-width: 640px) { .palette-btn kbd, .palette-text { display: none; } .palette-btn { padding: 8px; } }
+.setting-control { min-width: 0; max-width: 100%; } .setting-control select, .setting-control input { max-width: 100%; min-width: 0; }
+@media (max-width: 520px) { .setting-control select { width: 100%; } }

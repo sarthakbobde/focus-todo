@@ -59,26 +59,26 @@ How it fits here, with no server change and no new sync kind:
 
 ---
 
-## Phase 8: Fix and organise (small, do first)
+## Phase 8: Fix and organise (done)
 
-### 8.1 Edit, add and delete sessions
+### 8.1 Edit, add and delete sessions (done)
 - **Why:** forgot to stop the timer, or worked without it.
 - **Client:** Sessions list in Reports, with a row menu: edit minutes, change the task, delete. A "Log time manually" form (task, start, minutes).
 - **Data:** no new kind. Edits bump `updatedAt`. Delete is a soft delete. Manual sessions use random ids (the deterministic `focus-<startedAt>` id is for timer sessions only).
 - **Care:** XP, streak and forest are derived, so they update on their own. Cap manual duration (e.g. 12 h) and refuse future start times.
 - **Tests:** unit (reports and XP change after an edit), two-device e2e (edit on A shows on B).
 
-### 8.2 Sub-tasks and notes
+### 8.2 Sub-tasks and notes (done)
 - **Data:** add optional `notes: string` and `subtasks: {id, title, done}[]` to `Task`. Stored inside the task record, so no new kind and no server change beyond allowing the fields.
 - **UI:** expandable task card, progress "2/5", quick-add keeps working.
 - **Care:** limits (notes 10 KB, 50 sub-tasks) so one task cannot bloat sync. Treat the checklist as one unit under LWW (concurrent edits on two devices: the later task write wins).
 - **Tests:** store tests, round trip through sync, Excel Tasks sheet gets a "Sub-tasks done" column.
 
-### 8.3 Sample data button
+### 8.3 Sample data button (done)
 - Settings, "Load sample data": 60 days of generated sessions and tasks, marked so they can be removed in one click.
 - Mark generated records with a `demo: true` flag and exclude them from sync.
 
-### 8.4 Command palette (Ctrl+K)
+### 8.4 Command palette (Ctrl+K) (done)
 - Fuzzy search over tasks, projects and actions (start timer, go to tab, toggle theme). No new dependency, a small scorer is enough.
 
 ---

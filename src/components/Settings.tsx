@@ -82,7 +82,7 @@ export function Settings() {
         </div>
       </div>
 
-      <p className="hint shortcuts">Keyboard: <kbd>Space</kbd> start / pause · <kbd>N</kbd> new task</p>
+      <p className="hint shortcuts">Keyboard: <kbd>Space</kbd> start / pause · <kbd>N</kbd> new task · <kbd>Ctrl</kbd>+<kbd>K</kbd> search and commands</p>
     </section>
   )
 }
