@@ -4,7 +4,8 @@ const assert = require('node:assert/strict')
 const BASE = process.env.BASE_URL || 'http://localhost:8787'
 const step = (n) => console.log('✓', n)
 const num = (t) => Number(String(t).replace(/[^\d]/g, ''))
-const reloadApp = async (page, sel) => { await page.reload(); try { await page.waitForSelector(sel, { timeout: 8000 }) } catch { await page.reload(); await page.waitForSelector(sel) } }
+// Saves to IndexedDB are async: give the last change a moment to land before the page goes away (slow CI machines need it).
+const reloadApp = async (page, sel) => { await page.waitForTimeout(600); await page.reload(); try { await page.waitForSelector(sel, { timeout: 8000 }) } catch { await page.reload(); await page.waitForSelector(sel) } }
 
 ;(async () => {
   const browser = await chromium.launch()
