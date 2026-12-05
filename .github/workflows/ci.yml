@@ -1,8 +1,8 @@
 name: CI
+# Runs on pull requests only (not on every push to main), plus a manual button in the Actions tab.
 on:
-  push:
-    branches: [main]
   pull_request:
+  workflow_dispatch:
 
 jobs:
   client:
