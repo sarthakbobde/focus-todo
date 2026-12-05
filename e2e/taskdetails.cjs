@@ -6,7 +6,8 @@ const SHOT = process.env.SHOT_DIR
 const step = (n) => console.log('✓', n)
 // The row counter re-renders a tick after the list does, so wait for the text instead of reading it instantly.
 const progress = async (page, re) => { await page.waitForFunction((src) => new RegExp(src).test(document.querySelector('[data-testid=sub-progress]')?.textContent ?? ''), re.source, { timeout: 5000 }) }
-const reloadApp = async (page, sel) => { await page.reload(); try { await page.waitForSelector(sel, { timeout: 8000 }) } catch { await page.reload(); await page.waitForSelector(sel) } }
+// Saves to IndexedDB are async: give the last change a moment to land before the page goes away (slow CI machines need it).
+const reloadApp = async (page, sel) => { await page.waitForTimeout(600); await page.reload(); try { await page.waitForSelector(sel, { timeout: 8000 }) } catch { await page.reload(); await page.waitForSelector(sel) } }
 
 ;(async () => {
   const browser = await chromium.launch()
