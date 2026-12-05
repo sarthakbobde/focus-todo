@@ -1,12 +1,10 @@
-import { progressText } from '../game/format'
+import { prettyDay, progressText } from '../game/format'
 import { useGame } from '../game/useGame'
 import { Icon } from './icons'
+import { Recap } from './Recap'
+import { Records } from './Records'
+import { Shop } from './Shop'
 
-const prettyDay = (k: string, today: string) => {
-  if (k === today) return 'Today'
-  const d = new Date(`${k}T12:00:00Z`)
-  return d.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' })
-}
 
 export function Forest() {
   const g = useGame()
@@ -50,6 +48,8 @@ export function Forest() {
         </div>
       </div>
 
+      <div className="forest-cols">
+      <div className="fcol">
       <div className="panel">
         <div className="forest-head">
           <h3>Your forest</h3>
@@ -71,9 +71,13 @@ export function Forest() {
             ))}
           </div>
         )}
-        <p className="hint">Trees grow with session length: 🌱 under 15 min · 🌲 15–29 · 🌳 30–59 · 🌴 an hour or more. Showing the last 30 days.</p>
+        <p className="hint">Trees grow with session length: under 15 min · 15–29 · 30–59 · an hour or more (the tree set is a reward you can change). Showing the last 30 days.</p>
       </div>
-
+      <Records />
+      <Shop />
+      </div>
+      <div className="fcol">
+      <Recap />
       <div className="panel">
         <div className="forest-head"><h3>Achievements</h3><span className="hint"><b>{earned}</b> of {achievements.length} unlocked</span></div>
         <ul className="achievements">
@@ -88,6 +92,8 @@ export function Forest() {
             </li>
           ))}
         </ul>
+      </div>
+      </div>
       </div>
     </section>
   )

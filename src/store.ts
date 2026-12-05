@@ -2,7 +2,9 @@ import { create } from 'zustand'
 import { createJSONStorage, persist } from 'zustand/middleware'
 import { appStorage } from './storage'
 import { dayKey, defaultTimeZone, nextDue } from './time'
-import type { Goal, Kind, Mode, Project, Repeat, Session, Settings, Task } from './types'
+import { computeXp } from './game/xp'
+import { CATALOG, isOwned, itemFor, spendableXp, type Category } from './game/unlocks'
+import type { Goal, Kind, Mode, Project, Repeat, Session, Settings, Task, Unlock } from './types'
 
 export interface RemoteChange { kind: Kind; id: string; data: Record<string, unknown>; updatedAt: number; deleted: boolean }
 
@@ -10,6 +12,7 @@ const uid = () => crypto.randomUUID()
 
 const DEFAULTS: Settings = {
   focusMin: 25, shortMin: 5, longMin: 15, longEvery: 4, autoStartNext: false, alarm: true, noise: 'off',
+  accent: 'default', alarmSound: 'beep', treeSet: 'default',
   timeZone: defaultTimeZone(),
 }
 const INBOX: Project = { id: 'inbox', name: 'Inbox', updatedAt: 0 } // built in on every device, never synced
@@ -28,13 +31,14 @@ export interface NewTask {
 // Timer fields that travel between devices as one record (kind 'timer', id 'current').
 const TIMER_FIELDS = ['mode', 'status', 'endsAt', 'remainingMs', 'startedAt', 'resumedAt', 'focusCount', 'activeTaskId'] as const
 // Settings that sync (kind 'prefs'). timeZone is deliberately per-device: it describes where the device is.
-const PREF_FIELDS = ['focusMin', 'shortMin', 'longMin', 'longEvery', 'autoStartNext', 'alarm', 'noise'] as const
+const PREF_FIELDS = ['focusMin', 'shortMin', 'longMin', 'longEvery', 'autoStartNext', 'alarm', 'noise', 'accent', 'alarmSound', 'treeSet'] as const
 
 interface State {
   projects: Project[]
   tasks: Task[]
   sessions: Session[]
   goals: Goal[]
+  unlocks: Unlock[] // rewards bought with XP (append-only; see game/unlocks.ts)
   settings: Settings
 
   // Timer: we store *timestamps*, not a ticking counter. Remaining time is derived from the clock,
@@ -68,6 +72,8 @@ interface State {
   removeTask: (id: string) => void
   setActiveTask: (id: string | null) => void
   setDailyGoal: (metric: Goal['metric'], target: number) => void
+  buyUnlock: (itemId: string) => boolean // false when unknown, already owned, or not enough XP
+  equip: (category: Category, key: string) => void
   updateSettings: (p: Partial<Settings>) => void
 
   setMode: (m: 'focus' | 'stopwatch') => void
@@ -100,6 +106,7 @@ export const useStore = create<State>()(
       tasks: [],
       sessions: [],
       goals: [],
+      unlocks: [],
       settings: DEFAULTS,
       activeTaskId: null,
       mode: 'focus',
@@ -183,10 +190,30 @@ export const useStore = create<State>()(
           return { goals: [...s.goals.filter((g) => g.id !== 'daily'), goal], dirty: { ...s.dirty, 'goal:daily': true } }
         }),
 
+      // Spend XP. The balance is derived (total XP minus what is already spent), so this just checks it and appends a
+      // purchase record. Two devices buying the same item write the same record id, which merges into one purchase.
+      buyUnlock: (itemId) => {
+        const s = get()
+        const item = CATALOG.find((i) => i.id === itemId)
+        if (!item || item.cost <= 0 || isOwned(item, s.unlocks)) return false
+        const goal = s.goals.find((g) => g.id === 'daily' && !g.deleted)
+        const total = computeXp({ sessions: s.sessions, tasks: s.tasks, projects: s.projects }, s.settings.timeZone, goal, dayKey(Date.now(), s.settings.timeZone)).total
+        if (spendableXp(total, s.unlocks) < item.cost) return false
+        const u: Unlock = { id: item.id, cost: item.cost, updatedAt: Date.now() }
+        set({ unlocks: [...s.unlocks.filter((x) => x.id !== u.id), u], dirty: { ...s.dirty, [`unlock:${u.id}`]: true } })
+        return true
+      },
+      equip: (category, key) => {
+        const s = get()
+        const item = itemFor(category, key)
+        if (!item || !isOwned(item, s.unlocks)) return // you can only equip what you own
+        s.updateSettings({ [{ theme: 'accent', sound: 'alarmSound', trees: 'treeSet' }[category]]: key } as Partial<Settings>)
+      },
+
       applyRemote: (changes, cursor) =>
         set((s) => {
-          const lists: Record<'task' | 'project' | 'session' | 'goal', { id: string; updatedAt: number }[]> = {
-            task: [...s.tasks], project: [...s.projects], session: [...s.sessions], goal: [...s.goals],
+          const lists: Record<'task' | 'project' | 'session' | 'goal' | 'unlock', { id: string; updatedAt: number }[]> = {
+            task: [...s.tasks], project: [...s.projects], session: [...s.sessions], goal: [...s.goals], unlock: [...s.unlocks],
           }
           let extra: Partial<State> = {}
           for (const c of changes) {
@@ -223,7 +250,7 @@ export const useStore = create<State>()(
           }
           return {
             tasks: lists.task as Task[], projects: lists.project as Project[],
-            sessions: lists.session as Session[], goals: lists.goal as Goal[], ...extra, cursor,
+            sessions: lists.session as Session[], goals: lists.goal as Goal[], unlocks: lists.unlock as Unlock[], ...extra, cursor,
           }
         }),
       // Clear dirty only if the record has not been edited again while the request was in flight.
@@ -243,6 +270,7 @@ export const useStore = create<State>()(
           s.tasks.forEach((t) => (dirty[`task:${t.id}`] = true))
           s.sessions.forEach((x) => (dirty[`session:${x.id}`] = true))
           s.goals.forEach((g) => (dirty[`goal:${g.id}`] = true))
+          s.unlocks.forEach((u) => (dirty[`unlock:${u.id}`] = true))
           s.projects.forEach((p) => p.id !== 'inbox' && (dirty[`project:${p.id}`] = true))
           if (s.timerUpdatedAt > 0) dirty['timer:current'] = true
           if (s.prefsUpdatedAt > 0) dirty['prefs:main'] = true
@@ -251,7 +279,7 @@ export const useStore = create<State>()(
       // Called on logout so the next account never inherits this account's data.
       resetData: () =>
         set({
-          tasks: [], sessions: [], goals: [], projects: [INBOX], dirty: {}, cursor: 0, activeTaskId: null,
+          tasks: [], sessions: [], goals: [], unlocks: [], projects: [INBOX], dirty: {}, cursor: 0, activeTaskId: null,
           timerUpdatedAt: 0, prefsUpdatedAt: 0, resync: false, mode: 'focus', status: 'idle', endsAt: null, resumedAt: null, startedAt: null,
           remainingMs: DEFAULTS.focusMin * 60_000, focusCount: 0,
         }),
@@ -304,7 +332,7 @@ export const useStore = create<State>()(
     }),
     {
       name: 'focus-todo-v1',
-      version: 4,
+      version: 5,
       storage: createJSONStorage(() => appStorage),
       migrate: (old, version) => migrate(old as Record<string, any>, version) as unknown as State,
       // Persisted state from older versions may lack newer settings keys: layer it over the defaults.
@@ -351,6 +379,10 @@ export function migrate(old: Record<string, any>, version: number) {
   if (version < 4) {
     // v4: synced timer + prefs, recurring tasks, stopwatch. New settings keys come from merge() defaults.
     s = { ...s, resumedAt: null, timerUpdatedAt: 0, prefsUpdatedAt: 0, tasks: (s.tasks ?? []).map((t: any) => ({ repeat: 'none', ...t })) }
+  }
+  if (version < 5) {
+    // v5: rewards. Nothing bought yet; the equipped-cosmetic settings come from merge() defaults.
+    s = { ...s, unlocks: s.unlocks ?? [] }
   }
   return s
 }
@@ -425,13 +457,13 @@ function advance(set: Set, get: () => State, record: boolean) {
 // (or the device clock stepped backwards), otherwise LWW could drop the second edit.
 const bump = (prev: number) => Math.max(Date.now(), prev + 1)
 
-type Syncable = Pick<State, 'tasks' | 'projects' | 'sessions' | 'goals' | 'timerUpdatedAt' | 'prefsUpdatedAt'>
+type Syncable = Pick<State, 'tasks' | 'projects' | 'sessions' | 'goals' | 'unlocks' | 'timerUpdatedAt' | 'prefsUpdatedAt'>
 
 export function findRecord(s: Syncable, key: string) {
   const kind = key.slice(0, key.indexOf(':'))
   if (kind === 'timer') return { id: 'current', updatedAt: s.timerUpdatedAt }
   if (kind === 'prefs') return { id: 'main', updatedAt: s.prefsUpdatedAt }
-  const list = kind === 'task' ? s.tasks : kind === 'project' ? s.projects : kind === 'goal' ? s.goals : s.sessions
+  const list = kind === 'task' ? s.tasks : kind === 'project' ? s.projects : kind === 'goal' ? s.goals : kind === 'unlock' ? s.unlocks : s.sessions
   const rid = key.slice(kind.length + 1) // ids may themselves contain ':' (recurring tasks)
   return (list as { id: string; updatedAt: number }[]).find((r) => r.id === rid)
 }

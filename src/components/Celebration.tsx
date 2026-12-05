@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { snapshot } from '../game/useGame'
 import { DEFINITIONS } from '../game/achievements'
-import { XP, levelInfo, xpAtLevel } from '../game/xp'
+import { XP, analyzeSessions, comboMultiplier, levelInfo, xpAtLevel } from '../game/xp'
 import { useStore } from '../store'
 
 // Toasts for things that just happened ON THIS DEVICE: a finished session (with the XP it earned), a withered tree,
@@ -32,7 +32,9 @@ export function Celebration() {
           const startOfDay = new Date().setHours(0, 0, 0, 0)
           const today = s.sessions.filter((x) => !x.deleted && (x.status ?? 'completed') === 'completed' && x.startedAt >= startOfDay).length
           const gained = next.xp - prev.xp
-          out.push({ id: ++seq, title: 'Session complete! 🎉', body: `${Math.round(last.durationMs / 60_000)} min focused · ${today} today${gained > 0 ? ` · +${gained} XP` : ''}`, confetti: true })
+          const chainLen = analyzeSessions(s.sessions).rows.find((r) => r.session.id === last.id)?.chain ?? 1
+          const combo = chainLen > 1 ? ` · combo ×${comboMultiplier(chainLen).toFixed(1)}` : ''
+          out.push({ id: ++seq, title: 'Session complete! 🎉', body: `${Math.round(last.durationMs / 60_000)} min focused · ${today} today${gained > 0 ? ` · +${gained} XP` : ''}${combo}`, confetti: true })
         } else {
           out.push({ id: ++seq, title: 'Your tree withered 🥀', body: 'Interrupted this time. The next one will grow.', confetti: false })
         }

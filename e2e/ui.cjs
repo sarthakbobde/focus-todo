@@ -118,6 +118,9 @@ const step = (n) => console.log('✓', n)
   await drain()
   const all = seen.join(' | ')
   assert.match(all, /Level up! You are level 2/); assert.match(all, /Marathon/)
+  assert.match(all, /combo ×1\.3/)
+  assert.match(await page.textContent('.combo'), /Combo ×1\.4/) // the NEXT session would earn ×1.4
+  assert.match(await page.textContent('.combo'), /ends in \d+ min/)
   step('four back-to-back sessions build a combo: level-up (level 2) and the "Marathon" achievement are announced')
 
   await page.click('button:text("Skip")'); await page.click('button:text("Start")'); await page.clock.runFor(120_000)
@@ -125,12 +128,65 @@ const step = (n) => console.log('✓', n)
   assert.match(await page.textContent('.toast'), /Your tree withered/)
   await drain()
   step('giving up a session shows that the tree withered')
+  assert.equal(await page.locator('.combo').count(), 0)
+  step('and the combo pill disappears: giving up resets it')
 
   await page.click('nav button:text("Forest")')
   assert.equal((await page.$$('.forest-page .tree')).length, 5); assert.equal((await page.$$('.forest-page .tree.withered')).length, 1)
   assert.match(await page.textContent('.forest-head .hint'), /4\s*grown/)
   assert.match(await page.textContent('.level-title'), /Level 2/)
   step('Forest tab: 4 grown trees and 1 withered, level 2')
+
+  // ---- records ----
+  const rec = await page.textContent('.records')
+  assert.match(rec, /Best day\s*1h 40m/); assert.match(rec, /Best combo\s*4 in a row/); assert.match(rec, /Longest session\s*25m/)
+  step('personal records: best day 1h 40m, best combo 4 in a row')
+
+  // ---- weekly recap: a real PNG you can download ----
+  await page.waitForSelector('.recap-canvas')
+  const painted = await page.evaluate(() => {
+    const c = document.querySelector('.recap-canvas'), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data
+    const seenColours = new Set(); for (let i = 0; i < d.length; i += 4 * 997) seenColours.add(`${d[i]},${d[i + 1]},${d[i + 2]}`)
+    return { w: c.width, h: c.height, colours: seenColours.size }
+  })
+  assert.equal(painted.w, 1200); assert.equal(painted.h, 630); assert.ok(painted.colours > 8, 'the card is drawn, not blank')
+  const [png] = await Promise.all([page.waitForEvent('download'), page.click('button:text("Download image")')])
+  assert.match(png.suggestedFilename(), /^focus-todo-week-\d{4}-\d{2}-\d{2}\.png$/)
+  const bytes = require('node:fs').readFileSync(await png.path())
+  assert.equal(bytes.subarray(1, 4).toString(), 'PNG'); assert.equal(bytes.readUInt32BE(16), 1200); assert.equal(bytes.readUInt32BE(20), 630)
+  step('the weekly recap card is drawn and downloads as a real 1200x630 PNG')
+  assert.match(await page.textContent('.recap-headline'), /\d+m? focused across 4 sessions/)
+  await page.click('.recap button:text("Last week")'); assert.match(await page.textContent('.recap-headline'), /quiet week/i)
+  await page.click('.recap button:text("This week")')
+
+  // ---- rewards shop ----
+  assert.match(await page.textContent('.shop .forest-head'), /115\s*XP to spend/) // 25 + 27.5 + 30 + 32.5 from the combo
+  assert.equal(await page.locator('[data-item="theme-ocean"] button.primary').isDisabled(), true)
+  assert.match(await page.textContent('[data-item="theme-ocean"]'), /35 XP to go/)
+  step('the shop shows 115 XP to spend, and shows how much more XP an unaffordable item needs')
+  await page.click('.shop-tabs button:text("Alarm sounds")')
+  await page.click('[data-item="sound-chime"] button.primary')
+  assert.match(await page.textContent('.shop-msg'), /Unlocked and equipped Chime/)
+  assert.ok(await page.locator('[data-item="sound-chime"].equipped').count())
+  assert.match(await page.textContent('.shop .forest-head'), /15\s*XP to spend/)
+  assert.match(await page.textContent('.level-title'), /Level 2/) // spending XP never lowers the level
+  await page.click('[data-item="sound-chime"] .link-btn') // preview plays through Web Audio without errors
+  step('buying a sound spends its XP, equips it, and leaves the level untouched')
+  await page.reload(); await page.waitForSelector('.timer'); await page.click('nav button:text("Forest")'); await page.click('.shop-tabs button:text("Alarm sounds")')
+  assert.ok(await page.locator('[data-item="sound-chime"].equipped').count()); assert.match(await page.textContent('.shop .forest-head'), /15\s*XP to spend/)
+  step('the purchase and the equipped sound survive a reload')
+
+  // every colour theme in the shop has real CSS behind it
+  const accents = await page.evaluate(() => {
+    const el = document.documentElement, out = {}
+    for (const k of [null, 'ocean', 'emerald', 'sunset', 'grape', 'rose']) {
+      if (k) el.setAttribute('data-accent', k); else el.removeAttribute('data-accent')
+      out[k || 'default'] = getComputedStyle(el).getPropertyValue('--focus').trim()
+    }
+    el.removeAttribute('data-accent'); return out
+  })
+  assert.equal(new Set(Object.values(accents)).size, 6, 'six distinct accent colours: ' + JSON.stringify(accents))
+  step('all five colour themes change the accent colour (six distinct colours with the default)')
   await page.click('nav button:text("Tasks")')
 
   // ---- big screen: use the width instead of one narrow column ----

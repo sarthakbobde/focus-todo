@@ -1,6 +1,6 @@
 export type Mode = 'focus' | 'short' | 'long' | 'stopwatch'
 // 'timer' and 'prefs' are single-record kinds (ids 'current' / 'main') that carry the running timer and synced settings.
-export type Kind = 'task' | 'project' | 'session' | 'goal' | 'timer' | 'prefs'
+export type Kind = 'task' | 'project' | 'session' | 'goal' | 'timer' | 'prefs' | 'unlock'
 export type Repeat = 'none' | 'daily' | 'weekly' | 'monthly'
 
 // Every synced record carries updatedAt (for last-write-wins) and a soft-delete flag.
@@ -38,6 +38,9 @@ export interface Goal extends Synced {
   target: number
 }
 
+// A reward bought with XP. Append-only and keyed by the item, so buying the same item on two devices is one purchase.
+export interface Unlock extends Synced { id: string; cost: number }
+
 export interface Settings {
   focusMin: number
   shortMin: number
@@ -46,5 +49,8 @@ export interface Settings {
   autoStartNext: boolean
   alarm: boolean // play a sound when a session ends
   noise: 'off' | 'white' | 'brown' // ambient noise while focusing
+  accent: string // equipped colour theme key ('default' until you unlock another)
+  alarmSound: string // equipped alarm sound key
+  treeSet: string // equipped tree set key
   timeZone: string // IANA zone; "today"/"this week" in reports are computed in this zone
 }

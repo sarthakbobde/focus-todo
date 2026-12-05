@@ -5,7 +5,7 @@
   --bg: #f4f4f6; --surface: #ffffff; --surface-2: #f0f0f3; --text: #1b1b1f; --muted: #6a6a76; --border: #e2e2e8;
   --focus: #e5484d; --break: #2f9e6b; --long: #3e63dd;
   --ok: #1a7f4b; --bad: #c0392b; --warn: #b7791f;
-  --heat0: #e6e6eb; --heat1: #f9c0c2; --heat2: #f08a8e; --heat3: #e5484d; --heat4: #a3262b;
+  --heat0: #e6e6eb; --heat1: color-mix(in srgb, var(--focus) 30%, var(--heat0)); --heat2: color-mix(in srgb, var(--focus) 60%, var(--heat0)); --heat3: var(--focus); --heat4: color-mix(in srgb, var(--focus) 70%, black);
   --radius: 16px; --radius-sm: 10px;
   --shadow: 0 1px 2px rgba(20, 20, 30, .06), 0 6px 20px rgba(20, 20, 30, .06);
   color-scheme: light;
@@ -13,7 +13,7 @@
 html[data-theme='dark'] {
   --bg: #111114; --surface: #1b1b20; --surface-2: #25252c; --text: #ececf1; --muted: #9b9ba8; --border: #2f2f38;
   --ok: #4cc38a; --bad: #ff7b72; --warn: #f5a524;
-  --heat0: #2c2c34; --heat1: #5a2a2d; --heat2: #8f3a3e; --heat3: #e5484d; --heat4: #ff8e91;
+  --heat0: #2c2c34; --heat1: color-mix(in srgb, var(--focus) 30%, var(--heat0)); --heat2: color-mix(in srgb, var(--focus) 55%, var(--heat0)); --heat3: var(--focus); --heat4: color-mix(in srgb, var(--focus) 60%, white);
   --shadow: 0 1px 2px rgba(0, 0, 0, .4), 0 8px 24px rgba(0, 0, 0, .35);
   color-scheme: dark;
 }
@@ -21,7 +21,7 @@ html[data-theme='dark'] {
   html:not([data-theme='light']) {
     --bg: #111114; --surface: #1b1b20; --surface-2: #25252c; --text: #ececf1; --muted: #9b9ba8; --border: #2f2f38;
     --ok: #4cc38a; --bad: #ff7b72; --warn: #f5a524;
-    --heat0: #2c2c34; --heat1: #5a2a2d; --heat2: #8f3a3e; --heat3: #e5484d; --heat4: #ff8e91;
+    --heat0: #2c2c34; --heat1: color-mix(in srgb, var(--focus) 30%, var(--heat0)); --heat2: color-mix(in srgb, var(--focus) 55%, var(--heat0)); --heat3: var(--focus); --heat4: color-mix(in srgb, var(--focus) 60%, white);
     --shadow: 0 1px 2px rgba(0, 0, 0, .4), 0 8px 24px rgba(0, 0, 0, .35);
     color-scheme: dark;
   }
@@ -31,3 +31,10 @@ html[data-theme='dark'] {
 html { -webkit-text-size-adjust: 100%; }
 body { margin: 0; min-height: 100svh; background: var(--bg); color: var(--text); font: 15px/1.45 var(--font); -webkit-font-smoothing: antialiased; }
 h1, h2, h3, h4, p { margin-top: 0; }
+
+/* Unlockable accent colours. They only change --focus; everything else (timer, buttons, bars, heatmap, badges) derives from it. */
+html[data-accent='ocean'] { --focus: #2f80ed; }
+html[data-accent='emerald'] { --focus: #1f9d6b; }
+html[data-accent='sunset'] { --focus: #d9480f; }
+html[data-accent='grape'] { --focus: #8e4ec6; }
+html[data-accent='rose'] { --focus: #d6409f; }
