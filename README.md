@@ -95,7 +95,7 @@ The Stats tab is a grid of cards, all computed by pure, tested functions in `src
 - **Weekly rhythm** (average per weekday) and a **weekday × hour punch card** of when you start sessions.
 - **7-day timeline** (one row per day, blocks coloured by project, interrupted sessions in amber), a **month calendar**,
   the **12-month heatmap**, **session-length histogram**, best time of day, goal and streak, and **top tasks** with estimate vs done.
-- Filter by project and range (7 days to all time, or custom); Excel/CSV export; sticky jump links because the page is long.
+- Filter by project and range (7 days to all time, or custom); Excel export with a sheet per view (Summary, Insights, Daily, Projects, Trend by project, Weekday, Punch card, Session lengths, Top tasks, Tasks, Sessions) and a CSV of sessions; sticky jump links because the page is long.
 
 ## Background notifications (Web Push)
 

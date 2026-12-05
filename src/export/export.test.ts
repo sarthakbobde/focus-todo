@@ -30,7 +30,7 @@ describe('buildSheets', () => {
   const sheets = buildSheets(opts)
   const by = (n: string) => sheets.find((s) => s.name === n)!
 
-  it('produces the five sheets', () => expect(sheets.map((s) => s.name)).toEqual(['Summary', 'Daily', 'Projects', 'Tasks', 'Sessions']))
+  it('produces all the sheets', () => expect(sheets.map((s) => s.name)).toEqual(['Summary', 'Insights', 'Daily', 'Projects', 'Trend by project', 'Weekday', 'Punch card', 'Session lengths', 'Top tasks', 'Tasks', 'Sessions']))
 
   it('summary numbers match the report maths (Kolkata days: the 22:30Z session is on the 14th)', () => {
     const m = new Map(by('Summary').rows.map((r) => [r[0], r[1]]))
@@ -38,6 +38,29 @@ describe('buildSheets', () => {
     expect(m.get('Focus minutes')).toBe(50)
     expect(m.get('Interrupted sessions')).toBe(1)
     expect(m.get('Tasks completed')).toBe(1)
+  })
+
+  it('summary carries the detailed figures and the previous-period comparison', () => {
+    const m = new Map(by('Summary').rows.map((r) => [r[0], r[1]]))
+    expect(m.get('Active days')).toBe('2 of 3')
+    expect(m.get('Consistency')).toBe('66.7%')
+    expect(m.get('Completion rate')).toBe('66.7%')
+    expect(m.get('Longest session (min)')).toBe(25)
+    expect(m.get('Previous period focus minutes')).toBe(0)
+    expect(m.get('Change in focus minutes')).toBe('n/a')
+  })
+
+  it('detailed sheets agree with the totals', () => {
+    const num = (n: string, col: number) => by(n).rows.reduce((a, r) => a + (r[col] as number), 0)
+    expect(num('Weekday', 3)).toBe(50)
+    expect(num('Weekday', 2)).toBe(2)
+    expect(by('Punch card').rows.flatMap((r) => r.slice(1) as number[]).reduce((a, b) => a + b, 0)).toBe(50)
+    expect(num('Session lengths', 1)).toBe(2)
+    expect(num('Session lengths', 2)).toBeCloseTo(1)
+    expect(by('Daily').rows.map((r) => r[5])).toEqual([25, 25, 50])
+    expect(num('Trend by project', by('Trend by project').columns.length - 1)).toBe(50)
+    expect(by('Top tasks').rows[0][2]).toBe(50)
+    expect(by('Insights').rows.length).toBeGreaterThan(0)
   })
 
   it('daily sheet is zero-filled and uses local days', () => {
@@ -73,7 +96,8 @@ describe('xlsx file', () => {
     const buf = await sheetsToXlsx(buildSheets(opts))
     const wb = new ExcelJS.Workbook()
     await wb.xlsx.load(buf)
-    expect(wb.worksheets.map((w) => w.name)).toEqual(['Summary', 'Daily', 'Projects', 'Tasks', 'Sessions'])
+    expect(wb.getWorksheet('Session lengths')!.getColumn(3).numFmt).toBe('0.0%')
+    expect(wb.worksheets.map((w) => w.name)).toEqual(['Summary', 'Insights', 'Daily', 'Projects', 'Trend by project', 'Weekday', 'Punch card', 'Session lengths', 'Top tasks', 'Tasks', 'Sessions'])
 
     const tasks = wb.getWorksheet('Tasks')!
     const titleCell = tasks.getCell('A2')

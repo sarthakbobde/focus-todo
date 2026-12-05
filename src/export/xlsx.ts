@@ -1,7 +1,7 @@
 import ExcelJS from 'exceljs'
 import type { Sheet } from './build'
 
-const NUMFMT = { date: 'yyyy-mm-dd', datetime: 'yyyy-mm-dd hh:mm', minutes: '0.0', int: '0' } as const
+const NUMFMT = { date: 'yyyy-mm-dd', datetime: 'yyyy-mm-dd hh:mm', minutes: '0.0', int: '0', percent: '0.0%' } as const
 
 // Runs inside a Web Worker (see worker.ts) so a large history cannot freeze the UI.
 export async function sheetsToXlsx(sheets: Sheet[]): Promise<ArrayBuffer> {
