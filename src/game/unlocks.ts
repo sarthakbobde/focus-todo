@@ -1,5 +1,6 @@
 // The rewards shop. Cosmetics cost XP and hero gear costs gold. Your LEVEL comes from total XP and never drops;
 // only the spendable balances do.
+import { seasonOf, type SeasonId } from '../time'
 import type { Settings, Unlock } from '../types'
 import { ARMY } from './balance'
 import { GEAR } from './gear'
@@ -14,6 +15,7 @@ export interface Item {
   id: string; category: ItemCategory; key: string; name: string; description: string; cost: number; emoji: string; swatch?: string
   currency?: Currency // what it is paid in; xp when absent
   bonus?: Bonus // hero stats it adds while equipped
+  season?: SeasonId // limited edition: can only be BOUGHT in this season (what you already own stays yours)
 }
 
 export const CATEGORIES: { id: Category; title: string; blurb: string }[] = [
@@ -57,6 +59,8 @@ export const CATALOG: Item[] = [
 ]
 
 const live = (u: Unlock[]) => u.filter((x) => !x.deleted)
+/** Can this item be bought on this day? Everything can, except a seasonal piece out of its season. */
+export const inSeason = (item: Item, day: string) => !item.season || seasonOf(day).id === item.season
 export const itemFor = (category: Category, key: string) => CATALOG.find((i) => i.category === category && i.key === key)
 export const isOwned = (item: Item, unlocks: Unlock[]) => item.cost === 0 || live(unlocks).some((u) => u.id === item.id)
 

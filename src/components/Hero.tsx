@@ -1,7 +1,8 @@
 import { useMemo, useState } from 'react'
 import { STANCES, heroPixels, stanceOf } from '../game/pixelHero'
 import { slotItem } from '../game/hero'
-import { CATALOG, GEAR_CATEGORIES, balanceFor, isOwned, type Category, type Item } from '../game/unlocks'
+import { CATALOG, GEAR_CATEGORIES, balanceFor, inSeason, isOwned, type Category, type Item } from '../game/unlocks'
+import { SEASON_NAMES } from '../time'
 import { petName } from '../game/petTypes'
 import { useGame } from '../game/useGame'
 import { useStore } from '../store'
@@ -92,7 +93,7 @@ export function Hero() {
       <ul className="shop-grid">
         {CATALOG.filter((i) => i.category === tab).map((item) => {
           const owned = isOwned(item, unlocks), equipped = g.equipped[item.category as Category] === item.key
-          const afford = balanceFor(item, balances) >= item.cost
+          const afford = balanceFor(item, balances) >= item.cost, open = inSeason(item, g.today)
           return (
             <li key={item.id} className={`shop-item ${owned ? 'owned' : ''} ${equipped ? 'equipped' : ''}`} data-item={item.id}>
               <div className="shop-visual" aria-hidden="true">
@@ -103,9 +104,11 @@ export function Hero() {
               <div className="shop-actions">
                 {owned
                   ? <button disabled={equipped} aria-pressed={equipped} onClick={() => equip(item.category as Category, item.key)}>{equipped ? 'Equipped ✓' : 'Equip'}</button>
-                  : <button className="primary" disabled={!afford} onClick={() => buy(item)} aria-label={`Buy ${item.name} for ${item.cost} gold`} title={afford ? `Buy ${item.name}` : `You need ${item.cost - g.gold.spendable} more gold`}>🪙 {item.cost}</button>}
+                  : <button className="primary" disabled={!afford || !open} onClick={() => buy(item)} aria-label={`Buy ${item.name} for ${item.cost} gold`} title={!open ? `Only on sale in ${SEASON_NAMES[item.season!]}` : afford ? `Buy ${item.name}` : `You need ${item.cost - g.gold.spendable} more gold`}>🪙 {item.cost}</button>}
               </div>
-              {!owned && !afford && <div className="hint">{item.cost - g.gold.spendable} gold to go</div>}
+              {!owned && !open && <div className="hint" data-testid="out-of-season">Back in {SEASON_NAMES[item.season!]}</div>}
+              {!owned && open && !afford && <div className="hint">{item.cost - g.gold.spendable} gold to go</div>}
+              {item.season && open && <div className="hint">Limited: {SEASON_NAMES[item.season]} only</div>}
             </li>
           )
         })}

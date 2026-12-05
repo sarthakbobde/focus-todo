@@ -1,6 +1,7 @@
 // The daily enemies. One per day, picked from the date alone, so every device shows the same one with no stored state.
 // Every ordinary enemy is a fair fight for a normal day; every 7th day is a boss.
 import { BATTLE } from './balance'
+import type { SeasonId } from '../time'
 import { Grid, toRects, type PixelRect } from './pixelHero'
 
 export interface Enemy { id: string; name: string; boss: boolean; hp: number; gold: number; blurb: string } // hp = difficulty (1 = a normal day)
@@ -84,8 +85,24 @@ const SPRITES: Record<string, (g: Grid) => void> = {
 }
 const GOLD = '#f4c430'
 
-export function enemyPixels(id: string): { w: number; h: number; rects: PixelRect[] } {
-  const g = new Grid(30, 30, 1) // a one pixel margin so the outline is never clipped
-  ;(SPRITES[id] ?? SPRITES.slime)(g); g.outline()
-  return { w: g.w, h: g.h, rects: toRects(g) }
+// Seasonal enemies: the same monster with a little headgear for the time of year (stats are unchanged, it is only a look).
+const HEADGEAR: Record<SeasonId, (g: Grid, x: number, y: number) => void> = {
+  winter: (g, x, y) => { g.rect(x - 3, y - 1, x + 3, y, '#f4f4f8'); g.rect(x - 2, y - 3, x + 2, y - 2, '#d33a3a'); g.rect(x - 1, y - 5, x + 1, y - 4, '#d33a3a'); g.rect(x + 1, y - 6, x + 3, y - 5, '#d33a3a'); g.set(x + 3, y - 7, '#f4f4f8'); g.set(x + 4, y - 7, '#f4f4f8') }, // Santa hat
+  spring: (g, x, y) => { for (const [dx, dy] of [[0, -3], [-2, -1], [2, -1], [-1, 0], [1, 0]]) g.rect(x + dx - 1, y + dy - 1, x + dx, y + dy, '#f58ac0'); g.rect(x - 1, y - 2, x, y - 1, '#ffd23f') }, // a flower
+  summer: (g, x, y) => { g.rect(x - 5, y - 1, x + 5, y, '#e9c46a'); g.rect(x - 3, y - 3, x + 3, y - 2, '#f4d78a'); g.rect(x - 3, y - 2, x + 3, y - 2, '#c2410c') }, // a straw hat
+  autumn: (g, x, y) => { g.rect(x - 3, y - 4, x + 3, y, '#e8731a'); g.rect(x - 2, y - 5, x + 2, y - 5, '#e8731a'); g.rect(x - 1, y - 4, x - 1, y, '#b8550f'); g.rect(x + 1, y - 4, x + 1, y, '#b8550f'); g.rect(x, y - 7, x, y - 6, '#3f8f3a') }, // a pumpkin
+}
+export function enemyPixels(id: string, season?: SeasonId): { w: number; h: number; rects: PixelRect[] } {
+  if (!season) {
+    const g = new Grid(30, 30, 1) // a one pixel margin so the outline is never clipped
+    ;(SPRITES[id] ?? SPRITES.slime)(g); g.outline()
+    return { w: g.w, h: g.h, rects: toRects(g) }
+  }
+  const raw = new Grid(30, 38, 1); (SPRITES[id] ?? SPRITES.slime)(raw)
+  const body = raw.shifted(0, 8) // room above the head for the seasonal headgear (the canvas is taller)
+  let top = 0; while (top < body.h && body.px[top].every((c) => !c)) top++
+  const xs: number[] = []; body.px[top].forEach((c, x) => { if (c) xs.push(x - body.ox) })
+  const cx = Math.round(xs.reduce((a, b) => a + b, 0) / Math.max(1, xs.length))
+  HEADGEAR[season](body, cx, top + 1); body.outline()
+  return { w: body.w, h: body.h, rects: toRects(body) }
 }

@@ -19,11 +19,13 @@ import { XP, analyzeSessions } from './xp'
 
 export type Outcome = 'won' | 'lost' | 'frozen' | 'live'
 export interface Stats { strength: number; focus: number; resolve: number }
+export interface Hit { at: number; damage: number; kind: 'session' | 'task' }
 export interface Battle {
   day: string; enemy: Enemy; boss: boolean
   hp: number // the enemy's HP for this day
   damage: number // what you dealt
   sessions: number; tasks: number
+  hits: Hit[] // the blows of the day in time order, for the replay; they add up to `damage`
   outcome: Outcome // 'live' is today, not yet over
   defeated: boolean // damage >= hp (for today this can already be true: you may win early)
   gold: number // loot, paid only for a resolved win
@@ -42,8 +44,8 @@ const B0: Bonus = {}
 // How much one point of each stat is worth in a fight, so "best gear" means the same thing everywhere.
 const score = (b: Bonus) => (b.strength ?? 0) * BATTLE.strengthPower + (b.focus ?? 0) * BATTLE.focusPower + (b.resolve ?? 0) * BATTLE.resolveShrink
 
-interface Day { dmg: number; minutes: number; long: number; sessions: number; tasks: number }
-const blank = (): Day => ({ dmg: 0, minutes: 0, long: 0, sessions: 0, tasks: 0 })
+interface Day { dmg: number; minutes: number; long: number; sessions: number; tasks: number; blows: { at: number; raw: number; kind: Hit['kind'] }[] }
+const blank = (): Day => ({ dmg: 0, minutes: 0, long: 0, sessions: 0, tasks: 0, blows: [] })
 
 export function battleReport(data: Data, tz: string, goal: Goal | undefined, unlocks: Unlock[], today: string): BattleReport {
   // ---- one pass over the history, grouped by day ----
@@ -52,10 +54,11 @@ export function battleReport(data: Data, tz: string, goal: Goal | undefined, unl
   for (const r of analyzeSessions(data.sessions).rows) {
     const d = at(sessionDay(r.session, tz)), min = r.session.durationMs / 60_000
     d.dmg += r.xp // minutes x combo: exactly what the session earned in XP
+    d.blows.push({ at: r.session.startedAt + r.session.durationMs, raw: r.xp, kind: 'session' })
     d.minutes += Math.min(min, XP.maxMinutesPerSession); d.sessions++
     if (min >= STATS.longSessionMin) d.long++
   }
-  for (const t of data.tasks) if (!t.deleted && t.completed && t.completedAt) { const d = at(dayKey(t.completedAt, tz)); d.tasks++ }
+  for (const t of data.tasks) if (!t.deleted && t.completed && t.completedAt) { const d = at(dayKey(t.completedAt, tz)); d.tasks++; d.blows.push({ at: t.completedAt, raw: BATTLE.taskDamage, kind: 'task' }) }
   const first = [...days.keys()].filter((k) => k <= today).sort()[0]
 
   // ---- what you could do on each day ----
@@ -100,8 +103,11 @@ export function battleReport(data: Data, tz: string, goal: Goal | undefined, unl
     const multiplier = 1 + BATTLE.strengthPower * total.strength + BATTLE.focusPower * total.focus + army.bonus + pets.bonus
     const damage = Math.round((a.dmg + a.tasks * BATTLE.taskDamage) * multiplier)
     const defeated = damage >= hp
+    // Each blow is scaled like the total; rounding drift goes on the last one so the blows add up to the damage exactly.
+    const hits: Hit[] = a.blows.slice().sort((x, y) => x.at - y.at).map((b) => ({ at: b.at, kind: b.kind, damage: Math.round(b.raw * multiplier) }))
+    if (hits.length) hits[hits.length - 1].damage = Math.max(0, hits[hits.length - 1].damage + (damage - hits.reduce((s, h) => s + h.damage, 0)))
     const outcome: Outcome = day === today ? 'live' : defeated ? 'won' : frozen.has(day) ? 'frozen' : 'lost'
-    out.push({ day, enemy, boss, hp, damage, sessions: a.sessions, tasks: a.tasks, outcome, defeated, gold: outcome === 'won' ? enemy.gold : 0, power: { base, gear, army, pets, multiplier } })
+    out.push({ day, enemy, boss, hp, damage, sessions: a.sessions, tasks: a.tasks, hits, outcome, defeated, gold: outcome === 'won' ? enemy.gold : 0, power: { base, gear, army, pets, multiplier } })
   }
 
   const todayBattle = out[out.length - 1]

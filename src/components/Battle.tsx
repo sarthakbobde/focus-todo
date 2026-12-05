@@ -2,19 +2,21 @@ import { useEffect, useMemo, useState } from 'react'
 import { BATTLE } from '../game/balance'
 import type { Battle } from '../game/battle'
 import { enemyPixels } from '../game/enemies'
-import { onHit, type Hit } from '../game/hitFx'
+import { emitHit, onHit, type Hit } from '../game/hitFx'
 import { useGame } from '../game/useGame'
+import { seasonOf } from '../time'
 import { Warband } from './Army'
 
 // An enemy drawn as pixel art (game/enemies.ts), like the hero: no image files. `live` enemies react when you finish a
 // session or task (shake, flash, a slash and the damage number), and lie down once they are beaten.
-export function EnemyArt({ id, size = 96, label, live = false, defeated = false }: { id: string; size?: number; label?: string; live?: boolean; defeated?: boolean }) {
-  const px = useMemo(() => enemyPixels(id), [id])
+export function EnemyArt({ id, size = 96, label, live = false, defeated = false, day }: { id: string; size?: number; label?: string; live?: boolean | 'replay'; defeated?: boolean; day?: string }) {
+  const season = day ? seasonOf(day).id : undefined
+  const px = useMemo(() => enemyPixels(id, season), [id, season])
   const [hit, setHit] = useState<Hit | null>(null)
   useEffect(() => {
     if (!live) return
     let timer: ReturnType<typeof setTimeout> | undefined
-    const off = onHit((h) => { setHit(h); clearTimeout(timer); timer = setTimeout(() => setHit(null), 1300) })
+    const off = onHit((h) => { setHit(h); clearTimeout(timer); timer = setTimeout(() => setHit(null), 1300) }, live === 'replay' ? 'replay' : 'live')
     return () => { off(); clearTimeout(timer) }
   }, [live])
   return (
@@ -48,11 +50,56 @@ export function BattleCompact() {
   const need = Math.max(0, b.hp - b.damage)
   return (
     <div className={`panel battle-compact ${b.defeated ? 'won' : ''}`} data-testid="battle-compact">
-      <EnemyArt id={b.enemy.id} size={64} label={b.enemy.name} live defeated={b.defeated} />
+      <EnemyArt id={b.enemy.id} size={64} label={b.enemy.name} live defeated={b.defeated} day={b.day} />
       <div className="battle-compact-body">
         <div className="battle-name">{b.boss && <span className="boss-tag">BOSS</span>}{b.enemy.name}</div>
         <HpBar b={b} />
         <div className="hint">{b.defeated ? 'Won! Loot arrives at midnight.' : `About ${Math.ceil(need / b.power.multiplier)} more focus minutes to win.`}</div>
+      </div>
+    </div>
+  )
+}
+
+const timeLabel = (ts: number) => new Date(ts).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })
+
+// Plays a day's fight back, blow by blow, with the HP bar dropping. It only reads the day's recorded blows (nothing is stored).
+function Replay({ b, onClose }: { b: Battle; onClose: () => void }) {
+  const [step, setStep] = useState(0) // how many blows have landed
+  const [run, setRun] = useState(0) // bump to (re)start
+  const reduced = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches
+  useEffect(() => {
+    setStep(0)
+    if (reduced) { setStep(b.hits.length); return }
+    let i = 0, timer: ReturnType<typeof setTimeout>
+    const next = () => {
+      if (i >= b.hits.length) return
+      const h = b.hits[i++], total = b.hits.slice(0, i).reduce((s, x) => s + x.damage, 0)
+      setStep(i); emitHit(h.damage, total >= b.hp, 'replay')
+      timer = setTimeout(next, 1100)
+    }
+    timer = setTimeout(next, 500)
+    return () => clearTimeout(timer)
+  }, [b, run, reduced])
+  const dealt = b.hits.slice(0, step).reduce((s, x) => s + x.damage, 0)
+  const left = Math.max(0, b.hp - dealt), pct = Math.max(0, Math.min(100, (left / b.hp) * 100)), won = dealt >= b.hp
+  return (
+    <div className="replay-backdrop" role="dialog" aria-modal="true" aria-label={`Replay of ${dayLabel(b.day)}`} data-testid="replay" onClick={(e) => { if (e.target === e.currentTarget) onClose() }}>
+      <div className="replay panel">
+        <div className="forest-head"><h3>Replay · {dayLabel(b.day)}</h3><button onClick={onClose} aria-label="Close replay">✕</button></div>
+        <div className="replay-stage">
+          <EnemyArt id={b.enemy.id} size={120} label={b.enemy.name} live="replay" defeated={won} day={b.day} />
+          <div className="replay-info">
+            <div className="battle-name">{b.boss && <span className="boss-tag">BOSS</span>}{b.enemy.name}</div>
+            <div className="meter hp-meter" role="progressbar" aria-label="Replay HP" aria-valuenow={left} aria-valuemin={0} aria-valuemax={b.hp}><div style={{ width: `${pct}%` }} /></div>
+            <div className="hint" data-testid="replay-hp"><b>{left}</b> / {b.hp} HP{won ? ' · defeated!' : ''}</div>
+          </div>
+        </div>
+        {b.hits.length === 0 ? <p className="hint">No blows were struck that day.</p> : (
+          <ol className="replay-hits" aria-label="Blows">
+            {b.hits.map((h, i) => <li key={i} className={i < step ? 'landed' : ''}><span>{timeLabel(h.at)}</span><span>{h.kind === 'task' ? '✅ task' : '🍅 session'}</span><b>-{h.damage}</b></li>)}
+          </ol>
+        )}
+        <div className="replay-actions"><button onClick={() => setRun((n) => n + 1)}>↻ Replay</button><span className="hint">{b.outcome === 'live' ? 'So far today' : WORD[b.outcome]}: {b.damage} of {b.hp} HP</span></div>
       </div>
     </div>
   )
@@ -65,6 +112,7 @@ export function BattlePanel() {
   const { battle, gold } = useGame()
   const b = battle.today, y = battle.yesterday
   const [seen, setSeen] = useState(readSeen)
+  const [replay, setReplay] = useState<Battle | null>(null)
   const dismiss = () => { try { localStorage.setItem(SEEN_KEY, y!.day) } catch { /* private mode: it just comes back */ } setSeen(y!.day) }
   const log = battle.history.slice(0, BATTLE.maxHistoryShown)
   const need = Math.max(0, b.hp - b.damage)
@@ -88,7 +136,7 @@ export function BattlePanel() {
       )}
 
       <div className="battle-today">
-        <EnemyArt id={b.enemy.id} size={120} label={b.enemy.name} live defeated={b.defeated} />
+        <EnemyArt id={b.enemy.id} size={120} label={b.enemy.name} live defeated={b.defeated} day={b.day} />
         <div className="battle-info">
           <div className="battle-name">{b.boss && <span className="boss-tag">BOSS</span>}{b.enemy.name}</div>
           <div className="hint">{b.enemy.blurb}</div>
@@ -102,6 +150,8 @@ export function BattlePanel() {
         </div>
       </div>
 
+      <div className="replay-open"><button onClick={() => setReplay(b)} data-testid="replay-today">▶ Replay today</button></div>
+
       <div className="battle-record" aria-label="Battle record">
         <span><b>{battle.wins}</b> won</span><span><b>{battle.losses}</b> lost</span><span>best streak <b>{battle.bestWinStreak}</b></span><span>loot <b>🪙 {battle.loot.toLocaleString()}</b></span>
       </div>
@@ -109,14 +159,17 @@ export function BattlePanel() {
       {log.length > 0 && (
         <ul className="battle-log" aria-label="Recent battles">
           {log.map((x) => (
-            <li key={x.day} className={x.outcome} data-day={x.day} title={`${dayLabel(x.day)} · ${x.enemy.name} · ${x.damage}/${x.hp} HP · ${WORD[x.outcome]}${x.gold ? ` · +${x.gold} gold` : ''}`}>
-              <EnemyArt id={x.enemy.id} size={34} label={x.enemy.name} />
-              <span className="log-icon" aria-hidden="true">{ICON[x.outcome]}</span>
-              <small>{dayLabel(x.day).split(',')[0]}</small>
+            <li key={x.day} className={x.outcome} data-day={x.day}>
+              <button className="log-btn" onClick={() => setReplay(x)} aria-label={`Replay ${dayLabel(x.day)}: ${x.enemy.name}, ${WORD[x.outcome]}`} title={`${dayLabel(x.day)} · ${x.enemy.name} · ${x.damage}/${x.hp} HP · ${WORD[x.outcome]}${x.gold ? ` · +${x.gold} gold` : ''} · click to replay`}>
+                <EnemyArt id={x.enemy.id} size={34} label={x.enemy.name} day={x.day} />
+                <span className="log-icon" aria-hidden="true">{ICON[x.outcome]}</span>
+                <small>{dayLabel(x.day).split(',')[0]}</small>
+              </button>
             </li>
           ))}
         </ul>
       )}
+      {replay && <Replay b={replay} onClose={() => setReplay(null)} />}
       <p className="hint">Your focus is damage: minutes × combo, plus a hit for every finished task. You fight in the best gear you own. Every {BATTLE.bossEvery}th day is a boss: tougher and richer, and losing to it never breaks your streak. Gold now: 🪙 {gold.spendable.toLocaleString()}.</p>
     </div>
   )

@@ -10,7 +10,7 @@ import { makeDemo } from './demo'
 import { checkSession } from './sessions'
 import { clampNotes, clampSubtasks, reset } from './taskDetails'
 import { feedBlock, feedId, hatchBlock, hatchId, stableOf } from './game/pets'
-import { CATALOG, SETTING_OF, balanceFor, isOwned, itemFor, spendableGold, spendableXp, type Category } from './game/unlocks'
+import { CATALOG, SETTING_OF, balanceFor, inSeason, isOwned, itemFor, spendableGold, spendableXp, type Category } from './game/unlocks'
 import type { Goal, Kind, Mode, Project, Repeat, Session, Settings, Subtask, Task, Unlock } from './types'
 
 export interface RemoteChange { kind: Kind; id: string; data: Record<string, unknown>; updatedAt: number; deleted: boolean }
@@ -249,6 +249,7 @@ export const useStore = create<State>()(
         const s = get()
         const item = CATALOG.find((i) => i.id === itemId)
         if (!item || item.cost <= 0 || isOwned(item, s.unlocks) || recruitBlock(item, s.unlocks)) return false
+        if (!inSeason(item, dayKey(Date.now(), s.settings.timeZone))) return false // a limited edition, out of season
         const goal = s.goals.find((g) => g.id === 'daily' && !g.deleted)
         const data = { sessions: s.sessions, tasks: s.tasks, projects: s.projects }, today = dayKey(Date.now(), s.settings.timeZone)
         const { report: _report, ...xp } = computeProgress(data, s.settings.timeZone, goal, today)
