@@ -1,3 +1,5 @@
+import { useState } from 'react'
+import { loadNudge, sanitize, saveNudge, type NudgeConfig } from '../nudge'
 import { setTheme, useTheme, type Theme } from '../theme'
 import { useShallow } from 'zustand/react/shallow'
 import { useStore } from '../store'
@@ -69,6 +71,8 @@ export function Settings() {
         </Row>
       </div>
 
+      <NudgePanel />
+
       <div className="panel" data-testid="demo-panel">
         <h3>Sample data</h3>
         <p className="hint">{demoCount.sessions > 0 || demoCount.tasks > 0
@@ -84,5 +88,27 @@ export function Settings() {
 
       <p className="hint shortcuts">Keyboard: <kbd>Space</kbd> start / pause · <kbd>N</kbd> new task · <kbd>Ctrl</kbd>+<kbd>K</kbd> search and commands</p>
     </section>
+  )
+}
+
+// Per-device reminder for when you forget to start the timer (see nudge.ts).
+function NudgePanel() {
+  const [cfg, setCfg] = useState(loadNudge)
+  const set = (p: Partial<NudgeConfig>) => {
+    const next = sanitize({ ...cfg, ...p }); setCfg(next); saveNudge(next)
+    if (p.on && 'Notification' in window && Notification.permission === 'default') Notification.requestPermission()
+  }
+  return (
+    <div className="panel" data-testid="nudge-panel">
+      <h3>Forgot to start the timer?</h3>
+      <p className="hint">A banner (and a notification when this tab is in the background) asks if you are working when no timer has run for a while, with one-tap buttons to start or to log time you already worked. Only on this device, only in your hours.</p>
+      <label className="setting-row"><span>Remind me</span><input type="checkbox" checked={cfg.on} onChange={(e) => set({ on: e.target.checked })} aria-label="Remind me to start the timer" /></label>
+      {cfg.on && (
+        <div className="nudge-config">
+          <label>After <input type="number" min={5} max={240} value={cfg.idleMin} onChange={(e) => set({ idleMin: +e.target.value })} aria-label="Idle minutes" /> idle minutes</label>
+          <label>between <input type="number" min={0} max={23} value={cfg.fromHour} onChange={(e) => set({ fromHour: +e.target.value })} aria-label="From hour" />:00 and <input type="number" min={1} max={24} value={cfg.toHour} onChange={(e) => set({ toHour: +e.target.value })} aria-label="To hour" />:00</label>
+        </div>
+      )}
+    </div>
   )
 }
