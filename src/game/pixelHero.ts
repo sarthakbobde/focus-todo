@@ -157,6 +157,13 @@ const HATS: Record<string, (g: Grid) => void> = {
   grad: (g) => { g.rect(6, 7, 25, 8, '#22222c'); g.rect(9, 5, 22, 6, '#2f2f3a'); g.rect(11, 9, 20, 11, '#22222c'); g.rect(6, 7, 6, 8, null); g.line(24, 8, 24, 13, GOLD); g.rect(23, 14, 25, 14, GOLD) },
   helmet: (g) => { g.rect(9, 7, 22, 13, '#aab4c3'); g.set(9, 7, null); g.set(22, 7, null); g.rect(9, 12, 22, 13, '#7b8697'); g.rect(11, 8, 14, 8, '#eef1f6'); g.rect(15, 3, 16, 7, '#d33a3a'); g.rect(15, 3, 15, 5, '#f06a6a') },
   top: (g) => { g.rect(8, 9, 23, 10, '#1d1d26'); g.rect(11, 2, 20, 9, '#2a2a36'); g.rect(11, 8, 20, 8, '#b3262c'); g.rect(12, 3, 12, 7, '#4a4a5c') },
+  santa: (g) => { g.rect(9, 11, 22, 12, '#f4f4f8'); g.rect(10, 8, 21, 10, '#d33a3a'); g.rect(12, 6, 20, 7, '#d33a3a'); g.rect(15, 4, 21, 5, '#d33a3a'); g.rect(19, 3, 23, 4, '#d33a3a'); g.rect(23, 4, 25, 6, '#f4f4f8') },
+  flower: (g) => {
+    g.rect(9, 9, 22, 10, '#4ea35a')
+    for (const [x, c] of [[10, '#f58ac0'], [14, '#ffd23f'], [18, '#fff'], [21, '#f58ac0']] as const) { g.rect(x - 1, 7, x + 1, 9, c); g.set(x, 8, x === 14 || x === 18 ? '#e8731a' : '#ffd23f') }
+  },
+  straw: (g) => { g.rect(5, 10, 26, 11, '#e9c46a'); g.rect(10, 5, 21, 9, '#f4d78a'); g.rect(10, 8, 21, 8, '#c2410c'); g.rect(5, 11, 26, 11, '#c9a24d') },
+  pumpkin: (g) => { g.rect(9, 6, 22, 12, '#e8731a'); g.set(9, 6, null); g.set(22, 6, null); g.rect(13, 6, 13, 12, '#b8550f'); g.rect(18, 6, 18, 12, '#b8550f'); g.rect(15, 3, 16, 5, '#3f8f3a'); g.rect(12, 9, 13, 10, '#ffd23f'); g.rect(18, 9, 19, 10, '#ffd23f') },
   crown: (g) => {
     g.rect(10, 6, 21, 9, GOLD); for (const x of [10, 15, 16, 21]) g.rect(x, 3, x, 5, GOLD); g.rect(10, 4, 10, 5, GOLD); g.rect(21, 4, 21, 5, GOLD)
     g.rect(10, 9, 21, 9, '#c99a0a'); g.set(12, 7, '#e5484d'); g.set(15, 7, '#4cc9f0'); g.set(16, 7, '#4cc9f0'); g.set(19, 7, '#3ddc84'); g.set(11, 6, '#fff3b0')

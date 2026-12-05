@@ -54,7 +54,7 @@ How it fits here, with no server change and no new sync kind:
 - **Tests:** drops are deterministic, hatching and feeding are idempotent across two devices, nothing can be used twice, and no species has a missing sprite.
 - **As built:** every pet counts toward the battle bonus from the day it hatched (+0.5%, a mount +1%, capped at +8%), so past days never change; the equipped pet and mount are only cosmetic. Dragon eggs only drop on boss days. A toast tells you when a session drops something. Not built: pet-specific favourite foods, seasonal potions.
 
-### 7.4 Polish (optional, later)
+### 7.4 Polish ✅ done
 - Replay animation of the battle, weekly boss, seasonal enemies and gear.
 
 ---
