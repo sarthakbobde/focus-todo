@@ -31,7 +31,7 @@ const bonusText = (i: Item) => Object.entries(i.bonus ?? {}).filter(([, v]) => v
 export function Hero() {
   const g = useGame()
   const unlocks = useStore((s) => s.unlocks)
-  const buyUnlock = useStore((s) => s.buyUnlock)
+  const buyUnlock = useStore((s) => s.buyUnlock), refundGold = useStore((s) => s.refundGold)
   const equip = useStore((s) => s.equip)
   const stance = useStore((s) => s.settings.stance)
   const updateSettings = useStore((s) => s.updateSettings)
@@ -48,8 +48,14 @@ export function Hero() {
     <div className="panel hero" data-testid="hero">
       <div className="forest-head">
         <h3>Your hero</h3>
-        <span className="hint gold-balance" title="Gold comes from focused minutes, finished tasks and goal days"><b>🪙 {g.gold.spendable.toLocaleString()}</b> gold</span>
+        <span className="hint gold-balance" title="Gold comes from focused minutes, finished tasks and goal days"><b>🪙 {g.gold.spendable.toLocaleString()}</b> gold <small data-testid="gold-ledger">(earned {g.gold.earned.toLocaleString()} · spent {g.gold.spent.toLocaleString()})</small></span>
       </div>
+      {g.gold.spent > g.gold.earned && (
+        <div className="refund-note" role="status" data-testid="refund-note">
+          <span>You have spent more gold ({g.gold.spent.toLocaleString()}) than you have earned ({g.gold.earned.toLocaleString()}), usually because gold from removed sample data paid for gear or army units. That is why new gold seems stuck at 0.</span>
+          <button onClick={() => { if (window.confirm('Give back every gear and army purchase and get its gold back? Equipped gear goes back to the starter set.')) refundGold() }}>Refund my purchases</button>
+        </div>
+      )}
       <div className="hero-top">
         <div className="hero-stage">
           <div className="hero-figure">

@@ -78,7 +78,7 @@ export function Settings() {
         <p className="hint">{demoCount.sessions > 0 || demoCount.tasks > 0
           ? `Sample data is loaded: ${demoCount.sessions} sessions and ${demoCount.tasks} tasks from the last 60 days. It stays on this device and is never synced.`
           : 'Fill the last 60 days with made-up sessions and tasks so you can try the stats, forest and hero. It stays on this device and is never synced, and you can remove it in one click.'}</p>
-        <p className="hint">Heads up: it earns real XP, gold and pet drops. Anything you buy or hatch with them stays after you remove it.</p>
+        <p className="hint">It earns XP, gold and pet drops while it is loaded, and anything you buy or hatch in the meantime is removed with it, so your real gold balance is untouched.</p>
         <div className="log-actions">
           {demoCount.sessions > 0 || demoCount.tasks > 0
             ? <button className="danger" onClick={() => clearDemo()}>Remove sample data</button>

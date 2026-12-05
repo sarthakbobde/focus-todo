@@ -8,7 +8,7 @@ import { forestByDay, forestStats } from './forest'
 import { streakStats } from './streak'
 import { companions, stableOf } from './pets'
 import { goldEarned, heroStats } from './hero'
-import { equippedKeys, spendableGold, spendableXp } from './unlocks'
+import { equippedKeys, spendableGold, spendableXp, spentGold } from './unlocks'
 import { levelForXp, levelInfo } from './xp'
 import { computeProgress } from './quests'
 
@@ -29,7 +29,7 @@ export function gameFor(s: Pick<State, 'sessions' | 'tasks' | 'projects' | 'goal
   return {
     xp, level: levelInfo(xp.total),
     spendable: spendableXp(xp.total, s.unlocks), // what you can still spend; the LEVEL uses total XP and never drops
-    gold: { earned: gold, spendable: spendableGold(gold, s.unlocks) },
+    gold: { earned: gold, spent: spentGold(s.unlocks), spendable: spendableGold(gold, s.unlocks) },
     battle, stable, quests, companions: companions(stable, s.settings.pet, s.settings.mount),
     hero: heroStats(s.sessions, xp, streak.longest, equipped),
     streak,
