@@ -1,48 +1,78 @@
 import { useEffect, useState } from 'react'
+import { snapshot } from '../game/useGame'
+import { DEFINITIONS } from '../game/achievements'
+import { XP, levelInfo, xpAtLevel } from '../game/xp'
 import { useStore } from '../store'
 
-// When a focus session finishes ON THIS DEVICE, show a short "well done" toast with confetti.
-// Sessions that merely arrive from sync (finished long ago) must not celebrate, so we only react to a completed
-// session whose end time is "just now".
+// Toasts for things that just happened ON THIS DEVICE: a finished session (with the XP it earned), a withered tree,
+// a completed task, a level-up, an unlocked achievement. Data that merely arrives from sync never celebrates, because
+// we only react to events whose end time is "now"; the snapshot is silently refreshed either way, so a reload or a
+// sync cannot cause repeated announcements.
+type Toast = { id: number; title: string; body: string; confetti: boolean }
 const EMOJI = ['🍅', '✨', '🎉', '⭐', '🔥']
 const reducedMotion = () => typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches
+const fresh = (ts: number) => Math.abs(Date.now() - ts) <= 15_000
+let seq = 0
 
 export function Celebration() {
-  const [toast, setToast] = useState<{ minutes: number; today: number; key: number } | null>(null)
+  const [queue, setQueue] = useState<Toast[]>([])
 
   useEffect(() => {
-    let seen = useStore.getState().sessions.length
-    return useStore.subscribe((s) => {
-      if (s.sessions.length === seen) return
-      const added = s.sessions.length > seen
-      seen = s.sessions.length
+    let prev = snapshot(useStore.getState())
+    return useStore.subscribe((s, p) => {
+      if (s.sessions === p.sessions && s.tasks === p.tasks) return
+      const next = snapshot(s)
+      const out: Toast[] = []
+      let trigger = false
+
       const last = s.sessions[s.sessions.length - 1]
-      if (!added || !last || last.deleted || (last.status ?? 'completed') !== 'completed') return
-      if (Math.abs(Date.now() - (last.startedAt + last.durationMs)) > 15_000) return // not finished just now
-      const startOfDay = new Date().setHours(0, 0, 0, 0)
-      const today = s.sessions.filter((x) => !x.deleted && (x.status ?? 'completed') === 'completed' && x.startedAt >= startOfDay).length
-      setToast({ minutes: Math.round(last.durationMs / 60_000), today, key: Date.now() })
+      if (s.sessions.length > p.sessions.length && last && !last.deleted && fresh(last.startedAt + last.durationMs)) {
+        if ((last.status ?? 'completed') === 'completed') {
+          trigger = true
+          const startOfDay = new Date().setHours(0, 0, 0, 0)
+          const today = s.sessions.filter((x) => !x.deleted && (x.status ?? 'completed') === 'completed' && x.startedAt >= startOfDay).length
+          const gained = next.xp - prev.xp
+          out.push({ id: ++seq, title: 'Session complete! 🎉', body: `${Math.round(last.durationMs / 60_000)} min focused · ${today} today${gained > 0 ? ` · +${gained} XP` : ''}`, confetti: true })
+        } else {
+          out.push({ id: ++seq, title: 'Your tree withered 🥀', body: 'Interrupted this time. The next one will grow.', confetti: false })
+        }
+      }
+      const justDone = s.tasks.find((t) => t.completed && !t.deleted && t.completedAt && fresh(t.completedAt) && !p.tasks.some((x) => x.id === t.id && x.completed))
+      if (justDone) { trigger = true; out.push({ id: ++seq, title: 'Task done ✅', body: `${justDone.title} · +${XP.taskDone} XP`, confetti: false }) }
+
+      if (trigger) {
+        if (next.level > prev.level) {
+          const info = levelInfo(Math.max(next.xp, xpAtLevel(next.level)))
+          out.push({ id: ++seq, title: `Level up! You are level ${next.level}`, body: info.title, confetti: true })
+        }
+        for (const d of DEFINITIONS) if (next.earned.has(d.id) && !prev.earned.has(d.id)) {
+          out.push({ id: ++seq, title: 'Achievement unlocked 🏆', body: `${d.emoji} ${d.title}: ${d.description}`, confetti: true })
+        }
+      }
+      prev = next
+      if (out.length) setQueue((q) => [...q, ...out])
     })
   }, [])
 
+  const current = queue[0]
   useEffect(() => {
-    if (!toast) return
-    const t = setTimeout(() => setToast(null), 4500)
+    if (!current) return
+    const t = setTimeout(() => setQueue((q) => q.slice(1)), 4500) // show one at a time
     return () => clearTimeout(t)
-  }, [toast])
+  }, [current])
 
-  if (!toast) return null
+  if (!current) return null
   return (
-    <div className="toast" role="status" key={toast.key}>
-      {!reducedMotion() && (
+    <div className="toast" role="status" key={current.id}>
+      {current.confetti && !reducedMotion() && (
         <div className="confetti" aria-hidden="true">
           {Array.from({ length: 22 }, (_, i) => (
             <span key={i} style={{ left: `${(i * 37) % 100}%`, animationDelay: `${(i % 7) * 0.07}s`, animationDuration: `${1.4 + (i % 5) * 0.2}s` }}>{EMOJI[i % EMOJI.length]}</span>
           ))}
         </div>
       )}
-      <b>Session complete! 🎉</b>
-      <span>{toast.minutes} min focused · {toast.today} today</span>
+      <b>{current.title}</b>
+      <span>{current.body}</span>
     </div>
   )
 }

@@ -59,6 +59,19 @@ Put a TLS-terminating reverse proxy in front. Refresh cookies are `Secure`, so t
 Access token (15 min, in memory only) plus a rotating refresh token in an httpOnly, SameSite=Strict, `Secure` cookie scoped to `/auth`.
 Reusing a spent refresh token after a short grace window revokes the whole session. Refresh tokens are stored hashed.
 
+## Levels, streaks, achievements and the forest
+
+All of it is **derived** from your sessions and tasks (nothing extra is stored or synced), so it applies to your existing history,
+cannot conflict between devices, and the rules can be tuned later. The code is in `src/game/`.
+
+- **XP:** 1 per focused minute, +10% for each back-to-back session (within 30 min; up to +50%), +20 per completed task, +50 per
+  day you hit your daily goal. An abandoned session earns nothing and breaks the combo. Session minutes are capped at 120.
+- **Levels:** level L starts at `50·L·(L−1)` XP (100, 300, 600, 1000, ...). Titles run from Seedling to Zen Master.
+- **Streak freeze:** one missed day per week is forgiven automatically. It protects an existing streak (never starts one) and
+  cannot cover two days in a row.
+- **Forest:** every session is a tree: 🌱 under 15 min, 🌲 15–29, 🌳 30–59, 🌴 an hour or more; an abandoned one withers 🥀.
+- **Achievements:** 21 of them (sessions, hours, streaks, early/late, combos, tasks, estimates, ...), each with visible progress.
+
 ## Background notifications (Web Push)
 
 A running countdown schedules a job on the server (`PUT /push/schedule`, cancelled on pause/reset). A scheduler delivers it when

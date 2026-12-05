@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Celebration } from './components/Celebration'
+import { Forest } from './components/Forest'
 import { Icon } from './components/icons'
 import { Reports } from './components/reports/Reports'
 import { Settings } from './components/Settings'
 import { Tasks } from './components/Tasks'
 import { Timer } from './components/Timer'
-import { kpi, streaks, type Data } from './reports/compute'
+import { useGame } from './game/useGame'
 import { startExtensionBridge } from './extensionBridge'
 import { startPushScheduling } from './push'
 import { useStore } from './store'
@@ -21,36 +22,41 @@ function useHydrated() {
   return ok
 }
 
-type Tab = 'tasks' | 'stats' | 'settings'
-const TABS: { id: Tab; label: string; icon: 'tasks' | 'chart' | 'settings' }[] = [
-  { id: 'tasks', label: 'Tasks', icon: 'tasks' }, { id: 'stats', label: 'Stats', icon: 'chart' }, { id: 'settings', label: 'Settings', icon: 'settings' },
+type Tab = 'tasks' | 'stats' | 'forest' | 'settings'
+const TABS: { id: Tab; label: string; icon: 'tasks' | 'chart' | 'tree' | 'settings' }[] = [
+  { id: 'tasks', label: 'Tasks', icon: 'tasks' }, { id: 'stats', label: 'Stats', icon: 'chart' }, { id: 'forest', label: 'Forest', icon: 'tree' }, { id: 'settings', label: 'Settings', icon: 'settings' },
 ]
 
-// Today's progress and streak, always visible: the cheapest motivation there is.
-function Header() {
-  const sessions = useStore((s) => s.sessions)
-  const tasks = useStore((s) => s.tasks)
-  const projects = useStore((s) => s.projects)
-  const goal = useStore((s) => s.goals.find((g) => g.id === 'daily' && !g.deleted))
+// Level, today's progress and the streak, always visible: the cheapest motivation there is.
+function Header({ onOpenForest }: { onOpenForest: () => void }) {
+  const g = useGame()
+  const goal = useStore((s) => s.goals.find((x) => x.id === 'daily' && !x.deleted))
   const tz = useStore((s) => s.settings.timeZone)
-  const today = dayKey(Date.now(), tz)
-  const { todayK, streak } = useMemo(() => {
-    const data: Data = { sessions, tasks, projects }
-    return { todayK: kpi(data, tz, { from: today, to: today }), streak: streaks(data, tz, today, goal).current }
-  }, [sessions, tasks, projects, tz, today, goal])
-  const value = goal?.metric === 'minutes' ? todayK.focusMin : todayK.pomodoros
+  const sessions = useStore((s) => s.sessions)
+  const todayKey = dayKey(Date.now(), tz)
+  const todayStats = useMemo(() => {
+    let n = 0, min = 0
+    for (const x of sessions) if (!x.deleted && (x.status ?? 'completed') === 'completed' && dayKey(x.startedAt, tz) === todayKey) { n++; min += x.durationMs / 60_000 }
+    return { n, min }
+  }, [sessions, tz, todayKey])
+  const value = goal?.metric === 'minutes' ? todayStats.min : todayStats.n
   const pct = goal && goal.target > 0 ? Math.min(100, (value / goal.target) * 100) : null
+  const streak = g.streak.current
 
   return (
     <header className="topbar">
-      <div className="brand"><span className="logo">🍅</span> Focus Todo</div>
+      <div className="brand"><span className="logo">🍅</span> <span className="brand-text">Focus Todo</span></div>
       <div className="stats-chips">
+        <button className="chip-stat chip-level" onClick={onOpenForest} title={`${g.xp.total.toLocaleString()} XP · ${Math.ceil(g.level.toNext)} to level ${g.level.level + 1}`}>
+          <b>Lv {g.level.level}</b><span className="level-name">{g.level.title}</span>
+          <span className="mini-meter" role="progressbar" aria-label="Progress to next level" aria-valuenow={Math.round(g.level.progress * 100)} aria-valuemin={0} aria-valuemax={100}><i style={{ width: `${g.level.progress * 100}%` }} /></span>
+        </button>
         <span className="chip-stat" title="Focus sessions completed today">
-          {pct !== null ? <>Today <b>{Math.round(value)}/{goal!.target}</b></> : <><b>{todayK.pomodoros}</b> today</>}
+          {pct !== null ? <>Today <b>{Math.round(value)}/{goal!.target}</b></> : <><b>{todayStats.n}</b> today</>}
           {pct !== null && <span className="mini-meter" role="progressbar" aria-valuenow={Math.round(pct)} aria-valuemin={0} aria-valuemax={100}><i style={{ width: `${pct}%` }} /></span>}
         </span>
-        <span className={`chip-stat ${streak > 0 ? 'hot' : ''}`} title="Consecutive days reaching your goal (or any focus if no goal is set)">
-          <Icon name="flame" size={15} /> <b>{streak}</b> day{streak === 1 ? '' : 's'}
+        <span className={`chip-stat ${streak > 0 ? 'hot' : ''}`} title="Consecutive days reaching your goal (or any focus if no goal is set). One missed day a week is forgiven.">
+          <Icon name="flame" size={15} /> <b>{streak}</b> day{streak === 1 ? '' : 's'}{g.streak.freezeAvailable && streak > 0 && <span aria-label="streak freeze ready" title="Streak freeze ready this week">❄️</span>}
         </span>
       </div>
     </header>
@@ -93,7 +99,7 @@ export default function App() {
 
   return (
     <div className="app">
-      <Header />
+      <Header onOpenForest={() => setTab('forest')} />
       <div className="layout">
         <aside className="side"><Timer /></aside>
         <main className="content">
@@ -106,6 +112,7 @@ export default function App() {
           </nav>
           {tab === 'tasks' && <Tasks />}
           {tab === 'stats' && <Reports />}
+          {tab === 'forest' && <Forest />}
           {tab === 'settings' && <Settings />}
         </main>
       </div>
