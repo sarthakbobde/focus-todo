@@ -48,5 +48,5 @@ export function useGame() {
 // Light snapshot used to detect "just levelled up / just unlocked" right after a local event.
 export function snapshot(s: State) {
   const g = gameFor(s)
-  return { xp: g.xp.total, level: levelForXp(g.xp.total), defeated: g.battle.today.defeated, enemy: g.battle.today.enemy.name, drops: new Map(g.stable.drops.map((d) => [d.id, d])), earned: new Set(g.achievements.filter((a) => a.earned).map((a) => a.id)) }
+  return { xp: g.xp.total, level: levelForXp(g.xp.total), defeated: g.battle.today.defeated, damage: g.battle.today.damage, enemy: g.battle.today.enemy.name, drops: new Map(g.stable.drops.map((d) => [d.id, d])), earned: new Set(g.achievements.filter((a) => a.earned).map((a) => a.id)) }
 }

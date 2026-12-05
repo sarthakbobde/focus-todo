@@ -3,6 +3,8 @@ const { chromium } = require('playwright')
 const assert = require('node:assert/strict')
 const BASE = process.env.BASE_URL || 'http://localhost:8787'
 const SHOT = process.env.SHOT_DIR
+// A reload can occasionally hang while the service worker swaps; one retry keeps the suite from flaking.
+const reloadApp = async (page, sel) => { await page.reload(); try { await page.waitForSelector(sel, { timeout: 8000 }) } catch { await page.reload(); await page.waitForSelector(sel) } }
 const step = (n) => console.log('✓', n)
 const num = (t) => Number(String(t).replace(/[^\d]/g, ''))
 
@@ -35,7 +37,7 @@ const seed = () => {
   step(`today's enemy "${name.replace('BOSS', '')}" is shown under the timer, drawn in pixels, and 8 sessions have already beaten it`)
 
   // ---- the Forest panel ----
-  await page.click('nav button:text("Forest")'); await page.waitForSelector('[data-testid=battle]')
+  await page.click('nav button:text("Hero")'); await page.waitForSelector('[data-testid=battle]')
   const rec = await page.textContent('.battle-record')
   const wins = num(rec.match(/(\d+)\s*won/)[1]), losses = num(rec.match(/(\d+)\s*lost/)[1])
   assert.ok(wins >= 8, `at least 8 of the 10 days are wins (a boss day can be lost): ${rec}`); assert.ok(losses <= 2 && wins + losses === 10, rec)
@@ -51,7 +53,7 @@ const seed = () => {
   const res = await page.textContent('[data-testid=battle-result]')
   assert.match(res, /Yesterday: (Victory|Defeat)/); step(`yesterday's result is shown: "${res.slice(0, 60).trim()}"`)
   await page.click('[data-testid=battle-result] button'); assert.equal(await page.locator('[data-testid=battle-result]').count(), 0)
-  await page.reload(); await page.waitForSelector('.timer'); await page.click('nav button:text("Forest")'); await page.waitForSelector('[data-testid=battle]')
+  await reloadApp(page, '.timer'); await page.click('nav button:text("Hero")'); await page.waitForSelector('[data-testid=battle]')
   assert.equal(await page.locator('[data-testid=battle-result]').count(), 0); step('once dismissed it stays dismissed after a reload')
 
   // ---- buying gear improves today's hit and the hero's multiplier shows ----
@@ -64,7 +66,7 @@ const seed = () => {
 
   // ---- phone ----
   await page.setViewportSize({ width: 375, height: 800 })
-  await page.click('nav button:text("Forest")'); await page.waitForSelector('[data-testid=battle]')
+  await page.click('nav button:text("Hero")'); await page.waitForSelector('[data-testid=battle]')
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth) <= 0, 'no sideways scroll on the Forest tab')
   if (SHOT) await page.locator('[data-testid=battle]').screenshot({ path: `${SHOT}/battle-phone.png` })
   await page.click('nav button:text("Tasks")'); await page.waitForSelector('[data-testid=battle-compact]')

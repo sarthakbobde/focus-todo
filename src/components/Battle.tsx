@@ -1,17 +1,29 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { BATTLE } from '../game/balance'
 import type { Battle } from '../game/battle'
 import { enemyPixels } from '../game/enemies'
+import { onHit, type Hit } from '../game/hitFx'
 import { useGame } from '../game/useGame'
 import { Warband } from './Army'
 
-// An enemy drawn as pixel art (game/enemies.ts), like the hero: no image files.
-export function EnemyArt({ id, size = 96, label }: { id: string; size?: number; label?: string }) {
+// An enemy drawn as pixel art (game/enemies.ts), like the hero: no image files. `live` enemies react when you finish a
+// session or task (shake, flash, a slash and the damage number), and lie down once they are beaten.
+export function EnemyArt({ id, size = 96, label, live = false, defeated = false }: { id: string; size?: number; label?: string; live?: boolean; defeated?: boolean }) {
   const px = useMemo(() => enemyPixels(id), [id])
+  const [hit, setHit] = useState<Hit | null>(null)
+  useEffect(() => {
+    if (!live) return
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const off = onHit((h) => { setHit(h); clearTimeout(timer); timer = setTimeout(() => setHit(null), 1300) })
+    return () => { off(); clearTimeout(timer) }
+  }, [live])
   return (
-    <svg viewBox={`0 0 ${px.w} ${px.h}`} width={size} height={size} role="img" shapeRendering="crispEdges" className="enemy-art" aria-label={label ?? id}>
-      {px.rects.map((r, i) => <rect key={i} x={r.x} y={r.y} width={r.w} height={r.h} fill={r.fill} />)}
-    </svg>
+    <span className={`enemy-wrap ${defeated ? 'ko' : ''}`} data-testid={live ? 'enemy-live' : undefined}>
+      <svg key={hit?.id ?? 0} viewBox={`0 0 ${px.w} ${px.h}`} width={size} height={size} role="img" shapeRendering="crispEdges" className={`enemy-art ${hit ? 'hit' : ''}`} aria-label={label ?? id}>
+        {px.rects.map((r, i) => <rect key={i} x={r.x} y={r.y} width={r.w} height={r.h} fill={r.fill} />)}
+      </svg>
+      {hit && <><span key={`s${hit.id}`} className="slash" aria-hidden="true" /><span key={`d${hit.id}`} className="dmg-float" data-testid="damage-float" role="status">-{hit.damage}</span></>}
+    </span>
   )
 }
 
@@ -36,7 +48,7 @@ export function BattleCompact() {
   const need = Math.max(0, b.hp - b.damage)
   return (
     <div className={`panel battle-compact ${b.defeated ? 'won' : ''}`} data-testid="battle-compact">
-      <EnemyArt id={b.enemy.id} size={64} label={b.enemy.name} />
+      <EnemyArt id={b.enemy.id} size={64} label={b.enemy.name} live defeated={b.defeated} />
       <div className="battle-compact-body">
         <div className="battle-name">{b.boss && <span className="boss-tag">BOSS</span>}{b.enemy.name}</div>
         <HpBar b={b} />
@@ -76,7 +88,7 @@ export function BattlePanel() {
       )}
 
       <div className="battle-today">
-        <EnemyArt id={b.enemy.id} size={120} label={b.enemy.name} />
+        <EnemyArt id={b.enemy.id} size={120} label={b.enemy.name} live defeated={b.defeated} />
         <div className="battle-info">
           <div className="battle-name">{b.boss && <span className="boss-tag">BOSS</span>}{b.enemy.name}</div>
           <div className="hint">{b.enemy.blurb}</div>

@@ -7,6 +7,7 @@ import { Settings } from './components/Settings'
 import { ThemeToggle } from './components/ThemeToggle'
 import { BattleCompact } from './components/Battle'
 import { TodayCard } from './components/TodayCard'
+import { HeroTab } from './components/HeroTab'
 import { Tasks } from './components/Tasks'
 import { Timer } from './components/Timer'
 import { useGame } from './game/useGame'
@@ -27,9 +28,9 @@ function useHydrated() {
   return ok
 }
 
-type Tab = 'tasks' | 'stats' | 'forest' | 'settings'
-const TABS: { id: Tab; label: string; icon: 'tasks' | 'chart' | 'tree' | 'settings' }[] = [
-  { id: 'tasks', label: 'Tasks', icon: 'tasks' }, { id: 'stats', label: 'Stats', icon: 'chart' }, { id: 'forest', label: 'Forest', icon: 'tree' }, { id: 'settings', label: 'Settings', icon: 'settings' },
+type Tab = 'tasks' | 'stats' | 'forest' | 'hero' | 'settings'
+const TABS: { id: Tab; label: string; icon: 'tasks' | 'chart' | 'tree' | 'sword' | 'settings' }[] = [
+  { id: 'tasks', label: 'Tasks', icon: 'tasks' }, { id: 'stats', label: 'Stats', icon: 'chart' }, { id: 'forest', label: 'Forest', icon: 'tree' }, { id: 'hero', label: 'Hero', icon: 'sword' }, { id: 'settings', label: 'Settings', icon: 'settings' },
 ]
 
 // Level, today's progress and the streak, always visible: the cheapest motivation there is.
@@ -122,6 +123,7 @@ export default function App() {
           {tab === 'tasks' && <Tasks />}
           {tab === 'stats' && <Reports />}
           {tab === 'forest' && <Forest />}
+          {tab === 'hero' && <HeroTab />}
           {tab === 'settings' && <Settings />}
         </main>
       </div>
