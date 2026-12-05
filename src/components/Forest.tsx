@@ -5,6 +5,7 @@ import { Forest3D } from './Forest3D'
 import { Icon } from './icons'
 import { Recap } from './Recap'
 import { Records } from './Records'
+import { Army } from './Army'
 import { BattlePanel } from './Battle'
 import { Hero } from './Hero'
 import { Shop } from './Shop'
@@ -96,6 +97,7 @@ export function Forest() {
       <div className="fcol">
       <BattlePanel />
       <Hero />
+      <Army />
       <Records />
       <Shop />
       </div>

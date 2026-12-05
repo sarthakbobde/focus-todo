@@ -37,7 +37,7 @@ Decisions already made:
 - All maths in one config file (`src/game/balance.ts`).
 - **Tests:** determinism (same data, same enemy and result), time zone day boundaries, past-day power uses only earlier purchases, loss never reduces gold or gear, and a balance test that a default day with starter gear lands near a coin flip.
 
-### 7.3 Army
+### 7.3 Army (done)
 - Unit catalogue with prices, an army panel, and unit power added to the battle.
 - Optional cap on army size so power cannot grow without limit.
 - **Tests:** army counts from purchase records, battle power, balance.
