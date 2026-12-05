@@ -6,31 +6,72 @@ Rule for every phase: new data goes through the existing sync path (`updatedAt` 
 
 ---
 
-## Phase 7: Fix and organise (small, do first)
+## Phase 7: RPG layer (hero, gear, army, daily battle)
 
-### 7.1 Edit, add and delete sessions
+Design rule: **derive everything, store only purchases.** Same approach as XP, streaks and the forest, so there is nothing new to conflict on when two devices sync.
+
+| Thing | How it works |
+|---|---|
+| Hero stats (Strength, Focus, Resolve) | Derived from history: Strength from total focus minutes, Focus from long sessions, Resolve from streak length. Not stored. |
+| Gear (weapon, shield, armor, costume) | Bought in the Shop as `unlock` records (append-only, merge across devices). New catalogue categories and an equipped slot per type. |
+| Army | Units bought the same way (archers, knights...). Their count adds to battle power. |
+| Gold | A new currency, earned from focus time and battle wins and spent on gear and units. Level stays a pure progress number, separate from spending. Balance is derived (earned minus spent) and clamps at 0 on concurrent overspend, like the current XP shop. |
+| Daily battle | Computed on demand, never stored. The enemy is seeded by the date so every device sees the same one. |
+
+Decisions already made:
+- **A loss never removes gear or levels.** It only withholds loot and breaks the win streak. The streak freeze also covers battles.
+- **Battles are live.** During the day the enemy's HP drops as sessions finish; at midnight (user's time zone) the day is a win or a loss.
+- **Past results stay put.** Power on day D uses only purchases made on or before D, so buying a sword today cannot turn last month's losses into wins. Edits to old sessions can still change an old result.
+- A day with no completed focus is an automatic loss.
+
+### 7.1 Hero and gear
+- Layered avatar (emoji/SVG, no image files) with stats panel.
+- Shop gets Weapon, Shield, Armor and Costume tabs; one equipped item per slot, stored as prefs like the current equip.
+- Gold balance in the header; XP and level unchanged.
+- **Tests:** stats from history, equip rules, gold balance incl. concurrent overspend, two-device merge of purchases.
+
+### 7.2 Daily battle
+- Enemy catalogue (name, HP, art) picked by a seeded function of the date; harder on weekends or a boss every 7th day.
+- Damage per completed session = minutes x combo, plus a bonus per finished task; hero stats and gear multiply it.
+- Live HP bar on the Timer and Today card; result card at day end (win/loss, damage, loot); battle history list; win streak.
+- All maths in one config file (`src/game/balance.ts`).
+- **Tests:** determinism (same data, same enemy and result), time zone day boundaries, past-day power uses only earlier purchases, loss never reduces gold or gear, and a balance test that a default day with starter gear lands near a coin flip.
+
+### 7.3 Army
+- Unit catalogue with prices, an army panel, and unit power added to the battle.
+- Optional cap on army size so power cannot grow without limit.
+- **Tests:** army counts from purchase records, battle power, balance.
+
+### 7.4 Polish (optional, later)
+- Replay animation of the battle, weekly boss, seasonal enemies and gear.
+
+---
+
+## Phase 8: Fix and organise (small, do first)
+
+### 8.1 Edit, add and delete sessions
 - **Why:** forgot to stop the timer, or worked without it.
 - **Client:** Sessions list in Reports, with a row menu: edit minutes, change the task, delete. A "Log time manually" form (task, start, minutes).
 - **Data:** no new kind. Edits bump `updatedAt`. Delete is a soft delete. Manual sessions use random ids (the deterministic `focus-<startedAt>` id is for timer sessions only).
 - **Care:** XP, streak and forest are derived, so they update on their own. Cap manual duration (e.g. 12 h) and refuse future start times.
 - **Tests:** unit (reports and XP change after an edit), two-device e2e (edit on A shows on B).
 
-### 7.2 Sub-tasks and notes
+### 8.2 Sub-tasks and notes
 - **Data:** add optional `notes: string` and `subtasks: {id, title, done}[]` to `Task`. Stored inside the task record, so no new kind and no server change beyond allowing the fields.
 - **UI:** expandable task card, progress "2/5", quick-add keeps working.
 - **Care:** limits (notes 10 KB, 50 sub-tasks) so one task cannot bloat sync. Treat the checklist as one unit under LWW (concurrent edits on two devices: the later task write wins).
 - **Tests:** store tests, round trip through sync, Excel Tasks sheet gets a "Sub-tasks done" column.
 
-### 7.3 Sample data button
+### 8.3 Sample data button
 - Settings, "Load sample data": 60 days of generated sessions and tasks, marked so they can be removed in one click.
 - Mark generated records with a `demo: true` flag and exclude them from sync.
 
-### 7.4 Command palette (Ctrl+K)
+### 8.4 Command palette (Ctrl+K)
 - Fuzzy search over tasks, projects and actions (start timer, go to tab, toggle theme). No new dependency, a small scorer is enough.
 
 ---
 
-## Phase 8: Put it on your phone (deploy)
+## Phase 9: Put it on your phone (deploy)
 
 - **Host:** one small VM or container host. Run the existing Docker image with Postgres (compose file exists) and a volume for data.
 - **HTTPS and domain:** needed for service workers, install-to-home-screen and Web Push. Use a reverse proxy with automatic certificates.
@@ -41,33 +82,33 @@ Rule for every phase: new data goes through the existing sync path (`updatedAt` 
 
 ---
 
-## Phase 9: Game depth
+## Phase 10: Game depth
 
-### 9.1 Daily quests
+### 10.1 Daily quests
 - Three quests per day, picked from a fixed catalogue by a seeded function of the date (same on every device, nothing stored). Examples: 3 sessions before noon, clear 2 tasks, one 45 min+ session.
 - Completion is derived from sessions and tasks. Rewards add to XP as a derived bonus, like the goal-day bonus.
 - **Care:** day boundary uses the user's time zone, same as reports.
 
-### 9.2 Weekly challenge and seasons
+### 10.2 Weekly challenge and seasons
 - A weekly goal with a rotating tree set and badge, derived from the ISO week.
 - New achievements go in `achievements.ts`.
 
 ---
 
-## Phase 10: Planning and data in/out
+## Phase 11: Planning and data in/out
 
-### 10.1 Calendar view
+### 11.1 Calendar view
 - Month and week grid of tasks by `dueDate`, drag a task to change its day. Reuse the layout code from the stats calendar.
 
-### 10.2 Import
+### 11.2 Import
 - CSV importer (title, project, due date, estimate) with a preview and a dry-run count before writing.
 - Optional later: Todoist and Focus To-Do formats.
 - **Care:** validate sizes and strip control characters, same rules as quick-add.
 
-### 10.3 Focus sounds
+### 11.3 Focus sounds
 - A small player in the Timer: rain, cafe, brown noise. Generate with Web Audio so there are no audio files to ship. Volume and choice saved per device (not synced).
 
-### 10.4 Weekly summary push
+### 11.4 Weekly summary push
 - Sunday notification built from the existing weekly recap. Uses the existing Web Push and at-most-once claim, so it is a scheduler job plus a user setting.
 
 ---
