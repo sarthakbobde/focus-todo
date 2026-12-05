@@ -36,6 +36,7 @@ describe('drops', () => {
     expect(dragons.length).toBeGreaterThan(0)
     expect(dragons.every((d) => isBossDay(d.day))).toBe(true)
     expect(eggs.filter((d) => d.what === 'wolf').length).toBeGreaterThan(50)
+    const bossEggs = eggs.filter((d) => isBossDay(d.day)); expect(dragons.length / bossEggs.length).toBeGreaterThan(0.35); expect(dragons.length / bossEggs.length).toBeLessThan(0.65)
   })
   it('have unique ids and known contents', () => {
     const d = dropsFrom(many(500), TZ)

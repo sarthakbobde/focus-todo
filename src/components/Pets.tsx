@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { PETS } from '../game/balance'
 import { itemPixels, petPixels } from '../game/petArt'
 import { POTIONS, SPECIES, petName, potion, species } from '../game/petTypes'
-import { feedBlock, hatchBlock, isMount, petKey, petBonusOn } from '../game/pets'
+import { feedBlock, hatchBlock, isMount, nextBossDay, petKey, petBonusOn } from '../game/pets'
 import { useGame } from '../game/useGame'
 import { useStore } from '../store'
 
@@ -103,7 +103,7 @@ export function Pets() {
           </div>
         ))}
       </div>
-      <p className="hint">{species('dragon')?.blurb} {potion('golden') && 'Golden potions are the rarest.'} Every pet adds +{PETS.petBonus * 100}% damage in the daily battle and every mount +{PETS.mountBonus * 100}%, up to +{PETS.bonusCap * 100}%.</p>
+      <p className="hint" data-testid="dragon-hint">🐉 {species('dragon')?.blurb} Next boss day: <b>{new Date(`${nextBossDay(g.today)}T12:00:00`).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' })}</b>{nextBossDay(g.today) === g.today && ' (today!)'}. {potion('golden') && 'Golden potions are the rarest.'} Every pet adds +{PETS.petBonus * 100}% damage in the daily battle and every mount +{PETS.mountBonus * 100}%, up to +{PETS.bonusCap * 100}%.</p>
     </div>
   )
 }

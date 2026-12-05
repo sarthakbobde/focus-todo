@@ -5,7 +5,7 @@
 //   feed:<foodDropId>@<species>:<potion>   one record per food item; each food can only be eaten once
 // Your inventory is drops minus what you used. Nothing here needs the server to know what a pet is.
 import { sessionDay } from '../reports/compute'
-import { dayKey } from '../time'
+import { addDays, dayKey } from '../time'
 import type { Session, Unlock } from '../types'
 import { PETS } from './balance'
 import { isBossDay } from './enemies'
@@ -34,8 +34,10 @@ export function dropsFrom(sessions: Session[], tz: string): Drop[] {
     const luck = Math.min(PETS.maxLuck, Math.max(PETS.minLuck, s.durationMs / 60_000 / PETS.refMinutes))
     const day = sessionDay(s, tz), at = s.startedAt + s.durationMs
     if (roll(`egg:${s.id}`) < PETS.eggChance * luck) {
-      const pool = SPECIES.filter((x) => !x.rare || isBossDay(day)) // dragon eggs only turn up on boss days
-      out.push({ id: `egg:${s.id}`, kind: 'egg', what: pool[Math.floor(roll(`egg-kind:${s.id}`) * pool.length)].id, at, day })
+      // Dragon eggs only turn up on boss days, and then about half of the eggs are dragons.
+      const dragon = isBossDay(day) && roll(`egg-dragon:${s.id}`) < PETS.dragonShare
+      const pool = SPECIES.filter((x) => !x.rare)
+      out.push({ id: `egg:${s.id}`, kind: 'egg', what: dragon ? 'dragon' : pool[Math.floor(roll(`egg-kind:${s.id}`) * pool.length)].id, at, day })
     }
     if (roll(`potion:${s.id}`) < PETS.potionChance * luck) {
       const total = POTIONS.reduce((a, p) => a + p.weight, 0)
@@ -84,6 +86,9 @@ export function stableOf(sessions: Session[], unlocks: Unlock[], tz: string): St
   const left = drops.filter((d) => d.kind === 'food' && !eaten.has(d.id))
   return { drops, pets: [...pets.values()], eggs, potions, food: left.length, nextFood: left[0]?.id ?? null }
 }
+
+/** The next boss day on or after `day` (dragon eggs only drop then). */
+export function nextBossDay(day: string): string { let d = day; while (!isBossDay(d)) d = addDays(d, 1); return d }
 
 /** Why you cannot hatch this pet right now (null = you can). */
 export function hatchBlock(st: Stable, speciesId: string, potionId: string): string | null {

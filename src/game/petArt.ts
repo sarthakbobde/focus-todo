@@ -56,19 +56,30 @@ const SPRITES: Record<string, (g: Grid, c: Pal) => void> = {
     g.set(15, 12, c.belly); g.set(4, 13, c.belly)
   },
   dragon: (g, c) => {
-    g.rect(0, 8, 4, 9, c.shade); g.rect(0, 7, 1, 7, c.body); g.set(2, 7, '#f4e6c0'); g.set(3, 7, '#f4e6c0') // tail with spikes
-    g.rect(5, 1, 9, 7, c.shade); g.rect(6, 2, 8, 6, c.body); g.line(5, 1, 9, 6, c.light) // wing
-    quad(g, c); head(g, c, 3)
-    g.rect(12, 8, 14, 11, c.belly); g.rect(14, 1, 14, 3, '#f4e6c0'); g.rect(16, 1, 16, 3, '#f4e6c0'); g.set(13, 1, '#f4e6c0') // horns
-    for (let x = 4; x <= 12; x += 2) g.set(x, 6, '#f4e6c0') // back spikes
-    g.rect(19, 5, 20, 5, '#ff9f1c'); g.set(21, 4, '#ffd166') // a puff of flame
+    const BONE = '#f4e6c0'
+    // wing first (behind the body): a membrane stretched between three bones
+    for (const [y, x0, x1] of [[1, 2, 9], [2, 2, 9], [3, 3, 10], [4, 3, 10], [5, 4, 10], [6, 5, 10], [7, 5, 10]] as const) g.rect(x0, y, x1, y, c.shade)
+    g.rect(3, 2, 8, 3, dark(c.shade, 0.15)); g.line(4, 8, 2, 1, c.light); g.line(6, 8, 6, 1, c.light); g.line(8, 8, 9, 1, c.light)
+    // tail curling up behind, with a spade tip and spikes
+    g.rect(0, 11, 4, 12, c.body); g.rect(0, 9, 1, 10, c.body); g.rect(0, 12, 3, 13, c.shade); g.rect(0, 7, 1, 8, c.light); g.set(2, 8, BONE); g.set(3, 10, BONE)
+    // body, belly scales, legs with claws
+    for (const [y, x0, x1] of [[8, 5, 11], [9, 4, 12], [10, 3, 13], [11, 3, 13], [12, 3, 13], [13, 4, 12], [14, 5, 11]] as const) g.rect(x0, y, x1, y, c.body)
+    g.rect(5, 8, 11, 9, c.light); g.rect(5, 12, 12, 14, c.belly); for (let x = 6; x <= 12; x += 2) g.rect(x, 12, x, 14, light(c.belly, 0.4))
+    g.rect(4, 14, 6, 16, c.shade); g.rect(10, 14, 12, 16, c.body); g.rect(4, 16, 6, 16, BONE); g.rect(10, 16, 13, 16, BONE)
+    for (const x of [5, 7, 9]) g.set(x, 7, BONE) // back spikes
+    // neck and head
+    g.rect(11, 4, 14, 10, c.body); g.rect(11, 4, 12, 8, c.light); g.rect(12, 3, 18, 7, c.body); g.rect(12, 3, 18, 4, c.light)
+    g.rect(17, 4, 21, 7, c.body); g.rect(17, 7, 20, 8, c.belly); g.rect(21, 4, 21, 5, c.light); g.set(20, 4, NOSE)
+    g.rect(15, 3, 16, 4, '#ffd23f'); g.set(16, 4, EYE); g.rect(11, 9, 13, 10, c.belly)
+    g.rect(13, 0, 13, 2, BONE); g.rect(15, 0, 15, 1, BONE); g.set(12, 0, BONE)
+    g.rect(22, 5, 23, 6, '#ff9f1c'); g.set(24, 4, '#ffd166'); g.set(24, 6, '#ff7a1c') // a puff of flame
   },
 }
 // Where a saddle sits on each animal (x, y of its top-left corner).
-const SADDLE: Record<string, [number, number]> = { wolf: [6, 6], fox: [6, 6], dragon: [8, 6], owl: [7, 1], slime: [7, 5] }
+const SADDLE: Record<string, [number, number]> = { wolf: [6, 6], fox: [6, 6], dragon: [6, 8], owl: [7, 1], slime: [7, 5] }
 
 export function petPixels(speciesId: string, potionId: string, mount = false): { w: number; h: number; rects: PixelRect[] } {
-  const drawn = new Grid(28, 22, 0), c = palette(potionId)
+  const drawn = new Grid(31, 22, 0), c = palette(potionId)
   ;(SPRITES[speciesId] ?? SPRITES.slime)(drawn, c)
   if (mount) {
     const [x, y] = SADDLE[speciesId] ?? SADDLE.slime

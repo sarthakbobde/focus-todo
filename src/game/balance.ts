@@ -38,6 +38,7 @@ export const ARMY = {
 export const PETS = {
   eggChance: 1 / 6, potionChance: 1 / 8, foodChance: 1 / 4, // per completed 25-minute session
   refMinutes: 25, minLuck: 0.4, maxLuck: 2, // longer sessions roll better, very short ones worse
+  dragonShare: 0.5, // on a boss day, this share of the eggs you find are dragon eggs (never on other days)
   feedsToMount: 5, // this many foods turn a pet into a mount
   petBonus: 0.005, mountBonus: 0.01, bonusCap: 0.08, // damage in the daily battle, capped
 }
