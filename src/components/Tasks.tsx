@@ -10,7 +10,14 @@ import { Icon } from './icons'
 import { TaskDetails } from './TaskDetails'
 
 export function Tasks() {
-  const { tasks: allTasks, sessions, projects, activeTaskId, addTask, addProject, toggleTask, removeTask, setActiveTask } = useStore()
+  const { tasks: allTasks, sessions, projects, activeTaskId, addTask, addProject, toggleTask, removeTask, setActiveTask, status, mode, setMode, start, pause } = useStore()
+  // One tap to work on a task: pick it and start a focus session (from a break, switch to focus first). While it runs, the same button pauses.
+  const play = (id: string) => {
+    if (status === 'idle') { if (mode === 'short' || mode === 'long') setMode('focus'); setActiveTask(id); start() }
+    else if (id === activeTaskId && status === 'running') pause()
+    else if (id === activeTaskId) start() // paused: resume
+    else setActiveTask(id) // a session is in progress: only move it to this task
+  }
   const tz = useStore((s) => s.settings.timeZone)
   const [text, setText] = useState('')
   const [opts, setOpts] = useState(false)
@@ -158,6 +165,11 @@ export function Tasks() {
                 </div>
               </div>
               {t.id === activeTaskId && <span className="focusing">Focusing</span>}
+              {!t.completed && (() => {
+                const mine = t.id === activeTaskId, running = mine && status === 'running'
+                const label = running ? 'Pause' : mine && status === 'paused' ? 'Resume' : status === 'idle' ? 'Start focusing' : 'Switch the timer to this task'
+                return <button className={`icon-btn play ${running ? 'on' : ''}`} onClick={() => play(t.id)} aria-label={`${label}: ${t.title}`} title={label} data-play={t.id}><Icon name={running ? 'pause' : 'play'} size={16} /></button>
+              })()}
               <button className="icon-btn" onClick={() => toggleOpen(t.id)} aria-expanded={open} aria-label={`${open ? 'Hide' : 'Show'} details for ${t.title}`} title="Notes and sub-tasks">{open ? '▾' : '▸'}</button>
               <button className="icon-btn" onClick={() => removeTask(t.id)} aria-label="Delete" title="Delete"><Icon name="trash" size={16} /></button>
               {open && <TaskDetails task={t} />}
