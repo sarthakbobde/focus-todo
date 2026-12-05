@@ -162,8 +162,9 @@ export function timeline(d: Data, tz: string, day: string, projectId?: string): 
 // ---------- Heatmap + best hour ----------
 export interface HeatCell { key: string; min: number }
 
-export function heatmap(d: Data, tz: string, today: string, projectId?: string): { cells: HeatCell[]; max: number } {
-  const from = weekStart(addDays(today, -364)) // 53 whole weeks ending with the current one
+/** Focus minutes per day over whole weeks ending with the current one: the last `days` days (30 by default), padded back to a Monday. */
+export function heatmap(d: Data, tz: string, today: string, projectId?: string, days = 30): { cells: HeatCell[]; max: number } {
+  const from = weekStart(addDays(today, -(Math.max(1, days) - 1)))
   const per = new Map<string, number>()
   for (const x of sessionsIn(d, tz, { from, to: today }, projectId)) {
     const k = sessionDay(x, tz)

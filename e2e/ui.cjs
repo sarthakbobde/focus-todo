@@ -219,6 +219,13 @@ const step = (n) => console.log('✓', n)
   assert.ok(await page.locator('.cal-cell.today').count())
   step('the weekday×hour punch card (168 cells), the 7-day timeline and the month calendar are drawn')
 
+  // The activity calendar shows the last 30 days by default and can be switched to 3 or 12 months.
+  const heatCells = () => page.locator('svg.heatmap rect.heat').count()
+  assert.match(await page.textContent('.rsec:has(svg.heatmap) h3'), /Last 30 days/); const small = await heatCells(); assert.ok(small >= 30 && small <= 42, `30-day calendar has ${small} cells`)
+  await page.click('[aria-label="Calendar range"] button:text("12 months")'); assert.match(await page.textContent('.rsec:has(svg.heatmap) h3'), /Last 12 months/); assert.ok((await heatCells()) >= 365)
+  await page.click('[aria-label="Calendar range"] button:text("30 days")'); assert.equal(await heatCells(), small)
+  step('the activity calendar defaults to 30 days and can be switched to 3 or 12 months')
+
   const title0 = await page.textContent('.cal-head b')
   assert.equal(await page.locator('button[aria-label="Next month"]').isDisabled(), true, 'cannot browse into the future')
   await page.click('button[aria-label="Previous month"]'); assert.notEqual(await page.textContent('.cal-head b'), title0)

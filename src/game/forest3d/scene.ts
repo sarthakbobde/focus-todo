@@ -22,7 +22,7 @@ export interface ForestScene {
   dispose(): void
 }
 
-type Species = 'sprout' | 'pine' | 'oak' | 'palm' | 'withered'
+type Species = 'sprout' | 'withered' | 'pine' | 'spruce' | 'cypress' | 'oak' | 'birch' | 'acacia' | 'cherry' | 'maple' | 'willow' | 'bamboo' | 'cactus' | 'palm' | 'coconut' | 'baobab' | 'redwood'
 
 // ---------- geometry: little low-poly models, built once and merged into one geometry per part ----------
 function prep(g: BufferGeometry): BufferGeometry {
@@ -45,6 +45,33 @@ function palmFronds() {
   return merge(fronds)
 }
 
+// A ring of drooping leaves around (x, y); `lean` droops them, `len` is their length.
+function ring(x: number, y: number, n: number, len: number, lean: number, w = 0.2) {
+  const out: BufferGeometry[] = []
+  for (let i = 0; i < n; i++) { const g = prep(new ConeGeometry(w, len, 4).translate(0, len / 2, 0)); g.rotateZ(lean); g.rotateY((i / n) * Math.PI * 2); g.translate(x, y, 0); out.push(g) }
+  return merge(out)
+}
+// Willow: a dome with long strands hanging from its rim.
+function willowCanopy() {
+  const parts: BufferGeometry[] = [blob(0.8, 0, 2.0, 0, 1.1, 0.6, 1.1)]
+  for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI * 2, r = 0.85 + (i % 2) * 0.2; parts.push(prep(new ConeGeometry(0.11, 1.25 - (i % 3) * 0.12, 4).rotateX(Math.PI).translate(Math.cos(a) * r, 1.45 - (i % 3) * 0.06, Math.sin(a) * r))) }
+  return merge(parts)
+}
+// Bamboo: a clump of thin canes of different heights, each with a tuft of leaves.
+const CANES: [number, number, number][] = [[0, 0, 2.7], [0.22, 0.1, 2.2], [-0.2, 0.12, 2.5], [0.05, -0.22, 1.9], [-0.12, -0.15, 2.3]]
+function bambooCanes() { return merge(CANES.map(([x, z, h]) => cyl(0.045, 0.055, h, h / 2, 5).translate(x, 0, z))) }
+function bambooLeaves() { return merge(CANES.map(([x, z, h]) => blob(0.2, x, h - 0.05, z, 1.3, 0.45, 1.3, 0))) }
+// Cactus: a ribbed column with two arms.
+function cactusArms() {
+  return merge([
+    prep(new CylinderGeometry(0.11, 0.11, 0.6, 6).rotateZ(Math.PI / 2).translate(0.42, 1.1, 0)), cyl(0.11, 0.11, 0.7, 1.45, 6).translate(0.72, 0, 0),
+    prep(new CylinderGeometry(0.11, 0.11, 0.5, 6).rotateZ(Math.PI / 2).translate(-0.36, 1.5, 0.05)), cyl(0.11, 0.11, 0.55, 1.78, 6).translate(-0.6, 0, 0.05),
+    blob(0.13, 0.72, 1.85, 0, 1, 1, 1, 0), blob(0.13, -0.6, 2.07, 0.05, 1, 1, 1, 0), blob(0.24, 0, 2.3, 0, 1, 1, 1, 0),
+  ])
+}
+// A coconut palm: a tall leaning trunk (its top is at x = -h sin(lean)), long drooping fronds and a cluster of coconuts.
+const CO_LEAN = 0.22, CO_H = 2.75, CO_TOP_X = -CO_H * Math.sin(CO_LEAN), CO_TOP_Y = CO_H * Math.cos(CO_LEAN)
+
 function buildGeometries() {
   const g = {
     pineTrunk: merge([cyl(0.12, 0.17, 1.1, 0.55)]),
@@ -53,6 +80,28 @@ function buildGeometries() {
     oakCanopy: merge([blob(0.95, 0, 1.95, 0, 1, 0.85, 1), blob(0.6, 0.55, 1.65, 0.3), blob(0.55, -0.5, 1.75, -0.3), blob(0.5, 0.05, 2.5, 0.1)]),
     palmTrunk: merge([prep(new CylinderGeometry(0.1, 0.17, 2.5, 6).translate(0, 1.25, 0).rotateZ(0.1))]),
     palmCanopy: palmFronds(),
+    spruceTrunk: merge([cyl(0.1, 0.15, 0.9, 0.45)]),
+    spruceCanopy: merge([cone(0.8, 1.0, 1.1), cone(0.66, 0.95, 1.7), cone(0.5, 0.9, 2.3), cone(0.36, 0.85, 2.85), cone(0.2, 0.7, 3.3)]),
+    cypressTrunk: merge([cyl(0.09, 0.13, 0.7, 0.35)]),
+    cypressCanopy: merge([blob(0.55, 0, 1.7, 0, 0.7, 2.3, 0.7), blob(0.3, 0, 3.0, 0, 0.6, 1.4, 0.6)]),
+    birchTrunk: merge([cyl(0.08, 0.12, 1.7, 0.85)]),
+    birchCanopy: merge([blob(0.6, 0, 2.0, 0, 0.9, 1.2, 0.9), blob(0.42, 0.35, 2.4, 0.2), blob(0.4, -0.3, 1.7, 0.2), blob(0.35, 0.05, 2.8, -0.1)]),
+    acaciaTrunk: merge([cyl(0.12, 0.18, 1.6, 0.8)]),
+    acaciaCanopy: merge([blob(1.2, 0, 1.85, 0, 1.25, 0.32, 1.25), blob(0.8, 0.7, 1.95, 0.3, 1.1, 0.3, 1.1), blob(0.75, -0.7, 1.8, -0.3, 1.1, 0.3, 1.1)]),
+    baobabTrunk: merge([prep(new CylinderGeometry(0.4, 0.55, 1.7, 8).translate(0, 0.85, 0))]),
+    baobabCanopy: merge([blob(0.75, 0, 2.15, 0, 1.3, 0.55, 1.3), blob(0.5, 0.6, 2.4, 0.2, 1, 0.6, 1), blob(0.45, -0.6, 2.3, -0.3, 1, 0.6, 1)]),
+    redwoodTrunk: merge([cyl(0.16, 0.3, 3.2, 1.6, 7)]),
+    redwoodCanopy: merge([cone(0.75, 1.4, 2.6), cone(0.55, 1.3, 3.4), cone(0.35, 1.1, 4.1)]),
+    cherryTrunk: merge([cyl(0.13, 0.2, 1.3, 0.65)]),
+    cherryCanopy: merge([blob(1.0, 0, 2.0, 0, 1.1, 0.8, 1.1), blob(0.65, 0.7, 1.7, 0.3), blob(0.6, -0.65, 1.8, -0.3), blob(0.55, 0.1, 2.55, 0.2), blob(0.5, 0.3, 1.5, -0.7)]),
+    mapleTrunk: merge([cyl(0.14, 0.21, 1.2, 0.6)]),
+    mapleCanopy: merge([blob(0.9, 0, 2.0, 0, 1, 1.05, 1), blob(0.65, 0.5, 1.6, 0.3), blob(0.6, -0.5, 1.7, -0.2), blob(0.5, 0, 2.65, 0)]),
+    willowTrunk: merge([cyl(0.15, 0.22, 1.3, 0.65)]), willowCanopy: willowCanopy(),
+    bambooCanes: bambooCanes(), bambooLeaves: bambooLeaves(),
+    cactusBody: merge([cyl(0.22, 0.26, 2.2, 1.1, 8)]), cactusArms: cactusArms(),
+    coconutTrunk: merge([prep(new CylinderGeometry(0.1, 0.18, CO_H, 6).translate(0, CO_H / 2, 0).rotateZ(CO_LEAN))]),
+    coconutFronds: ring(CO_TOP_X, CO_TOP_Y - 0.1, 8, 1.7, 1.2, 0.22),
+    coconutNuts: merge([blob(0.12, CO_TOP_X + 0.12, CO_TOP_Y - 0.2, 0.08, 1, 1, 1, 0), blob(0.12, CO_TOP_X - 0.1, CO_TOP_Y - 0.22, 0.1, 1, 1, 1, 0), blob(0.12, CO_TOP_X, CO_TOP_Y - 0.25, -0.12, 1, 1, 1, 0)]),
     sproutTrunk: merge([cyl(0.035, 0.05, 0.55, 0.27, 5)]),
     sproutCanopy: merge([blob(0.22, 0.17, 0.55, 0, 1, 0.3, 0.6, 0), blob(0.22, -0.17, 0.55, 0, 1, 0.3, 0.6, 0), blob(0.16, 0, 0.62, 0.1, 0.7, 0.3, 1, 0)]),
     // a withered tree is just a bare grey trunk with two dead branches (no canopy)
@@ -77,6 +126,12 @@ const SETS: Record<string, Record<'pine' | 'oak' | 'palm' | 'sprout', string[]>>
   blossom: { pine: ['#f48fb1', '#f6a0bd', '#f27ba6'], oak: ['#ffc1d6', '#ffb3cd', '#ffd3e2'], palm: ['#ff6f9f', '#ff8ab0', '#ff5c93'], sprout: ['#7bd06b', '#93dc7c'] },
   autumn: { pine: ['#c9772b', '#d98a35', '#b9651f'], oak: ['#e0521f', '#c43d1b', '#f0a030', '#d9731f'], palm: ['#f08a1c', '#ffa733', '#e87b10'], sprout: ['#9fc95a', '#b6d96c'] },
   orchard: { pine: ['#3f9a47', '#4aa752'], oak: ['#4ba956', '#58b863'], palm: ['#52b05d', '#63be6a'], sprout: ['#7bd06b', '#93dc7c'] },
+}
+// Each species leans a little lighter or darker than its size class's colours.
+const SHADE: Partial<Record<string, number>> = { spruce: -0.05, cypress: -0.04, birch: 0.08, acacia: 0.04, baobab: 0.02, redwood: -0.06 }
+const OWN_COLOURS: Partial<Record<string, string[]>> = {
+  cherry: ['#ffb7d0', '#f9a3c0', '#ffc9dc'], maple: ['#d9381e', '#e8631a', '#f0a030'], bamboo: ['#8fd14f', '#6fbf3a', '#a3dc62'],
+  cactus: ['#4fae68', '#3f9a5a'], willow: ['#9bc96b', '#86b85a', '#a9d479'],
 }
 const FRUIT: Record<string, string> = { pine: '#d93a3a', oak: '#f08a1c', palm: '#8e44c9' } // orchard: apples, oranges, grapes
 const palette = (setKey: string) => SETS[setKey] ?? SETS.default
@@ -113,7 +168,7 @@ export function createForestScene(canvas: HTMLCanvasElement, opts: { reducedMoti
 
   const geo = buildGeometries()
   const flat = (color: number | string = 0xffffff) => new MeshLambertMaterial({ color, flatShading: true })
-  const trunkBrown = flat('#7a5230'), trunkGrey = flat('#8b8279'), white = flat(), stemGreen = flat('#4c9a4a'), rockGrey = flat('#8d8f93'), cream = flat('#efe6d2')
+  const trunkBrown = flat('#7a5230'), birchWhite = flat('#e8e5de'), cherryBark = flat('#5b3a2c'), cactusGreen = flat('#3f8f5a'), coconutBrown = flat('#5a3a1e'), willowBark = flat('#6b5a3c'), mapleBark = flat('#5e3f2a'), bambooStem = flat('#9ad35a'), redwoodBark = flat('#8a4a2d'), baobabGrey = flat('#9a8268'), acaciaBrown = flat('#6e4a2a'), trunkGrey = flat('#8b8279'), white = flat(), stemGreen = flat('#4c9a4a'), rockGrey = flat('#8d8f93'), cream = flat('#efe6d2')
   const shadowMat = new MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.22, depthWrite: false })
 
   const controls = new OrbitControls(camera, canvas)
@@ -153,22 +208,29 @@ export function createForestScene(canvas: HTMLCanvasElement, opts: { reducedMoti
     clear()
     const pal = palette(s.setKey)
     const bySpecies = new Map<Species, Placed[]>()
-    for (const t of s.trees) (bySpecies.get(t.kind) ?? bySpecies.set(t.kind, []).get(t.kind)!).push(t)
+    for (const t of s.trees) { const sp = ((t.kind === 'sprout' || t.kind === 'withered' ? t.kind : t.species) as Species); (bySpecies.get(sp) ?? bySpecies.set(sp, []).get(sp)!).push(t) }
 
     const parts: Record<Species, [BufferGeometry, Material][]> = {
       pine: [[geo.pineTrunk, trunkBrown], [geo.pineCanopy, white]], oak: [[geo.oakTrunk, trunkBrown], [geo.oakCanopy, white]],
+      spruce: [[geo.spruceTrunk, trunkBrown], [geo.spruceCanopy, white]], cypress: [[geo.cypressTrunk, trunkBrown], [geo.cypressCanopy, white]],
+      birch: [[geo.birchTrunk, birchWhite], [geo.birchCanopy, white]], acacia: [[geo.acaciaTrunk, acaciaBrown], [geo.acaciaCanopy, white]],
+      baobab: [[geo.baobabTrunk, baobabGrey], [geo.baobabCanopy, white]], redwood: [[geo.redwoodTrunk, redwoodBark], [geo.redwoodCanopy, white]],
+      cherry: [[geo.cherryTrunk, cherryBark], [geo.cherryCanopy, white]], maple: [[geo.mapleTrunk, mapleBark], [geo.mapleCanopy, white]], willow: [[geo.willowTrunk, willowBark], [geo.willowCanopy, white]],
+      bamboo: [[geo.bambooCanes, bambooStem], [geo.bambooLeaves, white]], cactus: [[geo.cactusBody, cactusGreen], [geo.cactusArms, white]],
+      coconut: [[geo.coconutTrunk, trunkBrown], [geo.coconutFronds, white], [geo.coconutNuts, coconutBrown]],
       palm: [[geo.palmTrunk, trunkBrown], [geo.palmCanopy, white]], sprout: [[geo.sproutTrunk, stemGreen], [geo.sproutCanopy, white]],
       withered: [[geo.witheredTrunk, trunkGrey]],
     }
-    for (const [kind, list] of bySpecies) {
-      parts[kind].forEach(([g, m], part) => {
+    for (const [species, list] of bySpecies) {
+      parts[species].forEach(([g, m], part) => {
         const mesh = addMesh(g, m, list.length)
         const isCanopy = m === white
         list.forEach((t, i) => {
           place(mesh, i, t.x, 0, t.z, t.rot, t.scale)
           if (isCanopy) { // each canopy gets its own shade of the set's colours, chosen from its id so it never flickers
-            const colours = pal[kind as 'pine' | 'oak' | 'palm' | 'sprout']
-            tint.set(colours[Math.floor(hash01(t.id + 'c') * colours.length)]).offsetHSL(0, 0, (hash01(t.id + 'l') - 0.5) * 0.06)
+            // The set colours the size class; the species nudges the shade. In the default set a few species have their own colours (cherry pink, maple red...).
+            const colours = (s.setKey === 'default' && OWN_COLOURS[species]) || pal[t.kind as 'pine' | 'oak' | 'palm' | 'sprout']
+            tint.set(colours[Math.floor(hash01(t.id + 'c') * colours.length)]).offsetHSL(0, 0, (hash01(t.id + 'l') - 0.5) * 0.06 + (SHADE[species] ?? 0))
             mesh.setColorAt(i, tint)
           }
           ;(treeIndex.get(t.id) ?? treeIndex.set(t.id, []).get(t.id)!).push({ mesh, i, base: new Object3D().copy(dummy) })

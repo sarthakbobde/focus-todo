@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { prettyDay } from '../game/format'
 import { treeFor } from '../game/forest'
+import { speciesById } from '../game/species'
 import { MAX_TREES, forestRadius, layoutForest, recentTrees, type Placed, type TreeInfo } from '../game/forest3d/layout'
 import { floraCount, scatterFlora } from '../game/forest3d/flora'
 import type { ForestScene } from '../game/forest3d/scene'
@@ -29,7 +30,7 @@ export function Forest3D({ onUnsupported }: { onUnsupported: () => void }) {
     const titles = new Map(tasks.map((t) => [t.id, t.title]))
     const all: TreeInfo[] = sessions.filter((s) => !s.deleted).map((s) => {
       const tr = treeFor(s, setKey)
-      return { id: s.id, kind: tr.kind, minutes: tr.minutes, startedAt: s.startedAt, day: sessionDay(s, tz), title: (s.taskId && titles.get(s.taskId)) || '' }
+      return { id: s.id, kind: tr.kind, species: tr.species, minutes: tr.minutes, startedAt: s.startedAt, day: sessionDay(s, tz), title: (s.taskId && titles.get(s.taskId)) || '' }
     })
     const shown = layoutForest(recentTrees(all, MAX_TREES))
     return { placed: shown, plants: scatterFlora(shown, forestRadius(shown.length), floraCount(g.level.level)), total: all.length }
@@ -75,7 +76,7 @@ export function Forest3D({ onUnsupported }: { onUnsupported: () => void }) {
   }, [ready, night, setKey])
 
   const tipBox = tip && wrapRef.current ? wrapRef.current.getBoundingClientRect() : null
-  const glyph = tip ? treeGlyph(tip.t.kind, setKey) : null
+  const glyph = tip ? { emoji: treeGlyph(tip.t.kind, setKey).emoji, label: setKey === 'default' ? (speciesById(tip.t.species)?.name ?? treeGlyph(tip.t.kind, setKey).label) : treeGlyph(tip.t.kind, setKey).label } : null
 
   return (
     <div className="forest3d" ref={wrapRef}>

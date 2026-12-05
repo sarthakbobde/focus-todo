@@ -4,16 +4,21 @@ import { sessionDay, type Data } from '../reports/compute'
 import { addDays } from '../time'
 import type { Session } from '../types'
 
+import { speciesFor } from './species'
 import type { TreeKind } from './trees'
 import { treeGlyph } from './trees'
 export type { TreeKind }
-export interface Tree { id: string; kind: TreeKind; emoji: string; minutes: number; label: string }
+export interface Tree { id: string; kind: TreeKind; species: string; emoji: string; minutes: number; label: string }
 
 export function treeFor(s: Session, set = 'default'): Tree {
   const minutes = Math.round(s.durationMs / 60_000)
   const kind: TreeKind = (s.status ?? 'completed') === 'abandoned' ? 'withered'
     : minutes < 15 ? 'sprout' : minutes < 30 ? 'pine' : minutes < 60 ? 'oak' : 'palm'
-  return { id: s.id, kind, minutes, ...treeGlyph(kind, set) }
+  const glyph = treeGlyph(kind, set)
+  if (kind === 'sprout' || kind === 'withered') return { id: s.id, kind, species: kind, minutes, ...glyph }
+  // The default set shows the real species; the themed sets (blossom, autumn, orchard) keep their own glyphs and names, but the 3D shape is still the species.
+  const sp = speciesFor(kind, s.id)
+  return { id: s.id, kind, species: sp.id, minutes, ...(set === 'default' ? { emoji: sp.emoji, label: sp.name } : glyph) }
 }
 
 export interface ForestDay { day: string; trees: Tree[] }

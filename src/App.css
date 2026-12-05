@@ -150,7 +150,7 @@ code, kbd { background: var(--surface-2); border: 1px solid var(--border); borde
 .dist { display: flex; gap: 18px; align-items: center; flex-wrap: wrap; } .donut { width: 140px; flex: none; } .donut-total { font-size: 18px; font-weight: 700; fill: currentColor; } .donut-empty { stroke: var(--heat0); }
 .dist ul { flex: 1; min-width: 160px; margin: 0; padding: 0; list-style: none; } .dist li { display: flex; align-items: center; gap: 8px; padding: 4px 0; } .dist li b { margin-left: auto; }
 .dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; flex: none; }
-.heat-wrap { overflow-x: auto; } .heatmap { min-width: 520px; width: 100%; }
+.heat-wrap { overflow-x: auto; } .heatmap { display: block; }
 .heat.l0 { fill: var(--heat0); } .heat.l1 { fill: var(--heat1); } .heat.l2 { fill: var(--heat2); } .heat.l3 { fill: var(--heat3); } .heat.l4 { fill: var(--heat4); }
 .meter { height: 8px; background: var(--heat0); border-radius: 4px; overflow: hidden; margin-top: 6px; } .meter div { height: 100%; background: var(--ok); }
 .eff { width: 100%; border-collapse: collapse; font-size: 14px; } .eff th, .eff td { text-align: left; padding: 6px; border-bottom: 1px solid var(--border); } .eff .over { color: var(--bad); font-weight: 600; }
@@ -443,3 +443,4 @@ html[data-theme='dark'] .forest3d-canvas { background: #0b1026; }
 
 /* keep going (overtime) */
 .keep-going { width: 100%; margin-top: 10px; padding: 10px 12px; border-radius: 12px; border: 1px dashed var(--focus); background: transparent; color: var(--focus); font-weight: 600; display: grid; gap: 2px; justify-items: center; } .keep-going small { font-weight: 400; opacity: .8; font-size: 11.5px; }
+.rsec-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 8px; } .rsec-head h3 { margin: 0; }

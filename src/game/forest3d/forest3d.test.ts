@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { CLEARANCE, floraCount, rng, scatterFlora } from './flora'
 import { MAX_TREES, SPACING, forestRadius, hash01, layoutForest, recentTrees, scaleFor, type TreeInfo } from './layout'
 
-const tree = (i: number, o: Partial<TreeInfo> = {}): TreeInfo => ({ id: `t${i}`, kind: 'pine', minutes: 25, startedAt: 1_000 + i, day: '2026-05-11', title: 'x', ...o })
+const tree = (i: number, o: Partial<TreeInfo> = {}): TreeInfo => ({ id: `t${i}`, kind: 'pine', species: 'pine', minutes: 25, startedAt: 1_000 + i, day: '2026-05-11', title: 'x', ...o })
 const trees = (n: number) => Array.from({ length: n }, (_, i) => tree(i))
 const dist = (a: { x: number; z: number }, b: { x: number; z: number }) => Math.hypot(a.x - b.x, a.z - b.z)
 
