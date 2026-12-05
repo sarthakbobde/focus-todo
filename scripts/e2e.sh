@@ -19,4 +19,5 @@ if curl -sf "http://localhost:$PORT/health" >/dev/null 2>&1 && ! kill -0 $SERVER
 for i in $(seq 1 40); do curl -sf "http://localhost:$PORT/health" >/dev/null && break || sleep 0.25; done
 export BASE_URL="http://localhost:$PORT"
 ACCESS_TTL_SECONDS=3 EXPECT_SECURE=1 node e2e/two-devices.cjs || { echo '--- server log ---'; tail -20 "$TMP/server.log"; exit 1; }
+node e2e/ui.cjs || { echo '--- server log ---'; tail -20 "$TMP/server.log"; exit 1; }
 node e2e/push-sw.cjs || { echo '--- server log ---'; tail -20 "$TMP/server.log"; exit 1; }
