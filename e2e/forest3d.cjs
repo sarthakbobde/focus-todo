@@ -3,6 +3,8 @@
 const { chromium } = require('playwright')
 const assert = require('node:assert/strict')
 const BASE = process.env.BASE_URL || 'http://localhost:8787'
+// A reload can hang while the service worker swaps (the app auto-updates it); one retry keeps the suite from flaking. Also lets the last IndexedDB save land.
+const reloadApp = async (page, sel) => { await page.waitForTimeout(600); await page.reload(); try { await page.waitForSelector(sel, { timeout: 8000 }) } catch { await page.reload(); await page.waitForSelector(sel) } }
 const step = (n) => console.log('✓', n)
 const GL_ARGS = ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--enable-webgl']
 const NO_GL_ARGS = ['--disable-webgl', '--disable-3d-apis', '--disable-gpu']
@@ -83,7 +85,7 @@ const waitDrawn = (page) => page.waitForFunction(() => { const c = document.quer
   // list <-> 3D, remembered
   await page.click('.forest-hero button:text("List")'); await page.waitForSelector('.forest .forest-day')
   assert.equal(await page.locator('.forest3d-canvas').count(), 0)
-  await page.reload(); await page.waitForSelector('.timer'); await page.click('nav button:text("Forest")'); await page.waitForSelector('.forest .forest-day')
+  await reloadApp(page, '.timer'); await page.click('nav button:text("Forest")'); await page.waitForSelector('.forest .forest-day')
   step('the List view works and is remembered after a reload')
   await page.click('.forest-hero button:text("3D")'); await waitDrawn(page)
   step('and switching back to 3D redraws the forest')

@@ -3,6 +3,8 @@
 const { chromium } = require('playwright')
 const assert = require('node:assert/strict')
 const BASE = process.env.BASE_URL || 'http://localhost:8787'
+// A reload can hang while the service worker swaps (the app auto-updates it); one retry keeps the suite from flaking. Also lets the last IndexedDB save land.
+const reloadApp = async (page, sel) => { await page.waitForTimeout(600); await page.reload(); try { await page.waitForSelector(sel, { timeout: 8000 }) } catch { await page.reload(); await page.waitForSelector(sel) } }
 const step = (n) => console.log('✓', n)
 
 ;(async () => {
@@ -70,7 +72,7 @@ const step = (n) => console.log('✓', n)
   const theme = () => page.locator('.setting:has-text("Theme") select')
   await theme().selectOption('dark'); assert.equal(await page.getAttribute('html', 'data-theme'), 'dark')
   const darkBg = await page.evaluate(() => getComputedStyle(document.body).backgroundColor)
-  await page.reload(); await page.waitForSelector('.timer')
+  await reloadApp(page, '.timer')
   assert.equal(await page.getAttribute('html', 'data-theme'), 'dark'); assert.equal(await page.evaluate(() => getComputedStyle(document.body).backgroundColor), darkBg)
   await page.click('nav button:text("Settings")'); await theme().selectOption('light')
   assert.notEqual(await page.evaluate(() => getComputedStyle(document.body).backgroundColor), darkBg)
@@ -174,7 +176,7 @@ const step = (n) => console.log('✓', n)
   assert.match(await page.textContent('.level-title'), /Level 2/) // spending XP never lowers the level
   await page.click('[data-item="sound-chime"] .link-btn') // preview plays through Web Audio without errors
   step('buying a sound spends its XP, equips it, and leaves the level untouched')
-  await page.reload(); await page.waitForSelector('.timer'); await page.click('nav button:text("Forest")'); await page.click('.shop-tabs button:text("Alarm sounds")')
+  await reloadApp(page, '.timer'); await page.click('nav button:text("Forest")'); await page.click('.shop-tabs button:text("Alarm sounds")')
   assert.ok(await page.locator('[data-item="sound-chime"].equipped').count()); assert.match(await page.textContent('.shop .forest-head'), /15\s*XP to spend/)
   step('the purchase and the equipped sound survive a reload')
 

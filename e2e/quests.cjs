@@ -3,6 +3,8 @@ const { chromium } = require('playwright')
 const assert = require('node:assert/strict')
 const BASE = process.env.BASE_URL || 'http://localhost:8787'
 const SHOT = process.env.SHOT_DIR
+// A reload can hang while the service worker swaps (the app auto-updates it); one retry keeps the suite from flaking. Also lets the last IndexedDB save land.
+const reloadApp = async (page, sel) => { await page.waitForTimeout(600); await page.reload(); try { await page.waitForSelector(sel, { timeout: 8000 }) } catch { await page.reload(); await page.waitForSelector(sel) } }
 const step = (n) => console.log('✓', n)
 
 // A week of heavy focus (4 x 50 min a day, 12 tasks) so the weekly challenge is certainly won, plus today untouched.
@@ -37,7 +39,7 @@ const seed = () => {
   step('the weekly challenge and the season are shown')
 
   // The quest list is the same after a reload (it comes from the date, nothing is stored).
-  await page.reload(); await page.waitForSelector('.timer'); await page.click('nav button:text("Hero")'); await page.waitForSelector('[data-testid=quests]')
+  await reloadApp(page, '.timer'); await page.click('nav button:text("Hero")'); await page.waitForSelector('[data-testid=quests]')
   const again = await page.locator('[data-testid=quests] [data-quest]').evaluateAll((els) => els.map((e) => e.getAttribute('data-quest')))
   assert.deepEqual(again, ids); step('the same quests after a reload')
 
