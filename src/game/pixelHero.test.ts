@@ -1,0 +1,38 @@
+import { describe, expect, it } from 'vitest'
+import { GEAR } from './gear'
+import { H, W, heroPixels } from './pixelHero'
+import { DEFAULT_KEY, type Category } from './unlocks'
+
+const START = { ...DEFAULT_KEY } as Record<Category, string>
+const sig = (e: Record<Category, string>) => JSON.stringify(heroPixels(e).rects)
+
+describe('pixel hero', () => {
+  it('is deterministic and draws a real picture', () => {
+    expect(sig(START)).toBe(sig({ ...START }))
+    const px = heroPixels(START)
+    expect(px.w).toBe(W); expect(px.h).toBe(H)
+    expect(px.rects.reduce((a, r) => a + r.w * r.h, 0)).toBeGreaterThan(400)
+    expect(px.rects.every((r) => r.x >= 0 && r.y >= 0 && r.x + r.w <= W && r.y + r.h <= H && r.fill)).toBe(true)
+  })
+  it('every piece of gear has its own art: swapping it in changes the picture', () => {
+    for (const item of GEAR.filter((i) => i.cost > 0)) {
+      const e = { ...START, [item.category]: item.key }
+      expect(sig(e), `${item.id} looks the same as the starter piece`).not.toBe(sig(START))
+    }
+  })
+  it('no two pieces in a slot look identical', () => {
+    for (const slot of ['weapon', 'shield', 'armor', 'costume'] as const) {
+      const looks = GEAR.filter((i) => i.category === slot).map((i) => sig({ ...START, [slot]: i.key }))
+      expect(new Set(looks).size, slot).toBe(looks.length)
+    }
+  })
+  it('stays clear of the canvas edge, so nothing is ever clipped', () => {
+    const everything = { ...START, weapon: 'trident', shield: 'dragon', armor: 'dragon', costume: 'top' } as Record<Category, string>
+    for (const e of [START, everything, { ...START, weapon: 'bow', costume: 'crown' }, { ...START, weapon: 'axe', costume: 'helmet', armor: 'plate' }]) {
+      for (const r of heroPixels(e).rects) expect(r.x > 0 && r.y > 0 && r.x + r.w < W && r.y < H - 1, JSON.stringify(r)).toBe(true)
+    }
+  })
+  it('an unknown key falls back to the starter piece instead of crashing', () => {
+    expect(sig({ ...START, weapon: 'nope', costume: 'nope', armor: 'nope', shield: 'nope' })).toBe(sig(START))
+  })
+})
