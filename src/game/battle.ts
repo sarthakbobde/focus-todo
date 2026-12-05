@@ -12,6 +12,7 @@ import type { Goal, Unlock } from '../types'
 import { BATTLE, STATS } from './balance'
 import { armyOn, armySummary, armyUnits } from './army'
 import { enemyForDay, isBossDay, type Enemy } from './enemies'
+import { petBonusOn, stableOf } from './pets'
 import { streakStats } from './streak'
 import { CATALOG, type Bonus, type Category } from './unlocks'
 import { XP, analyzeSessions } from './xp'
@@ -26,7 +27,7 @@ export interface Battle {
   outcome: Outcome // 'live' is today, not yet over
   defeated: boolean // damage >= hp (for today this can already be true: you may win early)
   gold: number // loot, paid only for a resolved win
-  power: { base: Stats; gear: Stats; army: { counts: Record<string, number>; bonus: number; size: number }; multiplier: number } // what your hero and army had that day
+  power: { base: Stats; gear: Stats; army: { counts: Record<string, number>; bonus: number; size: number }; pets: { pets: number; mounts: number; bonus: number }; multiplier: number } // what your hero and army had that day
 }
 export interface BattleReport {
   today: Battle
@@ -77,7 +78,7 @@ export function battleReport(data: Data, tz: string, goal: Goal | undefined, unl
     return sum
   }
 
-  const allUnits = armyUnits(unlocks)
+  const allUnits = armyUnits(unlocks), collection = stableOf(data.sessions, unlocks, tz).pets
   const out: Battle[] = []
   let cumMin = 0, cumLong = 0, longest = 0
   const start = first ?? today
@@ -95,11 +96,12 @@ export function battleReport(data: Data, tz: string, goal: Goal | undefined, unl
     const shrink = 1 - Math.min(BATTLE.resolveCap, BATTLE.resolveShrink * total.resolve)
     const hp = Math.max(1, Math.round(BATTLE.baseHp * enemy.hp * scale * shrink))
     const army = armySummary(armyOn(allUnits, day, tz))
-    const multiplier = 1 + BATTLE.strengthPower * total.strength + BATTLE.focusPower * total.focus + army.bonus
+    const pets = petBonusOn(collection, day, tz)
+    const multiplier = 1 + BATTLE.strengthPower * total.strength + BATTLE.focusPower * total.focus + army.bonus + pets.bonus
     const damage = Math.round((a.dmg + a.tasks * BATTLE.taskDamage) * multiplier)
     const defeated = damage >= hp
     const outcome: Outcome = day === today ? 'live' : defeated ? 'won' : frozen.has(day) ? 'frozen' : 'lost'
-    out.push({ day, enemy, boss, hp, damage, sessions: a.sessions, tasks: a.tasks, outcome, defeated, gold: outcome === 'won' ? enemy.gold : 0, power: { base, gear, army, multiplier } })
+    out.push({ day, enemy, boss, hp, damage, sessions: a.sessions, tasks: a.tasks, outcome, defeated, gold: outcome === 'won' ? enemy.gold : 0, power: { base, gear, army, pets, multiplier } })
   }
 
   const todayBattle = out[out.length - 1]

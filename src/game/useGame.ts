@@ -6,6 +6,7 @@ import { computeAchievements } from './achievements'
 import { battleReport } from './battle'
 import { forestByDay, forestStats } from './forest'
 import { streakStats } from './streak'
+import { companions, stableOf } from './pets'
 import { goldEarned, heroStats } from './hero'
 import { equippedKeys, spendableGold, spendableXp } from './unlocks'
 import { computeXp, levelForXp, levelInfo } from './xp'
@@ -23,11 +24,12 @@ export function gameFor(s: Pick<State, 'sessions' | 'tasks' | 'projects' | 'goal
   const streak = streakStats(data, tz, today, goal)
   const battle = battleReport(data, tz, goal, s.unlocks, today)
   const gold = goldEarned(xp, battle.loot)
+  const stable = stableOf(s.sessions, s.unlocks, tz)
   return {
     xp, level: levelInfo(xp.total),
     spendable: spendableXp(xp.total, s.unlocks), // what you can still spend; the LEVEL uses total XP and never drops
     gold: { earned: gold, spendable: spendableGold(gold, s.unlocks) },
-    battle,
+    battle, stable, companions: companions(stable, s.settings.pet, s.settings.mount),
     hero: heroStats(s.sessions, xp, streak.longest, equipped),
     streak,
     achievements: computeAchievements(data, tz, goal, today),
@@ -46,5 +48,5 @@ export function useGame() {
 // Light snapshot used to detect "just levelled up / just unlocked" right after a local event.
 export function snapshot(s: State) {
   const g = gameFor(s)
-  return { xp: g.xp.total, level: levelForXp(g.xp.total), defeated: g.battle.today.defeated, enemy: g.battle.today.enemy.name, earned: new Set(g.achievements.filter((a) => a.earned).map((a) => a.id)) }
+  return { xp: g.xp.total, level: levelForXp(g.xp.total), defeated: g.battle.today.defeated, enemy: g.battle.today.enemy.name, drops: new Map(g.stable.drops.map((d) => [d.id, d])), earned: new Set(g.achievements.filter((a) => a.earned).map((a) => a.id)) }
 }

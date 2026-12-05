@@ -42,7 +42,7 @@ Decisions already made:
 - Optional cap on army size so power cannot grow without limit.
 - **Tests:** army counts from purchase records, battle power, balance.
 
-### 7.5 Pets, eggs, potions and mounts (Habitica-style collection)
+### 7.5 Pets, eggs, potions and mounts (done)
 How Habitica does it: eggs drop at random from finished tasks and quests; a **hatching potion** decides the colour (Desert potion + Wolf egg = Desert Wolf); **food** (liked by pets of a matching colour) fills a bar until the pet grows into a **mount**; pets and mounts are cosmetic; some eggs and potions are rare or seasonal.
 
 How it fits here, with no server change and no new sync kind:
@@ -52,6 +52,7 @@ How it fits here, with no server change and no new sync kind:
 - **Useful, unlike Habitica:** your equipped pet adds a small bonus in the daily battle and the army fights with it (7.3). Rare pets (a boss-day egg) are the long-term collection goal.
 - **Pixel art:** species are coloured variants of a few base sprites (wolf, fox, owl, dragon, slime), so the collection grows without new drawings.
 - **Tests:** drops are deterministic, hatching and feeding are idempotent across two devices, nothing can be used twice, and no species has a missing sprite.
+- **As built:** every pet counts toward the battle bonus from the day it hatched (+0.5%, a mount +1%, capped at +8%), so past days never change; the equipped pet and mount are only cosmetic. Dragon eggs only drop on boss days. A toast tells you when a session drops something. Not built: pet-specific favourite foods, seasonal potions.
 
 ### 7.4 Polish (optional, later)
 - Replay animation of the battle, weekly boss, seasonal enemies and gear.
