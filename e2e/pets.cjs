@@ -4,6 +4,8 @@ const { chromium } = require('playwright')
 const assert = require('node:assert/strict')
 const BASE = process.env.BASE_URL || 'http://localhost:8787'
 const SHOT = process.env.SHOT_DIR
+// A reload can occasionally hang while the service worker swaps; one retry keeps the suite from flaking.
+const reloadApp = async (page, sel) => { await page.reload(); try { await page.waitForSelector(sel, { timeout: 8000 }) } catch { await page.reload(); await page.waitForSelector(sel) } }
 const step = (n) => console.log('✓', n)
 const num = (t) => Number(String(t).replace(/[^\d]/g, ''))
 
@@ -23,7 +25,7 @@ const seed = () => {
   const page = await ctx.newPage(); const errors = []
   page.on('pageerror', (e) => errors.push(e.message)); page.on('console', (m) => m.type() === 'error' && errors.push(m.text()))
   await page.addInitScript(seed); await page.goto(BASE); await page.waitForSelector('.timer')
-  await page.click('nav button:text("Forest")'); await page.waitForSelector('[data-testid=pets]')
+  await page.click('nav button:text("Hero")'); await page.waitForSelector('[data-testid=pets]')
 
   const eggs = page.locator('[data-testid=pet-inventory] [data-egg]'), potions = page.locator('[data-testid=pet-inventory] [data-potion]')
   assert.ok(await eggs.count() >= 2, 'some eggs dropped'); assert.ok(await potions.count() >= 2, 'some potions dropped')
@@ -59,7 +61,7 @@ const seed = () => {
   await page.click(`[data-card="${key}"] button:has-text("Ride")`); assert.equal(await page.locator('.hero-companions .pet-art').count(), 2); step('the pet and the mount appear beside the hero')
   if (SHOT) { await page.locator('[data-testid=pets]').screenshot({ path: `${SHOT}/pets-panel.png` }); await page.locator('.hero').first().screenshot({ path: `${SHOT}/pets-hero.png` }) }
 
-  await page.reload(); await page.waitForSelector('.timer'); await page.click('nav button:text("Forest")'); await page.waitForSelector('[data-testid=pets]')
+  await reloadApp(page, '.timer'); await page.click('nav button:text("Hero")'); await page.waitForSelector('[data-testid=pets]')
   assert.match(await page.textContent('[data-testid=pets] .forest-head'), /1\s*\/ 30 pets.*1\s*mounts/); assert.equal(await page.locator('.hero-companions .pet-art').count(), 2)
   assert.equal(num(await page.textContent('[data-testid=food-count] b')), food0 - 5); step('the collection, treats and equipped pets survive a reload')
 

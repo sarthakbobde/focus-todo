@@ -24,5 +24,6 @@ node e2e/forest3d.cjs || { echo '--- server log ---'; tail -20 "$TMP/server.log"
 node e2e/hero.cjs || { echo "--- server log ---"; tail -20 "$TMP/server.log"; exit 1; }
 node e2e/battle.cjs || { echo "--- server log ---"; tail -20 "$TMP/server.log"; exit 1; }
 node e2e/army.cjs || { echo "--- server log ---"; tail -20 "$TMP/server.log"; exit 1; }
+node e2e/hit.cjs || { echo "--- server log ---"; tail -20 "$TMP/server.log"; exit 1; }
 node e2e/pets.cjs || { echo "--- server log ---"; tail -20 "$TMP/server.log"; exit 1; }
 node e2e/push-sw.cjs || { echo '--- server log ---'; tail -20 "$TMP/server.log"; exit 1; }

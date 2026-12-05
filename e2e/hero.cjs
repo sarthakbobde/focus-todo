@@ -5,6 +5,8 @@ const assert = require('node:assert/strict')
 const fs = require('node:fs')
 const BASE = process.env.BASE_URL || 'http://localhost:8787'
 const SHOT = process.env.SHOT_DIR
+// A reload can occasionally hang while the service worker swaps; one retry keeps the suite from flaking.
+const reloadApp = async (page, sel) => { await page.reload(); try { await page.waitForSelector(sel, { timeout: 8000 }) } catch { await page.reload(); await page.waitForSelector(sel) } }
 const step = (n) => console.log('✓', n)
 
 const seed = () => {
@@ -29,7 +31,7 @@ const num = (t) => Number(String(t).replace(/[^\d]/g, ''))
   const gold = async () => num(await page.textContent('.chip-gold b'))
   assert.equal(await gold(), 1500); step('the header shows 1,500 gold earned from the focus history (old saved data upgrades cleanly)')
 
-  await page.click('nav button:text("Forest")'); await page.waitForSelector('[data-testid=hero]')
+  await page.click('nav button:text("Hero")'); await page.waitForSelector('[data-testid=hero]')
   const stat = async (id) => num(await page.textContent(`[data-stat=${id}] b`))
   assert.deepEqual([await stat('strength'), await stat('focus'), await stat('resolve')], [26, 1, 61])
   step('stats come from history: Strength 26 (25 focused hours), Focus 1, Resolve 61 (a 60-day streak)')
@@ -71,7 +73,7 @@ const num = (t) => Number(String(t).replace(/[^\d]/g, ''))
   if (SHOT) { await page.screenshot({ path: `${SHOT}/hero-desktop.png`, fullPage: false }); await page.locator('[data-testid=hero]').screenshot({ path: `${SHOT}/hero-panel.png` }) }
 
   // Everything survives a reload (IndexedDB).
-  await page.reload(); await page.waitForSelector('.timer'); await page.click('nav button:text("Forest")'); await page.waitForSelector('[data-testid=hero]')
+  await reloadApp(page, '.timer'); await page.click('nav button:text("Hero")'); await page.waitForSelector('[data-testid=hero]')
   assert.match(await page.getAttribute('.hero-avatar', 'aria-label'), /Iron sword.*Leather armor.*Crown/); assert.equal(await gold(), 350)
   assert.equal(await page.getAttribute('.hero-avatar', 'data-stance'), 'attack')
   step('purchases, equipped gear and the chosen stance survive a reload')

@@ -5,10 +5,6 @@ import { Forest3D } from './Forest3D'
 import { Icon } from './icons'
 import { Recap } from './Recap'
 import { Records } from './Records'
-import { Army } from './Army'
-import { BattlePanel } from './Battle'
-import { Hero } from './Hero'
-import { Pets } from './Pets'
 import { Shop } from './Shop'
 
 
@@ -96,14 +92,11 @@ export function Forest() {
       </div>
       <div className="forest-cols">
       <div className="fcol">
-      <BattlePanel />
-      <Hero />
-      <Army />
-      <Pets />
+      <Recap />
       <Records />
+      <Shop />
       </div>
       <div className="fcol">
-      <Recap />
       <div className="panel">
         <div className="forest-head"><h3>Achievements</h3><span className="hint"><b>{earned}</b> of {achievements.length} unlocked</span></div>
         <ul className="achievements">
@@ -119,7 +112,6 @@ export function Forest() {
           ))}
         </ul>
       </div>
-      <Shop />
       </div>
       </div>
     </section>

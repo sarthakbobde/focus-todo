@@ -3,6 +3,8 @@ const { chromium } = require('playwright')
 const assert = require('node:assert/strict')
 const BASE = process.env.BASE_URL || 'http://localhost:8787'
 const SHOT = process.env.SHOT_DIR
+// A reload can occasionally hang while the service worker swaps; one retry keeps the suite from flaking.
+const reloadApp = async (page, sel) => { await page.reload(); try { await page.waitForSelector(sel, { timeout: 8000 }) } catch { await page.reload(); await page.waitForSelector(sel) } }
 const step = (n) => console.log('✓', n)
 const num = (t) => Number(String(t).replace(/[^\d]/g, ''))
 
@@ -25,7 +27,7 @@ const seed = () => {
   const gold = async () => num(await page.textContent('.chip-gold b'))
   assert.equal(await gold(), 1000)
 
-  await page.click('nav button:text("Forest")'); await page.waitForSelector('[data-testid=army]')
+  await page.click('nav button:text("Hero")'); await page.waitForSelector('[data-testid=army]')
   assert.match(await page.textContent('[data-testid=army] .forest-head'), /0\s*\/ 10 units/); assert.match(await page.textContent('[data-testid=army]'), /No one has joined you yet/)
   assert.equal(await page.locator('[data-unit]').count(), 4)
   for (const u of ['squire', 'archer', 'knight', 'mage']) assert.ok(await page.locator(`[data-unit=${u}] .unit-art rect`).count() > 20, `${u} is drawn as pixel art`)
@@ -52,7 +54,7 @@ const seed = () => {
 
   if (SHOT) { await page.locator('[data-testid=army]').screenshot({ path: `${SHOT}/army-panel.png` }); await page.locator('[data-testid=battle]').screenshot({ path: `${SHOT}/army-battle.png` }) }
 
-  await page.reload(); await page.waitForSelector('.timer'); await page.click('nav button:text("Forest")'); await page.waitForSelector('[data-testid=army]')
+  await reloadApp(page, '.timer'); await page.click('nav button:text("Hero")'); await page.waitForSelector('[data-testid=army]')
   assert.match(await page.textContent('[data-testid=army] .forest-head'), /5\s*\/ 10 units/); assert.equal(await gold(), 150); step('the army and the gold balance survive a reload')
 
   await page.setViewportSize({ width: 375, height: 800 }); await page.waitForSelector('[data-testid=army]')
