@@ -1,4 +1,5 @@
 import { setTheme, useTheme, type Theme } from '../theme'
+import { useShallow } from 'zustand/react/shallow'
 import { useStore } from '../store'
 import { Account, PushToggle } from './Account'
 
@@ -13,6 +14,8 @@ function Row({ label, hint, children }: { label: string; hint?: string; children
 
 export function Settings() {
   const { settings, updateSettings, goals, setDailyGoal } = useStore()
+  const loadDemo = useStore((st) => st.loadDemo), clearDemo = useStore((st) => st.clearDemo)
+  const demoCount = useStore(useShallow((st) => ({ sessions: st.sessions.filter((x) => x.demo).length, tasks: st.tasks.filter((x) => x.demo).length })))
   const goal = goals.find((g) => g.id === 'daily' && !g.deleted)
   const theme = useTheme() // shared with the header toggle, so the two never disagree
   const num = (k: 'focusMin' | 'shortMin' | 'longMin' | 'longEvery') => (
@@ -64,6 +67,19 @@ export function Settings() {
             {[...new Set([settings.timeZone, ...Intl.supportedValuesOf('timeZone')])].map((z) => <option key={z}>{z}</option>)}
           </select>
         </Row>
+      </div>
+
+      <div className="panel" data-testid="demo-panel">
+        <h3>Sample data</h3>
+        <p className="hint">{demoCount.sessions > 0 || demoCount.tasks > 0
+          ? `Sample data is loaded: ${demoCount.sessions} sessions and ${demoCount.tasks} tasks from the last 60 days. It stays on this device and is never synced.`
+          : 'Fill the last 60 days with made-up sessions and tasks so you can try the stats, forest and hero. It stays on this device and is never synced, and you can remove it in one click.'}</p>
+        <p className="hint">Heads up: it earns real XP, gold and pet drops. Anything you buy or hatch with them stays after you remove it.</p>
+        <div className="log-actions">
+          {demoCount.sessions > 0 || demoCount.tasks > 0
+            ? <button className="danger" onClick={() => clearDemo()}>Remove sample data</button>
+            : <button onClick={() => loadDemo()}>Load sample data</button>}
+        </div>
       </div>
 
       <p className="hint shortcuts">Keyboard: <kbd>Space</kbd> start / pause · <kbd>N</kbd> new task</p>

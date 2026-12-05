@@ -6,6 +6,7 @@ import { computeXp } from './game/xp'
 import { recruitBlock } from './game/army'
 import { battleReport } from './game/battle'
 import { goldEarned } from './game/hero'
+import { makeDemo } from './demo'
 import { checkSession } from './sessions'
 import { clampNotes, clampSubtasks, reset } from './taskDetails'
 import { feedBlock, feedId, hatchBlock, hatchId, stableOf } from './game/pets'
@@ -72,6 +73,8 @@ interface State {
   markSynced: (sent: { key: string; updatedAt: number }[]) => void
   markAllDirty: () => void
   resetData: () => void
+  loadDemo: () => boolean // false when sample data is already loaded
+  clearDemo: () => void
 
   addProject: (name: string) => void
   addTask: (t: NewTask) => void
@@ -332,6 +335,23 @@ export const useStore = create<State>()(
           }
           return { dirty }
         }),
+      // Sample data lives only on this device: it is flagged demo, never serialized for sync, and removed (not tombstoned) in one go.
+      loadDemo: () => {
+        const s = get()
+        if ([...s.tasks, ...s.sessions, ...s.projects].some((x) => x.demo)) return false
+        const d = makeDemo(Date.now(), s.settings.timeZone)
+        set({ projects: [...s.projects, ...d.projects], tasks: [...s.tasks, ...d.tasks], sessions: [...s.sessions, ...d.sessions] })
+        return true
+      },
+      clearDemo: () =>
+        set((s) => {
+          const gone = new Set([...s.tasks, ...s.sessions, ...s.projects].filter((x) => x.demo).map((x) => x.id))
+          const dirty = Object.fromEntries(Object.entries(s.dirty).filter(([k]) => !gone.has(k.slice(k.indexOf(':') + 1))))
+          return {
+            tasks: s.tasks.filter((x) => !x.demo), sessions: s.sessions.filter((x) => !x.demo), projects: s.projects.filter((x) => !x.demo), dirty: dirty as Record<string, true>,
+            ...(s.activeTaskId && gone.has(s.activeTaskId) ? { activeTaskId: null, ...touchTimer(s) } : {}),
+          }
+        }),
       markAllDirty: () =>
         set((s) => {
           const dirty: Record<string, true> = {}
@@ -540,7 +560,7 @@ export function findRecord(s: Syncable, key: string) {
 export function serialize(s: State, key: string): RemoteChange | null {
   const kind = key.split(':')[0] as Kind
   const rec = findRecord(s, key)
-  if (!rec) return null
+  if (!rec || (rec as { demo?: boolean }).demo) return null // sample data never leaves this device
   if (kind === 'timer') return { kind, id: 'current', data: pick(s as unknown as Record<string, unknown>, TIMER_FIELDS), updatedAt: s.timerUpdatedAt, deleted: false }
   if (kind === 'prefs') return { kind, id: 'main', data: pick(s.settings as unknown as Record<string, unknown>, PREF_FIELDS), updatedAt: s.prefsUpdatedAt, deleted: false }
   const { id, updatedAt, deleted, ...data } = rec as typeof rec & { deleted?: boolean }

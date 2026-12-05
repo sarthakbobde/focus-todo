@@ -4,7 +4,8 @@ export type Kind = 'task' | 'project' | 'session' | 'goal' | 'timer' | 'prefs' |
 export type Repeat = 'none' | 'daily' | 'weekly' | 'monthly'
 
 // Every synced record carries updatedAt (for last-write-wins) and a soft-delete flag.
-interface Synced { updatedAt: number; deleted?: boolean }
+// `demo` marks sample data (see demo.ts): it is never sent to the server.
+interface Synced { updatedAt: number; deleted?: boolean; demo?: boolean }
 
 export interface Project extends Synced { id: string; name: string }
 

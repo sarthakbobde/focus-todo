@@ -28,4 +28,5 @@ node e2e/hit.cjs || { echo "--- server log ---"; tail -20 "$TMP/server.log"; exi
 node e2e/pets.cjs || { echo "--- server log ---"; tail -20 "$TMP/server.log"; exit 1; }
 node e2e/sessions.cjs || { echo "--- server log ---"; tail -20 "$TMP/server.log"; exit 1; }
 node e2e/taskdetails.cjs || { echo "--- server log ---"; tail -20 "$TMP/server.log"; exit 1; }
+node e2e/demo.cjs || { echo "--- server log ---"; tail -20 "$TMP/server.log"; exit 1; }
 node e2e/push-sw.cjs || { echo '--- server log ---'; tail -20 "$TMP/server.log"; exit 1; }

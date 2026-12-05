@@ -1,5 +1,5 @@
 import { API, refreshAccess, useAuth } from './auth'
-import { type RemoteChange, serialize, useStore } from './store'
+import { type RemoteChange, findRecord, serialize, useStore } from './store'
 
 let inFlight: Promise<void> | null = null
 let again = false
@@ -48,7 +48,11 @@ async function runOnce() {
       const changes: RemoteChange[] = []
       for (const key of keys) {
         const change = serialize(st, key)
-        if (!change) continue
+        if (!change) { // nothing to send: either the record is gone or it is sample data, which stays on this device; drop the mark
+          const rec = findRecord(st, key)
+          if (rec && (rec as { demo?: boolean }).demo) sent.push({ key, updatedAt: rec.updatedAt })
+          continue
+        }
         changes.push(change)
         sent.push({ key, updatedAt: change.updatedAt })
       }
