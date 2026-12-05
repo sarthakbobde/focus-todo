@@ -14,6 +14,17 @@ const step = (n) => console.log('✓', n)
   await page.goto(BASE); await page.waitForSelector('.timer')
   const running = async () => page.isVisible('button:text("Pause")')
 
+  // ---- a brand-new app must not look broken: Stats explains itself instead of showing blank charts ----
+  await page.click('nav button:text("Stats")'); await page.waitForSelector('.empty-hero')
+  assert.match(await page.textContent('.empty-hero'), /No stats yet/)
+  assert.ok(await page.isVisible('.example-tag')); assert.match(await page.textContent('.example-tag'), /made-up/i)
+  assert.equal(await page.isVisible('.report-toolbar'), false)
+  step('with no data, Stats shows a welcome and a labelled example instead of blank charts')
+  await page.click('nav button:text("Tasks")')
+  assert.match(await page.textContent('.today-card'), /Your first tree of the day is waiting/); assert.match(await page.textContent('.today-card'), /Next: First Seed/)
+  step('the Today card suggests the first achievement to a new user')
+  await page.evaluate(() => document.activeElement && document.activeElement.blur()) // Space on a focused button should press it, so start from "nothing focused"
+
   // ---- keyboard ----
   await page.keyboard.press('Space'); assert.equal(await running(), true)
   await page.keyboard.press('Space'); assert.equal(await running(), false); assert.ok(await page.isVisible('button:text("Resume")'))
@@ -44,6 +55,14 @@ const step = (n) => console.log('✓', n)
   await page.fill('#quick-add', '!high @today'); assert.equal(await page.isDisabled('form.quick button.primary'), true)
   step('a task with no title cannot be added'); await page.fill('#quick-add', '')
 
+  // the hint chips are real shortcuts, not decoration
+  await page.fill('#quick-add', 'Buy milk'); await page.click('.hint-chip:text("!high")')
+  assert.equal(await page.inputValue('#quick-add'), 'Buy milk !high ')
+  assert.deepEqual(await page.$$eval('.chips-preview .pill', (e) => e.map((x) => x.textContent)), ['High priority'])
+  assert.equal(await page.evaluate(() => document.activeElement && document.activeElement.id), 'quick-add')
+  step('clicking a shortcut chip types it into the task field, the preview understands it, and focus stays in the field')
+  await page.fill('#quick-add', '')
+
   // ---- theme ----
   await page.click('nav button:text("Settings")')
   const theme = () => page.locator('.setting:has-text("Theme") select')
@@ -55,6 +74,15 @@ const step = (n) => console.log('✓', n)
   assert.notEqual(await page.evaluate(() => getComputedStyle(document.body).backgroundColor), darkBg)
   await theme().selectOption('system'); assert.equal(await page.getAttribute('html', 'data-theme'), null)
   step('theme switch changes colours, survives a reload, and "match my device" removes the override')
+
+  // header toggle: one click flips what you see, and Settings stays in step
+  const effective = () => page.evaluate(() => document.documentElement.getAttribute('data-theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'))
+  const before = await effective()
+  await page.click('.theme-toggle'); const flipped = await effective()
+  assert.notEqual(flipped, before); assert.equal(await page.getAttribute('html', 'data-theme'), flipped)
+  assert.equal(await theme().inputValue(), flipped, 'the Settings dropdown follows the header toggle')
+  await page.click('.theme-toggle'); assert.equal(await effective(), before)
+  step('the header sun/moon toggle flips light and dark in one click and the Settings dropdown follows it')
 
   // ---- celebration + game ----
   await page.click('nav button:text("Tasks")')
@@ -78,7 +106,8 @@ const step = (n) => console.log('✓', n)
 
   await page.click('nav button:text("Forest")')
   assert.match(await page.textContent('.level-title'), /Level 1 · Seedling/)
-  assert.equal((await page.$$('.tree')).length, 1)
+  assert.equal((await page.$$('.forest-page .tree')).length, 1)
+  assert.equal((await page.$$('.today-card .tree')).length, 1) // the Today card under the timer shows the same tree
   assert.match(await page.textContent('.streak-num'), /1\s*day/)
   assert.ok(await page.isVisible('.freeze.ready'))
   assert.ok(await page.locator('.ach.earned', { hasText: 'First Seed' }).count())
@@ -98,10 +127,20 @@ const step = (n) => console.log('✓', n)
   step('giving up a session shows that the tree withered')
 
   await page.click('nav button:text("Forest")')
-  assert.equal((await page.$$('.tree')).length, 5); assert.equal((await page.$$('.tree.withered')).length, 1)
+  assert.equal((await page.$$('.forest-page .tree')).length, 5); assert.equal((await page.$$('.forest-page .tree.withered')).length, 1)
   assert.match(await page.textContent('.forest-head .hint'), /4\s*grown/)
   assert.match(await page.textContent('.level-title'), /Level 2/)
   step('Forest tab: 4 grown trees and 1 withered, level 2')
+  await page.click('nav button:text("Tasks")')
+
+  // ---- big screen: use the width instead of one narrow column ----
+  await page.setViewportSize({ width: 1920, height: 1080 })
+  assert.ok((await page.locator('.app').boundingBox()).width >= 1500, 'the app uses a wide container on a 1920px screen')
+  await page.click('nav button:text("Stats")'); await page.waitForSelector('.rgrid')
+  const dist = await page.locator('.rsec:has(h3:text("Distribution"))').boundingBox(), line = await page.locator('.rsec:has(h3:text("Timeline"))').boundingBox()
+  assert.ok(Math.abs(dist.y - line.y) < 3 && line.x > dist.x + dist.width - 5, 'Distribution and Timeline sit side by side')
+  assert.equal(await page.evaluate(() => { const s = document.querySelector('.side'); return s.scrollHeight <= s.clientHeight + 1 }), true, 'the sticky timer column is not clipped')
+  step('on a 1920px screen the app is wide, report cards sit side by side, and the timer column is not clipped')
   await page.click('nav button:text("Tasks")')
 
   // ---- phone ----

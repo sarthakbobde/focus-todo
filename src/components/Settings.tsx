@@ -1,5 +1,4 @@
-import { useState } from 'react'
-import { getTheme, setTheme, type Theme } from '../theme'
+import { setTheme, useTheme, type Theme } from '../theme'
 import { useStore } from '../store'
 import { Account, PushToggle } from './Account'
 
@@ -15,7 +14,7 @@ function Row({ label, hint, children }: { label: string; hint?: string; children
 export function Settings() {
   const { settings, updateSettings, goals, setDailyGoal } = useStore()
   const goal = goals.find((g) => g.id === 'daily' && !g.deleted)
-  const [theme, setThemeState] = useState<Theme>(getTheme())
+  const theme = useTheme() // shared with the header toggle, so the two never disagree
   const num = (k: 'focusMin' | 'shortMin' | 'longMin' | 'longEvery') => (
     <input type="number" min={1} max={k === 'longEvery' ? 12 : 180} value={settings[k]} onChange={(e) => updateSettings({ [k]: Math.max(1, +e.target.value || 1) })} />
   )
@@ -56,7 +55,7 @@ export function Settings() {
       <div className="panel">
         <h3>Appearance &amp; region</h3>
         <Row label="Theme">
-          <select value={theme} onChange={(e) => { const t = e.target.value as Theme; setTheme(t); setThemeState(t) }}>
+          <select value={theme} onChange={(e) => setTheme(e.target.value as Theme)}>
             <option value="system">Match my device</option><option value="light">Light</option><option value="dark">Dark</option>
           </select>
         </Row>

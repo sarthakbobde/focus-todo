@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { parseQuickAdd } from '../quickAdd'
 import { SMART_LISTS, inSmartList, type SmartList } from '../smartLists'
 import { useStore } from '../store'
@@ -18,6 +18,16 @@ export function Tasks() {
   const [priority, setPriority] = useState<0 | 1 | 2 | 3>(0)
   const [dueDate, setDueDate] = useState('')
   const [repeat, setRepeat] = useState<Repeat>('none')
+
+  const inputRef = useRef<HTMLInputElement>(null)
+  // The hint chips are real: clicking one types its shortcut into the field (project chips use your own project names).
+  const shortcuts = [
+    { token: '!high', title: 'High priority' },
+    ...projects.filter((p) => p.id !== 'inbox').slice(0, 3).map((p) => ({ token: `#${p.name.split(' ')[0]}`, title: `Put in the ${p.name} project` })),
+    { token: '@today', title: 'Due today' }, { token: '@tomorrow', title: 'Due tomorrow' },
+    { token: '~3', title: 'Estimate 3 pomodoros' }, { token: '*weekly', title: 'Repeat every week (uses the due date)' },
+  ]
+  const insert = (token: string) => { setText((t) => `${t}${t && !t.endsWith(' ') ? ' ' : ''}${token} `); inputRef.current?.focus() }
 
   const today = dayKey(Date.now(), tz)
   const parsed = useMemo(() => parseQuickAdd(text, projects, today), [text, projects, today])
@@ -60,7 +70,7 @@ export function Tasks() {
     <section className="tasks">
       <form className="quick" onSubmit={submit}>
         <div className="quick-row">
-          <input id="quick-add" value={text} onChange={(e) => setText(e.target.value)} placeholder="Add a task…" autoComplete="off" aria-describedby="quick-hint" />
+          <input id="quick-add" ref={inputRef} value={text} onChange={(e) => setText(e.target.value)} placeholder="Add a task…" autoComplete="off" aria-describedby="quick-hint" />
           <button className="primary" disabled={!parsed.title}><Icon name="plus" /> Add</button>
           <button type="button" className={opts ? 'on' : ''} aria-expanded={opts} onClick={() => setOpts(!opts)}>Options</button>
         </div>
@@ -69,7 +79,11 @@ export function Tasks() {
             {parsed.chips.map((c, i) => <span key={i} className={`pill ${c.kind}`}>{c.label}</span>)}
           </div>
         )}
-        <p id="quick-hint" className="hint">Shortcuts: <code>!high</code> <code>#project</code> <code>@tomorrow</code> <code>~3</code> <code>*weekly</code></p>
+        <div id="quick-hint" className="shortcut-row">
+          <span className="hint">Click to add:</span>
+          {shortcuts.map((c) => <button key={c.token} type="button" className="hint-chip" title={c.title} onClick={() => insert(c.token)}>{c.token}</button>)}
+          {projects.every((p) => p.id === 'inbox') && <span className="hint" title="Create one with + Project, then type #name">#project needs a project first</span>}
+        </div>
         {opts && (
           <div className="options">
             <label>Project

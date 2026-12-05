@@ -8,10 +8,13 @@ import { addDays, dayKey } from '../../time'
 import { buildSheets } from '../../export/build'
 import { downloadCsv, downloadXlsx } from '../../export/download'
 import { streakStats } from '../../game/streak'
+import { Icon } from '../icons'
+import { EmptyStats } from './EmptyStats'
 import { BarChart, Donut, Heatmap, PALETTE, TimelineChart } from './charts'
 
 type Preset = '7d' | '30d' | '90d' | '365d' | 'all' | 'custom'
 const PRESETS: Preset[] = ['7d', '30d', '90d', '365d', 'all', 'custom']
+const PRESET_LABEL: Record<Preset, string> = { '7d': '7 days', '30d': '30 days', '90d': '90 days', '365d': '1 year', all: 'All time', custom: 'Custom' }
 const fmtMin = (m: number) => (m >= 60 ? `${Math.floor(m / 60)}h ${Math.round(m % 60)}m` : `${Math.round(m)}m`)
 
 function Delta({ cur, prev }: { cur: number; prev: number }) {
@@ -31,6 +34,7 @@ export function Reports() {
   const [custom, setCustom] = useState<DayRange>({ from: '', to: '' })
   const [projectId, setProjectId] = useState('all')
   const [dist, setDist] = useState<'project' | 'task'>('project')
+  const [effAll, setEffAll] = useState(false)
   const today = dayKey(Date.now(), tz)
   const [tlDay, setTlDay] = useState(today)
 
@@ -83,18 +87,27 @@ export function Reports() {
   const todayCard = r.cards[0].cur
   const goalPct = goal && goal.target > 0 ? Math.min(100, ((goal.metric === 'minutes' ? todayCard.focusMin : todayCard.pomodoros) / goal.target) * 100) : null
 
+  // Nothing recorded yet at all (checked across ALL projects, so filtering to an empty project never hides the toolbar).
+  if (!sessions.some((x) => !x.deleted)) return <EmptyStats />
+
   return (
     <div className="reports">
-      <div className="row wrap">
-        <select value={projectId} onChange={(e) => setProjectId(e.target.value)} aria-label="Project filter">
-          <option value="all">All projects</option>
-          {projects.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-        </select>
-        <div className="seg">
-          {PRESETS.map((p) => <button key={p} className={preset === p ? 'on' : ''} onClick={() => setPreset(p)}>{p}</button>)}
+      <div className="report-toolbar">
+        <div className="rt-filters">
+          <select value={projectId} onChange={(e) => setProjectId(e.target.value)} aria-label="Project filter">
+            <option value="all">All projects</option>
+            {projects.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+          </select>
+          <div className="seg" role="tablist" aria-label="Date range">
+            {PRESETS.map((p) => (
+              <button key={p} role="tab" aria-selected={preset === p} className={preset === p ? 'on' : ''} onClick={() => setPreset(p)}>{PRESET_LABEL[p]}</button>
+            ))}
+          </div>
         </div>
-        <button disabled={exporting} onClick={() => runExport('xlsx')}>{exporting ? 'Exporting…' : 'Export Excel'}</button>
-        <button disabled={exporting} onClick={() => runExport('csv')}>CSV</button>
+        <div className="rt-actions">
+          <button disabled={exporting} onClick={() => runExport('xlsx')}><Icon name="download" size={16} /> {exporting ? 'Exporting…' : 'Export Excel'}</button>
+          <button disabled={exporting} onClick={() => runExport('csv')} title="Download the raw sessions as CSV">CSV</button>
+        </div>
       </div>
       {exportErr && <p className="err" role="alert">{exportErr}</p>}
       {preset === 'custom' && (
@@ -104,6 +117,8 @@ export function Reports() {
         </div>
       )}
 
+      <div className="rgrid">
+      <section className="rsec span-all">
       <h3>Overview</h3>
       <div className="kpis">
         {r.cards.map(({ p, cur, prev }) => (
@@ -129,9 +144,20 @@ export function Reports() {
         <b>{fmtMin(r.inRange.focusMin / days)}</b>/day avg · <b>{r.inRange.interrupted}</b> interrupted
       </p>
 
+      </section>
+      <section className="rsec span-all">
       <h3>Trend <small>(per {r.bucket})</small></h3>
-      <BarChart label={`Focus minutes per ${r.bucket}`} points={r.trend.map((t) => ({ label: r.bucket === 'month' ? t.key : t.key.slice(5), value: t.min }))} />
+      {r.trend.every((t) => t.min === 0) ? (
+        <div className="chart-empty">
+          <p>No focus time in this range.</p>
+          {preset !== 'all' && <button onClick={() => setPreset('all')}>Show all time</button>}
+        </div>
+      ) : (
+        <BarChart label={`Focus minutes per ${r.bucket}`} points={r.trend.map((t) => ({ label: r.bucket === 'month' ? t.key : t.key.slice(5), value: t.min }))} />
+      )}
 
+      </section>
+      <section className="rsec">
       <h3>Distribution</h3>
       <div className="seg"><button className={dist === 'project' ? 'on' : ''} onClick={() => setDist('project')}>by project</button><button className={dist === 'task' ? 'on' : ''} onClick={() => setDist('task')}>by task</button></div>
       <div className="dist">
@@ -144,18 +170,31 @@ export function Reports() {
         </ul>
       </div>
 
+      </section>
+      <section className="rsec">
       <h3>Timeline</h3>
       <div className="row"><input type="date" value={tlDay} max={today} onChange={(e) => setTlDay(e.target.value || today)} aria-label="Timeline day" /></div>
-      <TimelineChart blocks={r.timeline} />
+      {r.timeline.length === 0 ? <div className="chart-empty compact"><p>No sessions on this day.</p></div> : <TimelineChart blocks={r.timeline} />}
       <p className="legend"><i className="block-done-sw" /> completed <i className="block-abandoned-sw" /> interrupted</p>
 
+      </section>
+      <section className="rsec span-all">
       <h3>Last 12 months</h3>
       <div className="heat-wrap" ref={heatRef}><Heatmap cells={r.heat.cells} max={r.heat.max} /></div>
+      {r.heat.max === 0 && <p className="hint">Days you focus will light up here.</p>}
 
+      </section>
+      <section className="rsec">
       <h3>Best time of day</h3>
-      <BarChart label="Focus minutes by hour of day" points={r.hours.map((v, i) => ({ label: String(i), value: v }))} />
-      {r.hours[bestHour] > 0 && <p className="summary">You focus most around <b>{String(bestHour).padStart(2, '0')}:00</b>.</p>}
+      {r.hours[bestHour] > 0 ? (
+        <>
+          <BarChart label="Focus minutes by hour of day" points={r.hours.map((v, i) => ({ label: String(i), value: v }))} />
+          <p className="summary">You focus most around <b>{String(bestHour).padStart(2, '0')}:00</b>.</p>
+        </>
+      ) : <div className="chart-empty compact"><p>No focus time in this range yet.</p></div>}
 
+      </section>
+      <section className="rsec">
       <h3>Goal & streak</h3>
       <div className="kpis">
         <div className="card">
@@ -168,12 +207,17 @@ export function Reports() {
         <div className="card"><h4>Longest streak</h4><div className="big">{r.streak.longest} <span>days</span></div></div>
       </div>
 
+      </section>
+      <section className="rsec span-all">
       <h3>Task efficiency</h3>
       {r.eff.ratio !== null && <p className="summary">Actual vs estimated: <b>{Math.round(r.eff.ratio * 100)}%</b> {r.eff.ratio > 1 ? '(tasks take longer than planned)' : '(on or under plan)'}</p>}
       <table className="eff"><thead><tr><th>Task</th><th>Est.</th><th>Actual</th></tr></thead>
-        <tbody>{r.eff.rows.slice(0, 15).map((e) => <tr key={e.id}><td>{e.title}</td><td>{e.estimate}</td><td className={e.actual > e.estimate ? 'over' : ''}>{e.actual}</td></tr>)}</tbody>
+        <tbody>{r.eff.rows.slice(0, effAll ? 50 : 6).map((e) => <tr key={e.id}><td>{e.title}</td><td>{e.estimate}</td><td className={e.actual > e.estimate ? 'over' : ''}>{e.actual}</td></tr>)}</tbody>
       </table>
+      {r.eff.rows.length > 6 && <button className="link-btn" onClick={() => setEffAll(!effAll)}>{effAll ? 'Show fewer' : `Show all ${Math.min(50, r.eff.rows.length)} tasks`}</button>}
       {r.eff.rows.length === 0 && <p className="empty">Complete tasks with estimates to see this.</p>}
+      </section>
+      </div>
     </div>
   )
 }
