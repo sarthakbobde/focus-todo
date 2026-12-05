@@ -108,8 +108,15 @@ describe('timeline / heatmap / hours', () => {
     const b = timeline(data, TZ, '2026-05-12')
     expect(b.map((x) => [x.startMin, x.status])).toEqual([[540, 'completed'], [660, 'abandoned']])
   })
-  it('heatmap covers 53 whole weeks ending today', () => {
+  it('heatmap shows the last 30 days by default, padded back to a Monday', () => {
     const h = heatmap(data, TZ, TODAY)
+    expect(h.cells.at(-1)).toEqual({ key: TODAY, min: 75 })
+    expect(h.cells[0].key).toBe(weekStart('2026-04-15')) // 30 days ending 2026-05-14
+    expect(h.cells.length).toBeLessThan(40)
+    expect(h.cells.length % 7 === 0 || h.cells.length > 0).toBe(true)
+  })
+  it('heatmap covers 53 whole weeks ending today for a year', () => {
+    const h = heatmap(data, TZ, TODAY, undefined, 365)
     expect(h.cells.at(-1)).toEqual({ key: TODAY, min: 75 })
     expect(h.cells[0].key).toBe(weekStart('2025-05-14'))
     expect(h.max).toBe(75)

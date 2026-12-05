@@ -2,7 +2,7 @@
 // so it does not reshuffle when you reopen the tab, and the layout can be unit tested without WebGL.
 import type { TreeKind } from '../trees'
 
-export interface TreeInfo { id: string; kind: TreeKind; minutes: number; startedAt: number; day: string; title: string }
+export interface TreeInfo { id: string; kind: TreeKind; species: string; minutes: number; startedAt: number; day: string; title: string }
 export interface Placed extends TreeInfo { x: number; z: number; rot: number; scale: number; index: number }
 
 export const SPACING = 2.1
@@ -16,6 +16,8 @@ export function hash01(s: string): number {
   return ((h ^ (h >>> 16)) >>> 0) / 4294967296
 }
 
+// A few species are naturally bigger or smaller than their size class (a redwood is tall, so it is drawn a little smaller to fit).
+const SIZE: Record<string, number> = { spruce: 0.95, redwood: 0.72 }
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v))
 
 // Longer sessions grow bigger trees (within a species), so effort is visible at a glance.
@@ -36,7 +38,7 @@ export function layoutForest(trees: TreeInfo[], spacing = SPACING): Placed[] {
   return ordered.map((t, index) => {
     const r = spacing * Math.sqrt(index + 0.6), a = index * GOLDEN_ANGLE
     const jx = (hash01(t.id + 'x') - 0.5) * 0.24 * spacing, jz = (hash01(t.id + 'z') - 0.5) * 0.24 * spacing
-    return { ...t, index, x: Math.cos(a) * r + jx, z: Math.sin(a) * r + jz, rot: hash01(t.id + 'r') * Math.PI * 2, scale: scaleFor(t.kind, t.minutes) * (0.94 + hash01(t.id + 's') * 0.12) }
+    return { ...t, index, x: Math.cos(a) * r + jx, z: Math.sin(a) * r + jz, rot: hash01(t.id + 'r') * Math.PI * 2, scale: scaleFor(t.kind, t.minutes) * (SIZE[t.species] ?? 1) * (0.94 + hash01(t.id + 's') * 0.12) }
   })
 }
 

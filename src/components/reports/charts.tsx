@@ -55,7 +55,7 @@ export function Heatmap({ cells, max }: { cells: HeatCell[]; max: number }) {
   const weeks = Math.ceil(cells.length / 7)
   const level = (m: number) => (m <= 0 || max <= 0 ? 0 : Math.min(4, Math.ceil((m / max) * 4)))
   return (
-    <svg viewBox={`0 0 ${weeks * (size + gap)} ${7 * (size + gap)}`} role="img" aria-label="Focus time per day over the last year" className="heatmap">
+    <svg viewBox={`0 0 ${weeks * (size + gap)} ${7 * (size + gap)}`} role="img" aria-label="Focus time per day" className="heatmap" style={{ width: `min(100%, ${weeks * (weeks <= 14 ? 28 : 22)}px)`, minWidth: weeks <= 14 ? undefined : 520 }}>
       {cells.map((c, i) => (
         <rect key={c.key} x={Math.floor(i / 7) * (size + gap)} y={(i % 7) * (size + gap)} width={size} height={size} rx={2} className={`heat l${level(c.min)}`}>
           <title>{`${c.key}: ${Math.round(c.min)} min`}</title>

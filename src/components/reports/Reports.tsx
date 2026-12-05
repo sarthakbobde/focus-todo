@@ -37,6 +37,10 @@ function Change({ cur, prev }: { cur: number; prev: number }) {
 
 const shiftMonth = (m: string, by: number) => { const d = new Date(Date.UTC(+m.slice(0, 4), +m.slice(5, 7) - 1 + by, 1)); return d.toISOString().slice(0, 7) }
 
+const HEAT_KEY = 'focus-todo-heat-days'
+const HEAT_RANGES = [{ days: 30, label: '30 days', short: '30 days' }, { days: 90, label: '3 months', short: '3 months' }, { days: 365, label: '12 months', short: '12 months' }]
+const readHeatDays = () => { try { const v = Number(localStorage.getItem(HEAT_KEY)); if (HEAT_RANGES.some((x) => x.days === v)) return v } catch { /* default */ } return 30 }
+
 export function Reports() {
   const sessions = useStore((s) => s.sessions)
   const tasks = useStore((s) => s.tasks)
@@ -66,7 +70,10 @@ export function Reports() {
   }
 
   const heatRef = useRef<HTMLDivElement>(null)
-  useEffect(() => { const el = heatRef.current; if (el) el.scrollLeft = el.scrollWidth }, []) // open on the most recent weeks
+  // The calendar defaults to the last 30 days; the choice is remembered on this device only.
+  const [heatDays, setHeatDays] = useState(readHeatDays)
+  const chooseHeat = (d: number) => { setHeatDays(d); try { localStorage.setItem(HEAT_KEY, String(d)) } catch { /* it just will not be remembered */ } }
+  useEffect(() => { const el = heatRef.current; if (el) el.scrollLeft = el.scrollWidth }, [heatDays]) // open on the most recent weeks
 
   const data: Data = useMemo(() => ({ sessions, tasks, projects }), [sessions, tasks, projects])
 
@@ -102,12 +109,12 @@ export function Reports() {
       top: topTasks(data, tz, range, pid, 30),
       week: weekTimeline(data, tz, tlDay, 7, pid),
       dist: distribution(data, tz, range, dist, projectId),
-      heat: heatmap(data, tz, today, projectId),
+      heat: heatmap(data, tz, today, projectId, heatDays),
       streak: streakStats(data, tz, today, goal, projectId),
       eff: efficiency(data, projectId),
       notes: insights({ cur, prev, weekday, bestHour, projects: projTimes, label: preset === 'all' || days > 400 ? 'period' : `${days} days` }),
     }
-  }, [data, tz, projectId, range, dist, tlDay, today, goal, preset])
+  }, [data, tz, projectId, range, dist, tlDay, today, goal, preset, heatDays])
 
   const cal = useMemo(() => monthCalendar(data, tz, calMonth, today, projectId === 'all' ? undefined : projectId), [data, tz, calMonth, today, projectId])
   const calMax = Math.max(0, ...cal.weeks.flat().map((c) => c.minutes))
@@ -281,7 +288,12 @@ export function Reports() {
         </section>
 
         <section className="rsec span-all">
-          <h3>Last 12 months</h3>
+          <div className="rsec-head">
+            <h3>Last {HEAT_RANGES.find((x) => x.days === heatDays)?.label}</h3>
+            <div className="seg" role="group" aria-label="Calendar range">
+              {HEAT_RANGES.map((x) => <button key={x.days} className={x.days === heatDays ? 'on' : ''} aria-pressed={x.days === heatDays} onClick={() => chooseHeat(x.days)}>{x.short}</button>)}
+            </div>
+          </div>
           <div className="heat-wrap" ref={heatRef}><Heatmap cells={r.heat.cells} max={r.heat.max} /></div>
           {r.heat.max === 0 && <p className="hint">Days you focus will light up here.</p>}
         </section>

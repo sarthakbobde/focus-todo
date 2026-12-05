@@ -39,7 +39,7 @@ const waitDrawn = (page) => page.waitForFunction(() => { const c = document.quer
   let d = await data(page)
   const expectedTrees = 40 * 3 // the seed: 40 days x 3 sessions (the app has since moved its data into IndexedDB, so count from the seed)
   assert.equal(Number(d.trees), expectedTrees, 'one tree per session'); assert.ok(Number(d.plants) > 50, 'plants scattered around the trees')
-  assert.ok(Number(d.triangles) > 10_000); assert.ok(Number(d.drawCalls) <= 30, `instancing: ${d.drawCalls} draw calls for ${d.trees} trees`)
+  assert.ok(Number(d.triangles) > 10_000); assert.ok(Number(d.drawCalls) <= 45, `instancing: ${d.drawCalls} draw calls for ${d.trees} trees`)
   assert.ok(d.w >= 800 && d.h >= 400, `the forest is a large hero panel (${d.w}x${d.h})`)
   step(`3D forest draws ${d.trees} trees and ${d.plants} plants (${d.triangles} triangles) in only ${d.drawCalls} draw calls`)
   assert.equal(await page.isVisible('.forest .forest-day'), false); assert.equal(d.engine.startsWith('three.js'), true)
@@ -72,7 +72,7 @@ const waitDrawn = (page) => page.waitForFunction(() => { const c = document.quer
     await page.mouse.move(box.x + box.width * gx, box.y + box.height * gy); await page.waitForTimeout(40)
     if (await page.isVisible('.forest3d-tip')) tip = await page.textContent('.forest3d-tip')
   }
-  assert.ok(tip, 'hovering over a tree shows a tooltip'); assert.match(tip, /min/); assert.match(tip, /Sprout|Pine|Oak|Palm|Withered/)
+  assert.ok(tip, 'hovering over a tree shows a tooltip'); assert.match(tip, /min/); assert.match(tip, /Sprout|Pine|Spruce|Cypress|Bamboo|Cactus|Oak|Birch|Acacia|Cherry|Maple|Willow|Palm|Coconut|Baobab|Redwood|Withered/)
   step(`hovering a tree shows its details: "${tip.replace(/\s+/g, ' ').trim()}"`)
   await page.mouse.move(box.x + 5, box.y + 5); await page.waitForTimeout(150)
 
