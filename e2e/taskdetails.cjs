@@ -4,6 +4,8 @@ const assert = require('node:assert/strict')
 const BASE = process.env.BASE_URL || 'http://localhost:8787'
 const SHOT = process.env.SHOT_DIR
 const step = (n) => console.log('✓', n)
+// The row counter re-renders a tick after the list does, so wait for the text instead of reading it instantly.
+const progress = async (page, re) => { await page.waitForFunction((src) => new RegExp(src).test(document.querySelector('[data-testid=sub-progress]')?.textContent ?? ''), re.source, { timeout: 5000 }) }
 const reloadApp = async (page, sel) => { await page.reload(); try { await page.waitForSelector(sel, { timeout: 8000 }) } catch { await page.reload(); await page.waitForSelector(sel) } }
 
 ;(async () => {
@@ -16,18 +18,18 @@ const reloadApp = async (page, sel) => { await page.reload(); try { await page.w
 
   await page.click('button[aria-label^="Show details for Plan the trip"]'); await page.waitForSelector('[data-testid=task-details]')
   for (const t of ['Book flights', 'Reserve hotel', 'Pack bag']) { await page.fill('input[aria-label="New sub-task"]', t); await page.press('input[aria-label="New sub-task"]', 'Enter') }
-  assert.equal(await page.locator('.subtasks li').count(), 3); assert.match(await page.textContent('[data-testid=sub-progress]'), /0\/3/)
-  await page.check('input[aria-label="Done: Book flights"]'); assert.match(await page.textContent('[data-testid=sub-progress]'), /1\/3/); step('three sub-tasks added; ticking one shows 1/3 on the task row')
+  assert.equal(await page.locator('.subtasks li').count(), 3); await progress(page, /0\/3/)
+  await page.check('input[aria-label="Done: Book flights"]'); await progress(page, /1\/3/); step('three sub-tasks added; ticking one shows 1/3 on the task row')
 
   await page.fill('.notes textarea', 'Passport expires in June, check visa rules.'); await page.click('.sub-add input') // leaving the box saves
   assert.equal(await page.locator('.task .due[title="Has notes"]').count(), 1); step('notes save when you leave the box and show a 📝 on the row')
 
   await page.fill('input[aria-label="New sub-task"]', '   '); await page.press('input[aria-label="New sub-task"]', 'Enter'); assert.equal(await page.locator('.subtasks li').count(), 3)
-  await page.click('button[aria-label="Remove Pack bag"]'); assert.equal(await page.locator('.subtasks li').count(), 2); assert.match(await page.textContent('[data-testid=sub-progress]'), /1\/2/); step('blank items are ignored; removing one updates the count')
+  await page.click('button[aria-label="Remove Pack bag"]'); assert.equal(await page.locator('.subtasks li').count(), 2); await progress(page, /1\/2/); step('blank items are ignored; removing one updates the count')
   if (SHOT) await page.locator('.task').first().screenshot({ path: `${SHOT}/task-details.png` })
 
   await reloadApp(page, '.timer')
-  assert.match(await page.textContent('[data-testid=sub-progress]'), /1\/2/)
+  await progress(page, /1\/2/)
   await page.click('button[aria-label^="Show details for Plan the trip"]')
   assert.equal(await page.inputValue('.notes textarea'), 'Passport expires in June, check visa rules.'); assert.equal(await page.isChecked('input[aria-label="Done: Book flights"]'), true); step('everything survives a reload')
 
