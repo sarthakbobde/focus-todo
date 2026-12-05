@@ -86,6 +86,7 @@ export function Settings() {
         </div>
       </div>
 
+      <p className="hint" data-testid="app-version">App version: {typeof __APP_VERSION__ === 'string' ? __APP_VERSION__ : 'dev'}. If it does not match the latest commit, reload twice (Ctrl+Shift+R) so the browser picks up the new build.</p>
       <p className="hint shortcuts">Keyboard: <kbd>Space</kbd> start / pause · <kbd>N</kbd> new task · <kbd>Ctrl</kbd>+<kbd>K</kbd> search and commands</p>
     </section>
   )
