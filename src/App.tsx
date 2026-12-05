@@ -1,12 +1,16 @@
-import { useEffect, useState } from 'react'
-import { Account, PushToggle } from './components/Account'
-import { startExtensionBridge } from './extensionBridge'
-import { startPushScheduling } from './push'
-import { startSync } from './sync'
+import { useEffect, useMemo, useState } from 'react'
+import { Celebration } from './components/Celebration'
+import { Icon } from './components/icons'
 import { Reports } from './components/reports/Reports'
+import { Settings } from './components/Settings'
 import { Tasks } from './components/Tasks'
 import { Timer } from './components/Timer'
+import { kpi, streaks, type Data } from './reports/compute'
+import { startExtensionBridge } from './extensionBridge'
+import { startPushScheduling } from './push'
 import { useStore } from './store'
+import { startSync } from './sync'
+import { dayKey } from './time'
 import './App.css'
 
 // Storage is async (IndexedDB), so the store starts empty and fills in a moment later.
@@ -17,59 +21,95 @@ function useHydrated() {
   return ok
 }
 
+type Tab = 'tasks' | 'stats' | 'settings'
+const TABS: { id: Tab; label: string; icon: 'tasks' | 'chart' | 'settings' }[] = [
+  { id: 'tasks', label: 'Tasks', icon: 'tasks' }, { id: 'stats', label: 'Stats', icon: 'chart' }, { id: 'settings', label: 'Settings', icon: 'settings' },
+]
+
+// Today's progress and streak, always visible: the cheapest motivation there is.
+function Header() {
+  const sessions = useStore((s) => s.sessions)
+  const tasks = useStore((s) => s.tasks)
+  const projects = useStore((s) => s.projects)
+  const goal = useStore((s) => s.goals.find((g) => g.id === 'daily' && !g.deleted))
+  const tz = useStore((s) => s.settings.timeZone)
+  const today = dayKey(Date.now(), tz)
+  const { todayK, streak } = useMemo(() => {
+    const data: Data = { sessions, tasks, projects }
+    return { todayK: kpi(data, tz, { from: today, to: today }), streak: streaks(data, tz, today, goal).current }
+  }, [sessions, tasks, projects, tz, today, goal])
+  const value = goal?.metric === 'minutes' ? todayK.focusMin : todayK.pomodoros
+  const pct = goal && goal.target > 0 ? Math.min(100, (value / goal.target) * 100) : null
+
+  return (
+    <header className="topbar">
+      <div className="brand"><span className="logo">🍅</span> Focus Todo</div>
+      <div className="stats-chips">
+        <span className="chip-stat" title="Focus sessions completed today">
+          {pct !== null ? <>Today <b>{Math.round(value)}/{goal!.target}</b></> : <><b>{todayK.pomodoros}</b> today</>}
+          {pct !== null && <span className="mini-meter" role="progressbar" aria-valuenow={Math.round(pct)} aria-valuemin={0} aria-valuemax={100}><i style={{ width: `${pct}%` }} /></span>}
+        </span>
+        <span className={`chip-stat ${streak > 0 ? 'hot' : ''}`} title="Consecutive days reaching your goal (or any focus if no goal is set)">
+          <Icon name="flame" size={15} /> <b>{streak}</b> day{streak === 1 ? '' : 's'}
+        </span>
+      </div>
+    </header>
+  )
+}
+
+// Keyboard: Space = start/pause, N = new task. Ignored while typing, and never hijacks browser/OS combos.
+function useShortcuts(openTasks: () => void) {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.ctrlKey || e.metaKey || e.altKey) return
+      const el = e.target as HTMLElement | null
+      if (el && (/^(INPUT|TEXTAREA|SELECT|BUTTON)$/.test(el.tagName) || el.isContentEditable)) return
+      if (e.code === 'Space') {
+        e.preventDefault()
+        const s = useStore.getState()
+        if (s.status === 'running') s.pause()
+        else s.start()
+      } else if (e.key === 'n' || e.key === 'N') {
+        e.preventDefault()
+        openTasks()
+        setTimeout(() => document.getElementById('quick-add')?.focus(), 0)
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [openTasks])
+}
+
 export default function App() {
   const hydrated = useHydrated()
-  const [tab, setTab] = useState<'tasks' | 'stats' | 'settings'>('tasks')
-  const { settings, updateSettings, goals, setDailyGoal } = useStore()
-  const goal = goals.find((g) => g.id === 'daily' && !g.deleted)
+  const [tab, setTab] = useState<Tab>('tasks')
+  useShortcuts(() => setTab('tasks'))
   useEffect(() => {
     if (!hydrated) return
     const stopSync = startSync(), stopPush = startPushScheduling(), stopBridge = startExtensionBridge()
     return () => { stopSync(); stopPush(); stopBridge() }
   }, [hydrated])
   if (!hydrated) return null
+
   return (
-    <main>
-      <Timer />
-      <nav>
-        {(['tasks', 'stats', 'settings'] as const).map((t) => (
-          <button key={t} className={tab === t ? 'on' : ''} onClick={() => setTab(t)}>{t}</button>
-        ))}
-      </nav>
-      {tab === 'tasks' && <Tasks />}
-      {tab === 'stats' && <Reports />}
-      {tab === 'settings' && (
-        <section className="settings">
-          <Account />
-          <PushToggle />
-          {(['focusMin', 'shortMin', 'longMin', 'longEvery'] as const).map((k) => (
-            <label key={k}>{k}
-              <input type="number" min={1} value={settings[k]} onChange={(e) => updateSettings({ [k]: Math.max(1, +e.target.value || 1) })} />
-            </label>
-          ))}
-          <label>dailyGoal
-            <span>
-              <input type="number" min={0} style={{ width: 70 }} value={goal?.target ?? 0}
-                onChange={(e) => setDailyGoal(goal?.metric ?? 'pomodoros', Math.max(0, +e.target.value || 0))} />
-              <select value={goal?.metric ?? 'pomodoros'} onChange={(e) => setDailyGoal(e.target.value as 'minutes' | 'pomodoros', goal?.target ?? 4)}>
-                <option value="pomodoros">pomodoros</option><option value="minutes">minutes</option>
-              </select>
-            </span>
-          </label>
-          <label>timeZone
-            <select value={settings.timeZone} onChange={(e) => updateSettings({ timeZone: e.target.value })}>
-              {[...new Set([settings.timeZone, ...Intl.supportedValuesOf('timeZone')])].map((z) => <option key={z}>{z}</option>)}
-            </select>
-          </label>
-          <label>Ambient noise
-            <select value={settings.noise} onChange={(e) => updateSettings({ noise: e.target.value as 'off' | 'white' | 'brown' })}>
-              <option value="off">Off</option><option value="white">White</option><option value="brown">Brown</option>
-            </select>
-          </label>
-          <label><input type="checkbox" checked={settings.alarm} onChange={(e) => updateSettings({ alarm: e.target.checked })} /> Alarm sound</label>
-          <label><input type="checkbox" checked={settings.autoStartNext} onChange={(e) => updateSettings({ autoStartNext: e.target.checked })} /> Auto-start next</label>
-        </section>
-      )}
-    </main>
+    <div className="app">
+      <Header />
+      <div className="layout">
+        <aside className="side"><Timer /></aside>
+        <main className="content">
+          <nav className="tabs" aria-label="Sections">
+            {TABS.map((t) => (
+              <button key={t.id} className={tab === t.id ? 'on' : ''} aria-current={tab === t.id ? 'page' : undefined} onClick={() => setTab(t.id)}>
+                <Icon name={t.icon} size={18} />{t.label}
+              </button>
+            ))}
+          </nav>
+          {tab === 'tasks' && <Tasks />}
+          {tab === 'stats' && <Reports />}
+          {tab === 'settings' && <Settings />}
+        </main>
+      </div>
+      <Celebration />
+    </div>
   )
 }

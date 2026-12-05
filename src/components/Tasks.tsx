@@ -1,13 +1,16 @@
 import { useMemo, useState } from 'react'
+import { parseQuickAdd } from '../quickAdd'
 import { SMART_LISTS, inSmartList, type SmartList } from '../smartLists'
 import { useStore } from '../store'
-import { dayKey } from '../time'
+import { addDays, dayKey } from '../time'
 import type { Repeat } from '../types'
+import { Icon } from './icons'
 
 export function Tasks() {
   const { tasks: allTasks, sessions, projects, activeTaskId, addTask, addProject, toggleTask, removeTask, setActiveTask } = useStore()
   const tz = useStore((s) => s.settings.timeZone)
-  const [title, setTitle] = useState('')
+  const [text, setText] = useState('')
+  const [opts, setOpts] = useState(false)
   const [estimate, setEstimate] = useState(1)
   const [projectId, setProjectId] = useState('inbox')
   const [filter, setFilter] = useState<string>('all')
@@ -17,6 +20,7 @@ export function Tasks() {
   const [repeat, setRepeat] = useState<Repeat>('none')
 
   const today = dayKey(Date.now(), tz)
+  const parsed = useMemo(() => parseQuickAdd(text, projects, today), [text, projects, today])
   const byProject = useMemo(() => allTasks.filter((t) => filter === 'all' || t.projectId === filter), [allTasks, filter])
   const counts = useMemo(
     () => Object.fromEntries(SMART_LISTS.map((l) => [l.id, byProject.filter((t) => inSmartList(t, l.id, today)).length])),
@@ -28,65 +32,120 @@ export function Tasks() {
     .sort((a, b) => +a.completed - +b.completed || (a.dueDate ?? '9999').localeCompare(b.dueDate ?? '9999') || b.priority - a.priority)
 
   // Pomodoro count is derived from the session log (mergeable), not a stored counter.
-  const doneCount = (id: string) => sessions.filter((x) => x.taskId === id && !x.deleted && (x.status ?? 'completed') === 'completed').length
+  const doneCount = useMemo(() => {
+    const m = new Map<string, number>()
+    for (const x of sessions) if (x.taskId && !x.deleted && (x.status ?? 'completed') === 'completed') m.set(x.taskId, (m.get(x.taskId) ?? 0) + 1)
+    return m
+  }, [sessions])
+
+  const submit = (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!parsed.title) return // nothing left to name the task
+    // Shortcuts typed in the sentence win over the Options panel.
+    const due = parsed.dueDate ?? (dueDate || null)
+    addTask({
+      title: parsed.title,
+      projectId: parsed.projectId ?? projectId,
+      estimate: parsed.estimate ?? estimate,
+      priority: parsed.priority ?? priority,
+      dueDate: due,
+      repeat: due ? (parsed.repeat ?? repeat) : 'none',
+    })
+    setText(''); setDueDate(''); setRepeat('none'); setPriority(0); setEstimate(1)
+  }
+
+  const dueLabel = (d: string) => (d === today ? 'Today' : d === addDays(today, 1) ? 'Tomorrow' : d)
 
   return (
     <section className="tasks">
-      <div className="row">
-        <select value={filter} onChange={(e) => setFilter(e.target.value)} aria-label="Project">
-          <option value="all">All projects</option>
-          {projects.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-        </select>
-        <button onClick={() => { const n = prompt('Project name'); if (n?.trim()) addProject(n.trim()) }}>+ Project</button>
-      </div>
-
-      <div className="chips" role="tablist" aria-label="Smart lists">
-        {SMART_LISTS.map((l) => (
-          <button key={l.id} role="tab" aria-selected={list === l.id} className={`${list === l.id ? 'on' : ''} ${l.id === 'overdue' && counts.overdue ? 'warn' : ''}`} onClick={() => setList(l.id)}>
-            {l.label} {l.id !== 'all' && counts[l.id] > 0 && <span className="badge">{counts[l.id]}</span>}
-          </button>
-        ))}
-      </div>
-
-      <form
-        className="row"
-        onSubmit={(e) => {
-          e.preventDefault()
-          if (!title.trim()) return
-          addTask({ title: title.trim(), projectId, estimate, priority, dueDate: dueDate || null, repeat: dueDate ? repeat : 'none' })
-          setTitle(''); setDueDate(''); setRepeat('none')
-        }}
-      >
-        <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Add a task…" />
-        <select value={projectId} onChange={(e) => setProjectId(e.target.value)} aria-label="Task project">
-          {projects.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-        </select>
-        <input type="number" min={1} max={20} value={estimate} onChange={(e) => setEstimate(+e.target.value || 1)} title="Estimated pomodoros" />
-        <button>Add</button>
+      <form className="quick" onSubmit={submit}>
+        <div className="quick-row">
+          <input id="quick-add" value={text} onChange={(e) => setText(e.target.value)} placeholder="Add a task…" autoComplete="off" aria-describedby="quick-hint" />
+          <button className="primary" disabled={!parsed.title}><Icon name="plus" /> Add</button>
+          <button type="button" className={opts ? 'on' : ''} aria-expanded={opts} onClick={() => setOpts(!opts)}>Options</button>
+        </div>
+        {parsed.chips.length > 0 && (
+          <div className="chips-preview" aria-live="polite">
+            {parsed.chips.map((c, i) => <span key={i} className={`pill ${c.kind}`}>{c.label}</span>)}
+          </div>
+        )}
+        <p id="quick-hint" className="hint">Shortcuts: <code>!high</code> <code>#project</code> <code>@tomorrow</code> <code>~3</code> <code>*weekly</code></p>
+        {opts && (
+          <div className="options">
+            <label>Project
+              <select value={projectId} onChange={(e) => setProjectId(e.target.value)} title="Project">
+                {projects.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+              </select>
+            </label>
+            <label>Estimate
+              <input type="number" min={1} max={20} value={estimate} onChange={(e) => setEstimate(+e.target.value || 1)} title="Estimated pomodoros" />
+            </label>
+            <label>Priority
+              <select value={priority} onChange={(e) => setPriority(+e.target.value as 0 | 1 | 2 | 3)} title="Priority">
+                <option value={0}>None</option><option value={1}>Low</option><option value={2}>Medium</option><option value={3}>High</option>
+              </select>
+            </label>
+            <label>Due
+              <input type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} title="Due date" />
+            </label>
+            <label>Repeat
+              <select value={repeat} disabled={!dueDate && !parsed.dueDate} onChange={(e) => setRepeat(e.target.value as Repeat)} title="Repeat (needs a due date)">
+                <option value="none">Never</option><option value="daily">Daily</option><option value="weekly">Weekly</option><option value="monthly">Monthly</option>
+              </select>
+            </label>
+          </div>
+        )}
       </form>
-      <div className="row wrap">
-        <select value={priority} onChange={(e) => setPriority(+e.target.value as 0 | 1 | 2 | 3)} title="Priority">
-          <option value={0}>No priority</option><option value={1}>Low</option><option value={2}>Medium</option><option value={3}>High</option>
-        </select>
-        <input type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} title="Due date" />
-        <select value={repeat} disabled={!dueDate} onChange={(e) => setRepeat(e.target.value as Repeat)} title="Repeat (needs a due date)">
-          <option value="none">No repeat</option><option value="daily">Daily</option><option value="weekly">Weekly</option><option value="monthly">Monthly</option>
-        </select>
+
+      <div className="toolbar">
+        <div className="chips" role="tablist" aria-label="Smart lists">
+          {SMART_LISTS.map((l) => (
+            <button key={l.id} role="tab" aria-selected={list === l.id} className={`${list === l.id ? 'on' : ''} ${l.id === 'overdue' && counts.overdue ? 'warn' : ''}`} onClick={() => setList(l.id)}>
+              {l.label} {l.id !== 'all' && counts[l.id] > 0 && <span className="badge">{counts[l.id]}</span>}
+            </button>
+          ))}
+        </div>
+        <div className="project-filter">
+          <select value={filter} onChange={(e) => setFilter(e.target.value)} aria-label="Project">
+            <option value="all">All projects</option>
+            {projects.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+          </select>
+          <button onClick={() => { const n = prompt('Project name'); if (n?.trim()) addProject(n.trim()) }}>+ Project</button>
+        </div>
       </div>
 
-      <ul>
-        {visible.map((t) => (
-          <li key={t.id} className={`${t.completed ? 'completed' : ''} ${t.id === activeTaskId ? 'active' : ''}`}>
-            <input type="checkbox" checked={t.completed} onChange={() => toggleTask(t.id)} aria-label={`Complete ${t.title}`} />
-            <span className="title" onClick={() => setActiveTask(t.id === activeTaskId ? null : t.id)}>{t.title}</span>
-            {t.priority > 0 && <span className={`prio p${t.priority}`} title="Priority">{'!'.repeat(t.priority)}</span>}
-            {t.dueDate && <span className={`count ${!t.completed && t.dueDate < today ? 'late' : ''}`}>📅 {t.dueDate}{t.repeat && t.repeat !== 'none' ? ' 🔁' : ''}</span>}
-            <span className="count">🍅 {doneCount(t.id)}/{t.estimate}</span>
-            <button onClick={() => removeTask(t.id)} aria-label="Delete">✕</button>
-          </li>
-        ))}
-        {visible.length === 0 && <li className="empty">Nothing here. Click a task to make it the active focus target.</li>}
+      <ul className="task-list">
+        {visible.map((t) => {
+          const done = doneCount.get(t.id) ?? 0
+          return (
+            <li key={t.id} className={`task ${t.completed ? 'completed' : ''} ${t.id === activeTaskId ? 'active' : ''}`}>
+              <input type="checkbox" checked={t.completed} onChange={() => toggleTask(t.id)} aria-label={`Complete ${t.title}`} />
+              <div className="task-body">
+                <button type="button" className="title" onClick={() => setActiveTask(t.id === activeTaskId ? null : t.id)} title="Click to focus on this task">{t.title}</button>
+                <div className="meta">
+                  {t.priority > 0 && <span className={`prio p${t.priority}`}>{['', 'Low', 'Medium', 'High'][t.priority]}</span>}
+                  {t.dueDate && <span className={`due ${!t.completed && t.dueDate < today ? 'late' : ''}`}><Icon name="calendar" size={13} /> {dueLabel(t.dueDate)}</span>}
+                  {t.repeat && t.repeat !== 'none' && <span className="due"><Icon name="repeat" size={13} /> {t.repeat}</span>}
+                  <span className={`pomos ${done > t.estimate ? 'over' : ''}`} title={`${done} of ${t.estimate} pomodoros`}>
+                    {/* dots show progress against the estimate (capped, so a long-running task cannot flood the row) */}
+                    {Array.from({ length: Math.min(Math.max(t.estimate, 1), 8) }, (_, i) => <i key={i} className={i < Math.min(done, 8) ? 'on' : ''} />)}
+                    <b>{done}/{t.estimate}</b>
+                  </span>
+                </div>
+              </div>
+              {t.id === activeTaskId && <span className="focusing">Focusing</span>}
+              <button className="icon-btn" onClick={() => removeTask(t.id)} aria-label="Delete" title="Delete"><Icon name="trash" size={16} /></button>
+            </li>
+          )
+        })}
       </ul>
+      {visible.length === 0 && (
+        <div className="empty-state">
+          <div className="emoji">{allTasks.some((t) => !t.deleted) ? '🎉' : '🍅'}</div>
+          <p><b>{allTasks.some((t) => !t.deleted) ? 'Nothing in this list.' : 'No tasks yet.'}</b></p>
+          <p>Type a task above and press Enter. Try <code>Write report !high @tomorrow ~3</code>.</p>
+        </div>
+      )}
     </section>
   )
 }
