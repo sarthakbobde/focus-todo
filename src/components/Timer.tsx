@@ -1,5 +1,6 @@
+import { overtimeCandidate } from '../overtime'
 import { useEffect, useMemo, useState } from 'react'
-import { playAlarm, startNoise, stopNoise, unlockAudio } from '../sound'
+import { playAlarm, startNoise, stopNoise } from '../sound'
 import { elapsedMs, modeMs, useStore } from '../store'
 import { growthEmoji } from '../game/forest'
 import { equippedKeys } from '../game/unlocks'
@@ -44,8 +45,10 @@ export function Timer() {
     if (!stopwatch && status === 'running' && endsAt && now >= endsAt) {
       if (settings.alarm) playAlarm(equipped.sound)
       if ('Notification' in window && Notification.permission === 'granted') {
-        new Notification(mode === 'focus' ? 'Focus session done!' : 'Break over!', { tag: 'timer' }) // same tag as the push notification: one alert, not two
+        // Same tag as the push notification: one alert, not two. It stays until you dismiss it, so you cannot miss it.
+        new Notification(mode === 'focus' ? 'Focus session done! 🍅' : 'Break over!', { tag: 'timer', requireInteraction: true, body: mode === 'focus' ? 'Open the app to take a break, or keep going.' : 'Ready for the next one?' })
       }
+      if (document.hidden) setFlash(true)
       complete()
     }
   }, [now, status, endsAt, mode, stopwatch, settings.alarm, equipped.sound, complete])
@@ -57,15 +60,21 @@ export function Timer() {
     return stopNoise
   }, [focusing, settings.noise])
 
+  // When a session ends while this tab is hidden, flash the tab title until you come back.
+  const [flash, setFlash] = useState(false)
   useEffect(() => {
+    if (!flash) return
+    const id = setInterval(() => { document.title = document.title.startsWith('⏰') ? 'Focus Todo' : '⏰ Time is up!' }, 900)
+    const stop = () => { if (!document.hidden) setFlash(false) }
+    document.addEventListener('visibilitychange', stop)
+    return () => { clearInterval(id); document.removeEventListener('visibilitychange', stop) }
+  }, [flash])
+  useEffect(() => {
+    if (flash) return
     document.title = status === 'running' ? `${fmt(left, stopwatch)} · ${LABEL[mode]}` : 'Focus Todo'
-  }, [left, status, mode, stopwatch])
+  }, [left, status, mode, stopwatch, flash])
 
-  const onStart = () => {
-    unlockAudio() // must happen inside a user gesture
-    if ('Notification' in window && Notification.permission === 'default') Notification.requestPermission()
-    start()
-  }
+  const onStart = () => start() // the store prepares audio and notification permission (see sound.ts prepareAlerts)
 
   // Ring: fraction elapsed for a countdown; for the stopwatch, one sweep per hour.
   const total = modeMs(mode, settings)
@@ -74,6 +83,8 @@ export function Timer() {
   const filled = mode === 'long' ? cycle : focusCount % cycle
   const open = tasks.filter((t) => !t.deleted && !t.completed)
   const running = status === 'running'
+  const keepGoing = useStore((s) => s.keepGoing)
+  const overtime = overtimeCandidate(store.sessions, mode, status, now)
 
   return (
     <section className={`timer ${mode} ${running ? 'is-running' : ''}`} aria-label="Timer">
@@ -108,6 +119,12 @@ export function Timer() {
           🔥 <b>Combo ×{combo.next.toFixed(1)}</b>
           <span>{focusRun ? 'active' : mode === 'focus' || stopwatch ? `start within ${Math.max(1, Math.ceil(combo.msLeft / 60_000))} min to keep it` : `ends in ${Math.max(1, Math.ceil(combo.msLeft / 60_000))} min`}</span>
         </div>
+      )}
+
+      {overtime && (
+        <button className="keep-going" onClick={keepGoing} data-testid="keep-going" title="Still working? Continue the session you just finished; the time since the alarm counts too.">
+          ⏱ Keep going <small>(still working? the time since the alarm counts)</small>
+        </button>
       )}
 
       <div className="controls">

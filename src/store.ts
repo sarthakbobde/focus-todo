@@ -1,3 +1,5 @@
+import { prepareAlerts } from './sound'
+import { overtimeCandidate } from './overtime'
 import { create } from 'zustand'
 import { createJSONStorage, persist } from 'zustand/middleware'
 import { appStorage } from './storage'
@@ -95,6 +97,7 @@ interface State {
 
   setMode: (m: 'focus' | 'stopwatch') => void
   start: () => void
+  keepGoing: () => boolean // continue the session that just ended as a stopwatch (see overtime.ts)
   pause: () => void
   reset: () => void
   skip: () => void
@@ -392,6 +395,7 @@ export const useStore = create<State>()(
       start: () => {
         const s = get()
         if (s.status === 'running') return
+        prepareAlerts() // audio + notification permission need a user gesture; start() is always one
         const now = Date.now()
         set({
           status: 'running',
@@ -400,6 +404,14 @@ export const useStore = create<State>()(
           startedAt: s.mode === 'focus' || s.mode === 'stopwatch' ? (s.startedAt ?? now) : null,
           ...touchTimer(s),
         })
+      },
+      keepGoing: () => {
+        const s = get(), now = Date.now(), last = overtimeCandidate(s.sessions, s.mode, s.status, now)
+        if (!last) return false
+        prepareAlerts()
+        // Same start time and same id as the finished session, so finishing the stopwatch rewrites that session with its full length.
+        set({ mode: 'stopwatch', status: 'running', startedAt: last.startedAt, remainingMs: now - last.startedAt, resumedAt: now, endsAt: null, activeTaskId: last.taskId ?? s.activeTaskId, focusCount: Math.max(0, s.focusCount - 1), ...touchTimer(s) })
+        return true
       },
       pause: () => {
         const s = get()
@@ -502,7 +514,9 @@ function advance(set: Set, get: () => State, record: boolean) {
       const session: Session = { id: `focus-${s.startedAt}`, taskId: s.activeTaskId, startedAt: s.startedAt, durationMs: elapsed, status: 'completed', updatedAt: s.startedAt }
       patch = { sessions: [...s.sessions.filter((x) => x.id !== session.id), session], dirty: { ...s.dirty, [`session:${session.id}`]: true } }
     }
-    set({ ...patch, status: 'idle', endsAt: null, resumedAt: null, startedAt: null, remainingMs: 0, ...touchTimer({ ...s, ...patch } as State) })
+    // Finishing an extended pomodoro (it rewrites a session that already existed): go back to the Pomodoro timer, not the stopwatch.
+    const extended = patch.sessions != null && s.sessions.some((x) => x.id === `focus-${s.startedAt}` && !x.deleted)
+    set({ ...patch, status: 'idle', endsAt: null, resumedAt: null, startedAt: null, remainingMs: extended ? modeMs('focus', s.settings) : 0, ...(extended ? { mode: 'focus' as Mode, focusCount: s.focusCount + 1 } : {}), ...touchTimer({ ...s, ...patch } as State) })
     return
   }
 

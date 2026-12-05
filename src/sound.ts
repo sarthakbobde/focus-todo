@@ -12,6 +12,13 @@ export function unlockAudio() {
   } catch { /* audio unsupported: the app just stays silent */ }
 }
 
+/** Everything the end-of-session alert needs from a user gesture: unlock audio and ask for notification permission (once).
+ *  Called from every way of starting the timer, so no start path (button, task play, shortcut, palette, nudge) ends up silent. */
+export function prepareAlerts() {
+  unlockAudio()
+  try { if (typeof Notification !== 'undefined' && Notification.permission === 'default') void Notification.requestPermission() } catch { /* unsupported */ }
+}
+
 // Pure so it can be unit tested. Output stays within [-1, 1].
 export function makeNoise(kind: 'white' | 'brown', length: number, rand: () => number = Math.random): Float32Array {
   const out = new Float32Array(length)
