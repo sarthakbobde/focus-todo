@@ -74,6 +74,11 @@ cannot conflict between devices, and the rules can be tuned later. The code is i
 - **Combo:** shown on the timer ("Combo ×1.3, start within 18 min to keep it") and in the session toast.
 - **Records and weekly recap:** your bests (best day, longest session, best week, best combo, ...) and a Monday to Sunday recap
   with a shareable 1200×630 image, drawn on a canvas and downloaded as a PNG (or shared via the system share sheet where available).
+- **3D forest:** every session is a tree in a three.js scene you can orbit and zoom (drag / scroll / hover a tree for its details).
+  Oldest tree at the centre, the forest grows outward; longer sessions grow bigger trees, withered ones are bare. Grass, flowers,
+  bushes, rocks and mushrooms fill in as you level up, your unlocked tree set restyles everything, and the theme switches it
+  between day and night. Trees and plants are GPU-instanced (about 15 draw calls for hundreds of trees), the library loads only when
+  you open the Forest tab, and without WebGL it falls back to the emoji forest.
 - **Rewards shop:** spend XP on accent colours (150), alarm sounds (100) and tree sets (200). Each purchase is a small append-only
   `unlock` record that syncs, so buying the same item on two devices is one purchase. Your **level** uses total XP and never drops;
   only the spendable balance does. If two offline devices together overspend, the balance clamps at 0.
