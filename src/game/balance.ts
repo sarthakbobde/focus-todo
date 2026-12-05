@@ -15,3 +15,15 @@ export const STATS = {
   focusPerLongSession: 1,
   resolvePerStreakDay: 1, // uses the LONGEST streak so a bad week never lowers it
 }
+
+// The daily battle. Your focus is damage; the enemy's HP is set so an ordinary day is a fair fight.
+export const BATTLE = {
+  baseHp: 100, // an enemy of difficulty 1.0 has as much HP as 100 raw damage, i.e. about four 25-minute sessions with no combo
+  strengthPower: 0.02, // +2% damage per Strength
+  focusPower: 0.01, // +1% damage per Focus
+  resolveShrink: 0.005, // -0.5% enemy HP per Resolve...
+  resolveCap: 0.4, // ...at most -40%
+  taskDamage: 20, // a finished task hits too
+  bossEvery: 7, // every 7th day is a boss: tougher, richer, and losing to it never breaks your win streak
+  maxHistoryShown: 14,
+}

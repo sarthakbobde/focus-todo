@@ -5,6 +5,7 @@ import { Icon } from './components/icons'
 import { Reports } from './components/reports/Reports'
 import { Settings } from './components/Settings'
 import { ThemeToggle } from './components/ThemeToggle'
+import { BattleCompact } from './components/Battle'
 import { TodayCard } from './components/TodayCard'
 import { Tasks } from './components/Tasks'
 import { Timer } from './components/Timer'
@@ -109,7 +110,7 @@ export default function App() {
     <div className="app">
       <Header onOpenForest={() => setTab('forest')} />
       <div className="layout">
-        <aside className="side"><Timer /><TodayCard /></aside>
+        <aside className="side"><Timer /><BattleCompact /><TodayCard /></aside>
         <main className="content">
           <nav className="tabs" aria-label="Sections">
             {TABS.map((t) => (

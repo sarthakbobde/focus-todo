@@ -180,6 +180,21 @@ export const stanceOf = (s: string): Stance => (s in POSE ? (s as Stance) : DEFA
 
 export interface PixelRect { x: number; y: number; w: number; h: number; fill: string }
 
+/** Horizontal runs of one colour: few rectangles, crisp at any size. */
+export function toRects(g: Grid): PixelRect[] {
+  const rects: PixelRect[] = []
+  for (let y = 0; y < g.h; y++) {
+    let x = 0
+    while (x < g.w) {
+      const c = g.px[y][x]
+      if (!c) { x++; continue }
+      let e = x; while (e + 1 < g.w && g.px[y][e + 1] === c) e++
+      rects.push({ x, y, w: e - x + 1, h: 1, fill: c }); x = e + 1
+    }
+  }
+  return rects
+}
+
 /** The hero for the given equipped keys, as horizontal runs of one colour (few rectangles, crisp at any size). */
 export function heroPixels(equipped: Record<Category, string>, stance: string = DEFAULT_STANCE): { w: number; h: number; rects: PixelRect[] } {
   const pose = POSE[stanceOf(stance)]
@@ -195,15 +210,5 @@ export function heroPixels(equipped: Record<Category, string>, stance: string = 
   main.paste(head())
   const h = new Grid(); (HATS[equipped.costume] ?? HATS.none)(h); if (equipped.costume !== 'none') h.outline(); main.paste(h)
 
-  const rects: PixelRect[] = []
-  for (let y = 0; y < main.h; y++) {
-    let x = 0
-    while (x < main.w) {
-      const c = main.px[y][x]
-      if (!c) { x++; continue }
-      let e = x; while (e + 1 < main.w && main.px[y][e + 1] === c) e++
-      rects.push({ x, y, w: e - x + 1, h: 1, fill: c }); x = e + 1
-    }
-  }
-  return { w: main.w, h: main.h, rects }
+  return { w: main.w, h: main.h, rects: toRects(main) }
 }

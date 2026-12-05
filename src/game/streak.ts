@@ -13,7 +13,7 @@ export interface StreakStats {
   todayDone: boolean // already counted today (otherwise today is still "pending")
 }
 
-export function streakStats(data: Data, tz: string, today: string, goal?: Goal, projectId?: string): StreakStats {
+export function streakStats(data: Data, tz: string, today: string, goal?: Goal, projectId?: string, longestByDay?: Map<string, number>): StreakStats {
   const metric = goal?.metric ?? 'pomodoros'
   const target = goal && goal.target > 0 && !goal.deleted ? goal.target : 1
   const vals = dailyValues(data, tz, metric, { from: '0000-01-01', to: today }, projectId)
@@ -32,6 +32,7 @@ export function streakStats(data: Data, tz: string, today: string, goal?: Goal, 
         usedWeeks.add(weekStart(d)); frozen.push(d); prevFrozen = true // forgiven: kept alive but not counted
       } else { current = 0; prevFrozen = false } // a second miss in a week, or two forgiven days in a row
       longest = Math.max(longest, current)
+      longestByDay?.set(d, longest) // what your longest streak was at the end of that day
     }
   }
   return { current, longest, frozenDays: frozen, freezeAvailable: !usedWeeks.has(weekStart(today)), todayDone: ok(today) }

@@ -86,7 +86,13 @@ cannot conflict between devices, and the rules can be tuned later. The code is i
   derived from your history, so they are retroactive and never conflict between devices. Gear (weapons, shields, armor, costumes) adds to
   them and is bought with **gold**, a second currency earned from plain focused minutes (no combo), finished tasks and goal days. XP and gold
   are separate wallets. Gear purchases are the same `unlock` records; the equipped pieces sync as preferences. All numbers live in
-  `src/game/balance.ts` and `src/game/gear.ts`. The daily battle and army come next (see `docs/ROADMAP.md`).
+  `src/game/balance.ts` and `src/game/gear.ts`. 
+- **Daily battle (RPG, phase 7.2):** every day has an enemy picked from the date (every 7th day is a boss). Your focus is damage (minutes x
+  combo, plus a hit per finished task) times your hero's multiplier, and the enemy's HP drops live under the timer. At midnight the day
+  resolves: a win pays gold loot, a loss pays nothing and breaks your win streak (never gear or levels), a streak-freeze day is a rest day,
+  and losing to a boss never breaks the streak. Nothing is stored: past days are recomputed with the stats and gear you had then, so a
+  later purchase cannot change a past result. Numbers are in `src/game/balance.ts`, enemies in `src/game/enemies.ts`, the rules in
+  `src/game/battle.ts`. The army comes next (see `docs/ROADMAP.md`).
 
 ## Detailed stats
 

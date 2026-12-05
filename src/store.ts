@@ -3,6 +3,7 @@ import { createJSONStorage, persist } from 'zustand/middleware'
 import { appStorage } from './storage'
 import { dayKey, defaultTimeZone, nextDue } from './time'
 import { computeXp } from './game/xp'
+import { battleReport } from './game/battle'
 import { goldEarned } from './game/hero'
 import { CATALOG, SETTING_OF, balanceFor, isOwned, itemFor, spendableGold, spendableXp, type Category } from './game/unlocks'
 import type { Goal, Kind, Mode, Project, Repeat, Session, Settings, Task, Unlock } from './types'
@@ -199,8 +200,10 @@ export const useStore = create<State>()(
         const item = CATALOG.find((i) => i.id === itemId)
         if (!item || item.cost <= 0 || isOwned(item, s.unlocks)) return false
         const goal = s.goals.find((g) => g.id === 'daily' && !g.deleted)
-        const xp = computeXp({ sessions: s.sessions, tasks: s.tasks, projects: s.projects }, s.settings.timeZone, goal, dayKey(Date.now(), s.settings.timeZone))
-        const balances = { xp: spendableXp(xp.total, s.unlocks), gold: spendableGold(goldEarned(xp), s.unlocks) }
+        const data = { sessions: s.sessions, tasks: s.tasks, projects: s.projects }, today = dayKey(Date.now(), s.settings.timeZone)
+        const xp = computeXp(data, s.settings.timeZone, goal, today)
+        const loot = battleReport(data, s.settings.timeZone, goal, s.unlocks, today).loot // gold from battles you won
+        const balances = { xp: spendableXp(xp.total, s.unlocks), gold: spendableGold(goldEarned(xp, loot), s.unlocks) }
         if (balanceFor(item, balances) < item.cost) return false
         const u: Unlock = { id: item.id, cost: item.cost, updatedAt: Date.now() }
         set({ unlocks: [...s.unlocks.filter((x) => x.id !== u.id), u], dirty: { ...s.dirty, [`unlock:${u.id}`]: true } })
