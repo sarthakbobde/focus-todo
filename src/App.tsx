@@ -13,6 +13,8 @@ import { startExtensionBridge } from './extensionBridge'
 import { startPushScheduling } from './push'
 import { useStore } from './store'
 import { startSync } from './sync'
+import { equippedKeys } from './game/unlocks'
+import { applyAccent } from './theme'
 import { dayKey } from './time'
 import './App.css'
 
@@ -91,6 +93,8 @@ function useShortcuts(openTasks: () => void) {
 
 export default function App() {
   const hydrated = useHydrated()
+  const accent = useStore((s) => equippedKeys(s.settings, s.unlocks).theme)
+  useEffect(() => { if (hydrated) applyAccent(accent) }, [hydrated, accent])
   const [tab, setTab] = useState<Tab>('tasks')
   useShortcuts(() => setTab('tasks'))
   useEffect(() => {

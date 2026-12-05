@@ -91,6 +91,13 @@ describe.each(backends)('server on %s', (_name, make) => {
       expect(ids.size).toBe(600) // every record seen exactly once across pages
     })
 
+    it('accepts purchase records (kind unlock)', async () => {
+      const { reg, push } = await setup(); const h = await reg('a@x.com')
+      await push(h, 0, [{ kind: 'unlock', id: 'sound-chime', data: { cost: 100 }, updatedAt: 5, deleted: false }])
+      const r = await push(h, 0)
+      expect(r.changes).toEqual([{ kind: 'unlock', id: 'sound-chime', data: { cost: 100 }, updatedAt: 5, deleted: false }])
+    })
+
     it('accepts timer and prefs singleton records', async () => {
       const { reg, push } = await setup(); const h = await reg('a@x.com')
       await push(h, 0, [{ kind: 'timer', id: 'current', data: { status: 'running' }, updatedAt: 5, deleted: false }, { kind: 'prefs', id: 'main', data: { focusMin: 50 }, updatedAt: 5, deleted: false }])

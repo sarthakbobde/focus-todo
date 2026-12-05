@@ -44,16 +44,32 @@ export function stopNoise() {
   noiseNode = null; noiseGain = null
 }
 
-export function playAlarm() {
+// Each alarm is just a list of notes. Keeping that as data makes the sounds easy to test and to add to.
+export interface Note { at: number; freq: number; length: number; gain: number; wave: OscillatorType }
+
+export function alarmNotes(kind: string): Note[] {
+  switch (kind) {
+    case 'chime': // two soft sine notes, a rising fifth
+      return [{ at: 0, freq: 659.25, length: 0.9, gain: 0.22, wave: 'sine' }, { at: 0.28, freq: 987.77, length: 1.3, gain: 0.2, wave: 'sine' }]
+    case 'bell': // a fundamental plus inharmonic partials, long decay: sounds struck rather than beeped
+      return [[1, 0.26], [2.76, 0.12], [5.4, 0.06], [8.93, 0.03]].map(([m, gain]) => ({ at: 0, freq: 523.25 * m, length: 2.2 / Math.sqrt(m), gain, wave: 'sine' as const }))
+    case 'marimba': // bright rising arpeggio of short triangle notes
+      return [523.25, 659.25, 783.99, 1046.5].map((freq, i) => ({ at: i * 0.16, freq, length: 0.45, gain: 0.26, wave: 'triangle' as const }))
+    default: // 'beep': three short beeps
+      return [0, 1, 2].map((i) => ({ at: i * 0.35, freq: 880, length: 0.25, gain: 0.25, wave: 'sine' as const }))
+  }
+}
+
+export function playAlarm(kind = 'beep') {
   if (!ctx) return
   const t0 = ctx.currentTime
-  for (let i = 0; i < 3; i++) { // three short beeps
+  for (const n of alarmNotes(kind)) {
     const osc = ctx.createOscillator(), g = ctx.createGain()
-    osc.frequency.value = 880
-    g.gain.setValueAtTime(0.0001, t0 + i * 0.35)
-    g.gain.exponentialRampToValueAtTime(0.25, t0 + i * 0.35 + 0.02)
-    g.gain.exponentialRampToValueAtTime(0.0001, t0 + i * 0.35 + 0.25)
+    osc.type = n.wave; osc.frequency.value = n.freq
+    g.gain.setValueAtTime(0.0001, t0 + n.at)
+    g.gain.exponentialRampToValueAtTime(n.gain, t0 + n.at + 0.02)
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + n.at + n.length)
     osc.connect(g).connect(ctx.destination)
-    osc.start(t0 + i * 0.35); osc.stop(t0 + i * 0.35 + 0.3)
+    osc.start(t0 + n.at); osc.stop(t0 + n.at + n.length + 0.05)
   }
 }

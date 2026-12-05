@@ -1,7 +1,9 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { playAlarm, startNoise, stopNoise, unlockAudio } from '../sound'
 import { elapsedMs, modeMs, useStore } from '../store'
 import { growthEmoji } from '../game/forest'
+import { equippedKeys } from '../game/unlocks'
+import { comboAt, comboBase } from '../game/xp'
 import { Icon } from './icons'
 
 const LABEL = { focus: 'Focus', short: 'Short break', long: 'Long break', stopwatch: 'Stopwatch' } as const
@@ -18,6 +20,7 @@ export function Timer() {
   const { mode, status, endsAt, remainingMs, settings, tasks, activeTaskId, focusCount, start, pause, reset, skip, complete, setMode, setActiveTask } = store
   const [now, setNow] = useState(Date.now())
   const stopwatch = mode === 'stopwatch'
+  const equipped = equippedKeys(settings, store.unlocks) // what the user bought AND equipped (falls back to the free default)
 
   // The interval only triggers re-render; truth comes from Date.now() vs the stored timestamps.
   useEffect(() => {
@@ -25,19 +28,27 @@ export function Timer() {
     const id = setInterval(() => setNow(Date.now()), 250)
     return () => clearInterval(id)
   }, [status])
+  // A slow tick while idle keeps the "combo ends in N min" text honest.
+  useEffect(() => { const id = setInterval(() => setNow(Date.now()), 30_000); return () => clearInterval(id) }, [])
+
+  // Combo: scan the history only when the sessions change; the clock part is cheap arithmetic.
+  const comboBaseMemo = useMemo(() => comboBase(store.sessions), [store.sessions])
+  const focusRun = status === 'running' && (mode === 'focus' || stopwatch)
+  // A running focus session counts as back-to-back if it STARTED inside the window, however long it then takes.
+  const combo = comboAt(comboBaseMemo, focusRun && store.startedAt ? store.startedAt : now)
 
   const left = stopwatch ? elapsedMs(store, now) : status === 'running' && endsAt ? Math.max(0, endsAt - now) : remainingMs
 
   // Countdown finished (also fires when a running timer arrives from another device and has since run out).
   useEffect(() => {
     if (!stopwatch && status === 'running' && endsAt && now >= endsAt) {
-      if (settings.alarm) playAlarm()
+      if (settings.alarm) playAlarm(equipped.sound)
       if ('Notification' in window && Notification.permission === 'granted') {
         new Notification(mode === 'focus' ? 'Focus session done!' : 'Break over!', { tag: 'timer' }) // same tag as the push notification: one alert, not two
       }
       complete()
     }
-  }, [now, status, endsAt, mode, stopwatch, settings.alarm, complete])
+  }, [now, status, endsAt, mode, stopwatch, settings.alarm, equipped.sound, complete])
 
   // Ambient noise only while actually focusing.
   const focusing = status === 'running' && (mode === 'focus' || stopwatch)
@@ -82,13 +93,20 @@ export function Timer() {
         </svg>
         <div className="time" aria-live="off">{fmt(left, stopwatch)}</div>
         {(mode === 'focus' || stopwatch) && status !== 'idle' && (
-          <div className="sapling" aria-hidden="true" title="Your tree grows while you focus. Give up and it withers.">{growthEmoji(stopwatch ? Math.min(1, left / (25 * 60_000)) : progress)}</div>
+          <div className="sapling" aria-hidden="true" title="Your tree grows while you focus. Give up and it withers.">{growthEmoji(stopwatch ? Math.min(1, left / (25 * 60_000)) : progress, equipped.trees)}</div>
         )}
       </div>
 
       {!stopwatch && (
         <div className="cycle" aria-label={`${filled} of ${cycle} focus sessions done before the long break`}>
           {Array.from({ length: cycle }, (_, i) => <span key={i} className={`pip ${i < filled ? 'done' : ''} ${mode === 'focus' && running && i === filled ? 'now' : ''}`} />)}
+        </div>
+      )}
+
+      {combo.chain > 0 && (
+        <div className="combo" title="Finish focus sessions back to back (start the next within 30 minutes) to raise your XP rate, up to +50%. Giving up a session resets it.">
+          🔥 <b>Combo ×{combo.next.toFixed(1)}</b>
+          <span>{focusRun ? 'active' : mode === 'focus' || stopwatch ? `start within ${Math.max(1, Math.ceil(combo.msLeft / 60_000))} min to keep it` : `ends in ${Math.max(1, Math.ceil(combo.msLeft / 60_000))} min`}</span>
         </div>
       )}
 

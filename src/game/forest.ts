@@ -4,25 +4,22 @@ import { sessionDay, type Data } from '../reports/compute'
 import { addDays } from '../time'
 import type { Session } from '../types'
 
-export type TreeKind = 'sprout' | 'pine' | 'oak' | 'palm' | 'withered'
+import type { TreeKind } from './trees'
+import { treeGlyph } from './trees'
+export type { TreeKind }
 export interface Tree { id: string; kind: TreeKind; emoji: string; minutes: number; label: string }
 
-const SPECIES: Record<TreeKind, { emoji: string; label: string }> = {
-  sprout: { emoji: '🌱', label: 'Sprout' }, pine: { emoji: '🌲', label: 'Pine' }, oak: { emoji: '🌳', label: 'Oak' },
-  palm: { emoji: '🌴', label: 'Palm' }, withered: { emoji: '🥀', label: 'Withered' },
-}
-
-export function treeFor(s: Session): Tree {
+export function treeFor(s: Session, set = 'default'): Tree {
   const minutes = Math.round(s.durationMs / 60_000)
   const kind: TreeKind = (s.status ?? 'completed') === 'abandoned' ? 'withered'
     : minutes < 15 ? 'sprout' : minutes < 30 ? 'pine' : minutes < 60 ? 'oak' : 'palm'
-  return { id: s.id, kind, minutes, ...SPECIES[kind] }
+  return { id: s.id, kind, minutes, ...treeGlyph(kind, set) }
 }
 
 export interface ForestDay { day: string; trees: Tree[] }
 
 // Newest day first; only days that have trees; at most `days` calendar days back so a huge history stays cheap to draw.
-export function forestByDay(data: Data, tz: string, today: string, days = 30): ForestDay[] {
+export function forestByDay(data: Data, tz: string, today: string, days = 30, set = 'default'): ForestDay[] {
   const from = addDays(today, -(days - 1))
   const byDay = new Map<string, Session[]>()
   for (const s of data.sessions) {
@@ -31,7 +28,7 @@ export function forestByDay(data: Data, tz: string, today: string, days = 30): F
     if (k >= from && k <= today) (byDay.get(k) ?? byDay.set(k, []).get(k)!).push(s)
   }
   return [...byDay.entries()].sort((a, b) => (a[0] < b[0] ? 1 : -1))
-    .map(([day, ss]) => ({ day, trees: ss.sort((a, b) => a.startedAt - b.startedAt).map(treeFor) }))
+    .map(([day, ss]) => ({ day, trees: ss.sort((a, b) => a.startedAt - b.startedAt).map((x) => treeFor(x, set)) }))
 }
 
 export function forestStats(data: Data) {
@@ -41,4 +38,4 @@ export function forestStats(data: Data) {
 }
 
 // A growing sapling shown on the timer while you focus: 🌱 → 🌿 → 🌲.
-export const growthEmoji = (progress: number) => (progress < 1 / 3 ? '🌱' : progress < 2 / 3 ? '🌿' : '🌲')
+export const growthEmoji = (progress: number, set = 'default') => (progress < 1 / 3 ? '🌱' : progress < 2 / 3 ? '🌿' : treeGlyph('pine', set).emoji)

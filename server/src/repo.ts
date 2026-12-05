@@ -1,6 +1,6 @@
 import { z } from 'zod'
 
-export const KINDS = ['task', 'project', 'session', 'goal', 'timer', 'prefs'] as const
+export const KINDS = ['task', 'project', 'session', 'goal', 'timer', 'prefs', 'unlock'] as const
 
 export const changeSchema = z.object({
   kind: z.enum(KINDS),

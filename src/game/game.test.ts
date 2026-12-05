@@ -5,7 +5,7 @@ import type { Goal, Session, Task } from '../types'
 import { DEFINITIONS, computeAchievements } from './achievements'
 import { forestByDay, forestStats, growthEmoji, treeFor } from './forest'
 import { streakStats } from './streak'
-import { XP, analyzeSessions, computeXp, levelForXp, levelInfo, titleForLevel, xpAtLevel } from './xp'
+import { XP, analyzeSessions, comboMultiplier, computeXp, currentCombo, levelForXp, levelInfo, titleForLevel, xpAtLevel } from './xp'
 
 const TZ = 'UTC', MIN = 60_000
 const at = (iso: string) => Date.parse(iso)
@@ -151,7 +151,7 @@ describe('forest', () => {
     expect(forestStats(d)).toEqual({ grown: 3, withered: 1, health: 0.75 })
     expect(forestStats(data([])).health).toBeNull()
   })
-  it('growth stages', () => expect([0, 0.2, 0.34, 0.66, 0.67, 1].map(growthEmoji)).toEqual(['🌱', '🌱', '🌿', '🌿', '🌲', '🌲']))
+  it('growth stages', () => expect([0, 0.2, 0.34, 0.66, 0.67, 1].map((p) => growthEmoji(p))).toEqual(['🌱', '🌱', '🌿', '🌿', '🌲', '🌲']))
 })
 
 describe('achievements', () => {
@@ -216,4 +216,42 @@ describe('achievements', () => {
     expect([earned(data(spread(40)), 'level5'), earned(data(spread(39)), 'level5'), earned(data(spread(40)), 'level10')]).toEqual([true, false, false])
   })
   it('XP constants stay what the docs promise', () => expect([XP.taskDone, XP.goalDay, XP.comboCap, XP.chainGapMs]).toEqual([20, 50, 1.5, 30 * MIN]))
+})
+
+describe('combo (what the timer shows)', () => {
+  const END = at('2026-05-11T09:25:00Z') // a 25 min session starting 09:00 ends 09:25
+  const one = [ses('2026-05-11T09:00:00Z')]
+
+  it('multiplier: +10% per back-to-back session, capped at +50%', () => {
+    expect([1, 2, 3, 5, 6, 20].map((c) => +comboMultiplier(c).toFixed(2))).toEqual([1, 1.1, 1.2, 1.4, 1.5, 1.5])
+    expect(comboMultiplier(0)).toBe(1)
+  })
+  it('no sessions, or a lapsed gap, means no combo', () => {
+    expect(currentCombo([], END).chain).toBe(0)
+    expect(currentCombo(one, END + 31 * MIN).chain).toBe(0) // 31 minutes after it ended
+    expect(currentCombo(one, END + 30 * MIN).chain).toBe(0) // exactly at the limit: lapsed
+  })
+  it('shows the chain, the multiplier of the NEXT session and the time left', () => {
+    const c = currentCombo(one, END + 10 * MIN)
+    expect(c.chain).toBe(1); expect(c.next).toBeCloseTo(1.1); expect(c.msLeft).toBe(20 * MIN)
+    const three = currentCombo(chain('2026-05-11T09:00:00Z', 3), at('2026-05-11T10:35:00Z'))
+    expect(three.chain).toBe(3); expect(three.next).toBeCloseTo(1.3)
+  })
+  it('giving up a session breaks the combo', () => {
+    const d = [...one, ses('2026-05-11T09:30:00Z', { status: 'abandoned', durationMs: 10 * MIN })]
+    expect(currentCombo(d, at('2026-05-11T09:41:00Z')).chain).toBe(0)
+  })
+  it('a running session counts as back-to-back if it STARTED within the gap, however long it then runs', () => {
+    expect(currentCombo(one, END + 10 * MIN).chain).toBe(1) // started 10 min after the last ended
+    // 25 minutes into that running session, `now` is far past the gap, but the start time is what matters
+    expect(currentCombo(one, END + 10 * MIN).msLeft).toBeGreaterThan(0)
+    expect(currentCombo(one, END + 25 * MIN + 10 * MIN).chain).toBe(0) // whereas wall-clock "now" would have lapsed
+  })
+  it('agrees with the XP the next session actually earns', () => {
+    const before = chain('2026-05-11T09:00:00Z', 2)
+    const next = currentCombo(before, at('2026-05-11T10:05:00Z')).next
+    const after = [...before, ses('2026-05-11T10:05:00Z')]
+    const last = analyzeSessions(after).rows.at(-1)!
+    expect(last.xp).toBeCloseTo(25 * next)
+  })
 })

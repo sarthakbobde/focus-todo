@@ -29,12 +29,35 @@ export function analyzeSessions(sessions: Session[]) {
     run += 1
     prevEnd = s.startedAt + s.durationMs
     const minutes = Math.min(s.durationMs / 60_000, XP.maxMinutesPerSession)
-    rows.push({ session: s, chain, xp: minutes * XP.perMinute * Math.min(XP.comboCap, 1 + XP.comboStep * (chain - 1)) })
+    rows.push({ session: s, chain, xp: minutes * XP.perMinute * comboMultiplier(chain) })
     longestChain = Math.max(longestChain, chain)
     longestRun = Math.max(longestRun, run)
   }
   return { rows, longestChain, longestRun }
 }
+
+export const comboMultiplier = (chain: number) => Math.min(XP.comboCap, 1 + XP.comboStep * Math.max(0, chain - 1))
+
+// The combo as it stands at time `at`: how many back-to-back sessions are in the chain, the multiplier the NEXT
+// session would earn, and how long until the chain lapses. While a focus session is running pass its start time
+// as `at` (it counts as back-to-back if it STARTED within the gap, however long it then takes).
+// Split in two so a UI that ticks several times a second only redoes the cheap part: `comboBase` scans the history
+// (memoise it on the sessions array), `comboAt` just does arithmetic with the clock.
+export interface ComboBase { end: number; chain: number }
+export function comboBase(sessions: Session[]): ComboBase | null {
+  const live = sessions.filter((s) => !s.deleted).sort((a, b) => a.startedAt - b.startedAt)
+  const last = live[live.length - 1]
+  if (!last || !isDone(last)) return null // nothing yet, or the last session was given up: the combo is broken
+  const row = analyzeSessions(live).rows.find((r) => r.session.id === last.id)
+  return row ? { end: last.startedAt + last.durationMs, chain: row.chain } : null
+}
+export function comboAt(base: ComboBase | null, at: number) {
+  const none = { chain: 0, next: 1, msLeft: 0 }
+  if (!base) return none
+  const msLeft = base.end + XP.chainGapMs - at
+  return msLeft > 0 ? { chain: base.chain, next: comboMultiplier(base.chain + 1), msLeft } : none
+}
+export const currentCombo = (sessions: Session[], at: number) => comboAt(comboBase(sessions), at)
 
 export interface XpBreakdown { total: number; focus: number; tasks: number; goals: number; longestChain: number; longestRun: number }
 

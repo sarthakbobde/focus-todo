@@ -5,31 +5,34 @@ import { dayKey } from '../time'
 import { computeAchievements } from './achievements'
 import { forestByDay, forestStats } from './forest'
 import { streakStats } from './streak'
+import { equippedKeys, spendableXp } from './unlocks'
 import { computeXp, levelForXp, levelInfo } from './xp'
 
 type State = ReturnType<typeof useStore.getState>
 
 // Everything the game shows, derived from the same sessions and tasks the rest of the app uses.
-export function gameFor(s: Pick<State, 'sessions' | 'tasks' | 'projects' | 'goals' | 'settings'>, now = Date.now()) {
+export function gameFor(s: Pick<State, 'sessions' | 'tasks' | 'projects' | 'goals' | 'settings' | 'unlocks'>, now = Date.now()) {
   const data: Data = { sessions: s.sessions, tasks: s.tasks, projects: s.projects }
   const goal = s.goals.find((g) => g.id === 'daily' && !g.deleted)
   const tz = s.settings.timeZone
   const today = dayKey(now, tz)
   const xp = computeXp(data, tz, goal, today)
+  const equipped = equippedKeys(s.settings, s.unlocks)
   return {
     xp, level: levelInfo(xp.total),
+    spendable: spendableXp(xp.total, s.unlocks), // what you can still spend; the LEVEL uses total XP and never drops
     streak: streakStats(data, tz, today, goal),
     achievements: computeAchievements(data, tz, goal, today),
-    forest: forestByDay(data, tz, today, 30), forestStats: forestStats(data), today,
+    forest: forestByDay(data, tz, today, 30, equipped.trees), forestStats: forestStats(data), today, equipped,
   }
 }
 
 export function useGame() {
   const sessions = useStore((s) => s.sessions), tasks = useStore((s) => s.tasks), projects = useStore((s) => s.projects)
-  const goals = useStore((s) => s.goals), settings = useStore((s) => s.settings)
+  const goals = useStore((s) => s.goals), settings = useStore((s) => s.settings), unlocks = useStore((s) => s.unlocks)
   const today = dayKey(Date.now(), settings.timeZone)
   // eslint-disable-next-line react-hooks/exhaustive-deps -- `today` makes the memo roll over at midnight
-  return useMemo(() => gameFor({ sessions, tasks, projects, goals, settings }), [sessions, tasks, projects, goals, settings, today])
+  return useMemo(() => gameFor({ sessions, tasks, projects, goals, settings, unlocks }), [sessions, tasks, projects, goals, settings, unlocks, today])
 }
 
 // Light snapshot used to detect "just levelled up / just unlocked" right after a local event.

@@ -37,3 +37,14 @@ function subscribe(cb: () => void) {
 
 export const useTheme = () => useSyncExternalStore(subscribe, getTheme, () => 'system' as Theme)
 export const useEffectiveTheme = () => useSyncExternalStore(subscribe, () => effectiveTheme(), () => 'light' as const)
+
+// ---- accent colour (an unlockable). The key is remembered so the page paints in it immediately on load. ----
+const ACCENT_KEY = 'focus-todo-accent'
+export function applyAccent(key: string) {
+  const el = document.documentElement
+  if (!key || key === 'default') el.removeAttribute('data-accent'); else el.setAttribute('data-accent', key)
+  try { if (!key || key === 'default') localStorage.removeItem(ACCENT_KEY); else localStorage.setItem(ACCENT_KEY, key) } catch { /* ignore */ }
+}
+export function applyStoredAccent() {
+  try { const k = localStorage.getItem(ACCENT_KEY); if (k) document.documentElement.setAttribute('data-accent', k) } catch { /* ignore */ }
+}
