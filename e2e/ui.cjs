@@ -11,6 +11,8 @@ const step = (n) => console.log('✓', n)
   const page = await ctx.newPage(); const errors = []
   page.on('pageerror', (e) => errors.push(e.message)); page.on('console', (m) => m.type() === 'error' && errors.push(m.text()))
   await page.clock.install() // fake clock: lets us "wait" 25 minutes instantly
+  // This test counts the emoji trees, so pin the Forest tab to its List view (the 3D scene has its own test, e2e/forest3d.cjs).
+  await page.addInitScript(() => { try { localStorage.setItem('focus-todo-forest-view', 'list') } catch { /* ignore */ } })
   await page.goto(BASE); await page.waitForSelector('.timer')
   const running = async () => page.isVisible('button:text("Pause")')
 

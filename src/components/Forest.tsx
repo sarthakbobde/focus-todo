@@ -1,5 +1,7 @@
+import { useCallback, useState } from 'react'
 import { prettyDay, progressText } from '../game/format'
 import { useGame } from '../game/useGame'
+import { Forest3D } from './Forest3D'
 import { Icon } from './icons'
 import { Recap } from './Recap'
 import { Records } from './Records'
@@ -12,6 +14,13 @@ export function Forest() {
   const earned = achievements.filter((a) => a.earned).length
   const sorted = [...achievements].sort((a, b) => +b.earned - +a.earned || b.value / b.target - a.value / a.target)
   const frozenThisWeek = streak.frozenDays.at(-1)
+
+  // 3D is the default; the choice is remembered. If WebGL is missing we quietly fall back to the emoji list.
+  const [view, setView] = useState<'3d' | 'list'>(() => { try { return localStorage.getItem('focus-todo-forest-view') === 'list' ? 'list' : '3d' } catch { return '3d' } })
+  const [no3d, setNo3d] = useState(false)
+  const onUnsupported = useCallback(() => setNo3d(true), [])
+  const chooseView = (v: '3d' | 'list') => { setView(v); try { localStorage.setItem('focus-todo-forest-view', v) } catch { /* ignore */ } }
+  const empty = fs.grown + fs.withered === 0
 
   return (
     <section className="forest-page">
@@ -48,17 +57,25 @@ export function Forest() {
         </div>
       </div>
 
-      <div className="forest-cols">
-      <div className="fcol">
-      <div className="panel">
+      <div className="panel forest-hero">
         <div className="forest-head">
           <h3>Your forest</h3>
           <span className="hint">
             <b>{fs.grown}</b> grown · <b>{fs.withered}</b> withered{fs.health !== null && <> · health <b>{Math.round(fs.health * 100)}%</b></>}
           </span>
+          {!empty && !no3d && (
+            <div className="seg" role="tablist" aria-label="Forest view">
+              <button role="tab" aria-selected={view === '3d'} className={view === '3d' ? 'on' : ''} onClick={() => chooseView('3d')}>3D</button>
+              <button role="tab" aria-selected={view === 'list'} className={view === 'list' ? 'on' : ''} onClick={() => chooseView('list')}>List</button>
+            </div>
+          )}
         </div>
-        {forest.length === 0 ? (
+        {empty ? (
           <div className="empty-state"><div className="emoji">🌱</div><p><b>Your forest is empty.</b></p><p>Finish a focus session to plant your first tree. Give up early and it withers.</p></div>
+        ) : view === '3d' && !no3d ? (
+          <Forest3D onUnsupported={onUnsupported} />
+        ) : forest.length === 0 ? (
+          <p className="hint">No trees in the last 30 days. Finish a session to plant one.</p>
         ) : (
           <div className="forest" role="list" aria-label="Trees from the last 30 days">
             {forest.map((day) => (
@@ -71,8 +88,10 @@ export function Forest() {
             ))}
           </div>
         )}
-        <p className="hint">Trees grow with session length: under 15 min · 15–29 · 30–59 · an hour or more (the tree set is a reward you can change). Showing the last 30 days.</p>
+        <p className="hint">Trees grow with session length: under 15 min · 15–29 · 30–59 · an hour or more (the tree set is a reward you can change).{view === 'list' || no3d ? ' Showing the last 30 days.' : ''}{no3d && ' (3D is not available in this browser.)'}</p>
       </div>
+      <div className="forest-cols">
+      <div className="fcol">
       <Records />
       <Shop />
       </div>
