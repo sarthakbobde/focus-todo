@@ -1,7 +1,8 @@
-import { useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { parseQuickAdd } from '../quickAdd'
 import { SMART_LISTS, inSmartList, type SmartList } from '../smartLists'
 import { useStore } from '../store'
+import { useUi } from '../ui'
 import { addDays, dayKey } from '../time'
 import type { Repeat } from '../types'
 import { progress } from '../taskDetails'
@@ -24,6 +25,9 @@ export function Tasks() {
   const toggleOpen = (id: string) => setExpanded((s) => { const n = new Set(s); if (!n.delete(id)) n.add(id); return n })
 
   const inputRef = useRef<HTMLInputElement>(null)
+  // The command palette can hand over text to start a task with (for example "#Work ").
+  const draft = useUi((u) => u.draft)
+  useEffect(() => { if (draft !== null) { setText(draft); useUi.getState().setDraft(null) } }, [draft])
   // The hint chips are real: clicking one types its shortcut into the field (project chips use your own project names).
   const shortcuts = [
     { token: '!high', title: 'High priority' },

@@ -8,6 +8,7 @@ import { ThemeToggle } from './components/ThemeToggle'
 import { BattleCompact } from './components/Battle'
 import { TodayCard } from './components/TodayCard'
 import { HeroTab } from './components/HeroTab'
+import { CommandPalette } from './components/CommandPalette'
 import { Tasks } from './components/Tasks'
 import { Timer } from './components/Timer'
 import { useGame } from './game/useGame'
@@ -34,7 +35,7 @@ const TABS: { id: Tab; label: string; icon: 'tasks' | 'chart' | 'tree' | 'sword'
 ]
 
 // Level, today's progress and the streak, always visible: the cheapest motivation there is.
-function Header({ onOpenForest }: { onOpenForest: () => void }) {
+function Header({ onOpenForest, onOpenPalette }: { onOpenForest: () => void; onOpenPalette: () => void }) {
   const g = useGame()
   const goal = useStore((s) => s.goals.find((x) => x.id === 'daily' && !x.deleted))
   const tz = useStore((s) => s.settings.timeZone)
@@ -65,6 +66,7 @@ function Header({ onOpenForest }: { onOpenForest: () => void }) {
         <span className={`chip-stat ${streak > 0 ? 'hot' : ''}`} title="Consecutive days reaching your goal (or any focus if no goal is set). One missed day a week is forgiven.">
           <Icon name="flame" size={15} /> <b>{streak}</b> day{streak === 1 ? '' : 's'}{g.streak.freezeAvailable && streak > 0 && <span aria-label="streak freeze ready" title="Streak freeze ready this week">❄️</span>}
         </span>
+        <button className="palette-btn" onClick={onOpenPalette} aria-label="Open the command palette" title="Search tasks and actions (Ctrl+K)"><Icon name="search" size={16} /><span className="palette-text">Search</span> <kbd>Ctrl K</kbd></button>
         <ThemeToggle />
       </div>
     </header>
@@ -99,6 +101,7 @@ export default function App() {
   const accent = useStore((s) => equippedKeys(s.settings, s.unlocks).theme)
   useEffect(() => { if (hydrated) applyAccent(accent) }, [hydrated, accent])
   const [tab, setTab] = useState<Tab>('tasks')
+  const [paletteOpen, setPaletteOpen] = useState(false)
   useShortcuts(() => setTab('tasks'))
   useEffect(() => {
     if (!hydrated) return
@@ -109,7 +112,7 @@ export default function App() {
 
   return (
     <div className="app">
-      <Header onOpenForest={() => setTab('forest')} />
+      <Header onOpenForest={() => setTab('forest')} onOpenPalette={() => setPaletteOpen(true)} />
       <div className="layout">
         <aside className="side"><Timer /><BattleCompact /><TodayCard /></aside>
         <main className="content">
@@ -127,6 +130,7 @@ export default function App() {
           {tab === 'settings' && <Settings />}
         </main>
       </div>
+      <CommandPalette open={paletteOpen} setOpen={setPaletteOpen} go={setTab} />
       <Celebration />
     </div>
   )
