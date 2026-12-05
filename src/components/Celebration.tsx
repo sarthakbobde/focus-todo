@@ -47,6 +47,7 @@ export function Celebration() {
           const info = levelInfo(Math.max(next.xp, xpAtLevel(next.level)))
           out.push({ id: ++seq, title: `Level up! You are level ${next.level}`, body: info.title, confetti: true })
         }
+        if (next.defeated && !prev.defeated) out.push({ id: ++seq, title: `⚔️ ${next.enemy} defeated!`, body: 'Today\'s fight is won. Your loot arrives when the day ends.', confetti: true })
         for (const d of DEFINITIONS) if (next.earned.has(d.id) && !prev.earned.has(d.id)) {
           out.push({ id: ++seq, title: 'Achievement unlocked 🏆', body: `${d.emoji} ${d.title}: ${d.description}`, confetti: true })
         }

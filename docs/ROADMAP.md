@@ -30,7 +30,7 @@ Decisions already made:
 - Gold balance in the header; XP and level unchanged.
 - **Tests:** stats from history, equip rules, gold balance incl. concurrent overspend, two-device merge of purchases.
 
-### 7.2 Daily battle
+### 7.2 Daily battle (done)
 - Enemy catalogue (name, HP, art) picked by a seeded function of the date; harder on weekends or a boss every 7th day.
 - Damage per completed session = minutes x combo, plus a bonus per finished task; hero stats and gear multiply it.
 - Live HP bar on the Timer and Today card; result card at day end (win/loss, damage, loot); battle history list; win streak.
@@ -41,6 +41,17 @@ Decisions already made:
 - Unit catalogue with prices, an army panel, and unit power added to the battle.
 - Optional cap on army size so power cannot grow without limit.
 - **Tests:** army counts from purchase records, battle power, balance.
+
+### 7.5 Pets, eggs, potions and mounts (Habitica-style collection)
+How Habitica does it: eggs drop at random from finished tasks and quests; a **hatching potion** decides the colour (Desert potion + Wolf egg = Desert Wolf); **food** (liked by pets of a matching colour) fills a bar until the pet grows into a **mount**; pets and mounts are cosmetic; some eggs and potions are rare or seasonal.
+
+How it fits here, with no server change and no new sync kind:
+- **Drops are derived, not stored.** Each finished session rolls a hash of its own id (about 1 in 6 gives an egg, 1 in 8 a potion, 1 in 4 food, with longer sessions rolling better). The same history gives the same drops on every device, retroactively.
+- **Only actions are stored,** as append-only records in the existing `unlock` kind with cost 0: `hatch:<egg>:<potion>` (one pet per combination, so two devices hatching the same pet merge into one) and `feed:<dropId>` (one record per food item, so each is eaten once). Inventory = drops minus used. Pets, mount progress and the stable are all derived.
+- **Mounts:** a pet becomes a mount after 5 foods. Equip one pet (shown beside the hero, pixel art like the rest) and one mount.
+- **Useful, unlike Habitica:** your equipped pet adds a small bonus in the daily battle and the army fights with it (7.3). Rare pets (a boss-day egg) are the long-term collection goal.
+- **Pixel art:** species are coloured variants of a few base sprites (wolf, fox, owl, dragon, slime), so the collection grows without new drawings.
+- **Tests:** drops are deterministic, hatching and feeding are idempotent across two devices, nothing can be used twice, and no species has a missing sprite.
 
 ### 7.4 Polish (optional, later)
 - Replay animation of the battle, weekly boss, seasonal enemies and gear.
@@ -112,6 +123,16 @@ Decisions already made:
 - Sunday notification built from the existing weekly recap. Uses the existing Web Push and at-most-once claim, so it is a scheduler job plus a user setting.
 
 ---
+
+## More Habitica ideas worth considering (researched)
+- **Custom rewards:** write your own real-life reward ("an episode of a show: 50 gold") and spend gold on it. Small, and probably the most motivating thing on this list.
+- **Classes (Warrior, Mage, Healer, Rogue):** a choice at level 10 that tilts your stats and gives one skill, e.g. a once-a-day "second wind" that restores a streak freeze.
+- **Week-long boss quests and collection quests:** one boss whose HP carries across days, or "finish 10 tasks in Work" to earn a rare egg. Habitica does these with a party; a solo version needs no accounts.
+- **Habits:** tap counters for good and bad habits (water, no snooze), separate from tasks.
+- **Backgrounds and avatar options:** scenes behind the hero, hair and skin choices.
+- **Seasonal events:** limited-time enemies, eggs and gear.
+- **Parties and guilds:** the social side. It needs accounts, invites and moderation, so it stays at the bottom.
+- **Not copying:** HP loss that kills your character, and the premium-gem economy.
 
 ## Later, if it stays fun
 - Friends and shared forest (needs profiles, invites, privacy settings, abuse limits; the largest item).

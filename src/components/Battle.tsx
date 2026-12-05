@@ -1,0 +1,108 @@
+import { useMemo, useState } from 'react'
+import { BATTLE } from '../game/balance'
+import type { Battle } from '../game/battle'
+import { enemyPixels } from '../game/enemies'
+import { useGame } from '../game/useGame'
+
+// An enemy drawn as pixel art (game/enemies.ts), like the hero: no image files.
+export function EnemyArt({ id, size = 96, label }: { id: string; size?: number; label?: string }) {
+  const px = useMemo(() => enemyPixels(id), [id])
+  return (
+    <svg viewBox={`0 0 ${px.w} ${px.h}`} width={size} height={size} role="img" shapeRendering="crispEdges" className="enemy-art" aria-label={label ?? id}>
+      {px.rects.map((r, i) => <rect key={i} x={r.x} y={r.y} width={r.w} height={r.h} fill={r.fill} />)}
+    </svg>
+  )
+}
+
+const ICON = { won: '✅', lost: '❌', frozen: '❄️', live: '⚔️' } as const
+const WORD = { won: 'Victory', lost: 'Defeat', frozen: 'Rest day', live: 'Fighting' } as const
+const dayLabel = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' })
+
+function HpBar({ b }: { b: Battle }) {
+  const left = Math.max(0, b.hp - b.damage), pct = Math.max(0, Math.min(100, (left / b.hp) * 100))
+  return (
+    <div className="hp" data-testid="enemy-hp">
+      <div className="meter hp-meter" role="progressbar" aria-label={`${b.enemy.name} HP`} aria-valuenow={left} aria-valuemin={0} aria-valuemax={b.hp}><div style={{ width: `${pct}%` }} /></div>
+      <div className="hint"><b>{left}</b> / {b.hp} HP{b.defeated ? ' · defeated!' : ''}</div>
+    </div>
+  )
+}
+
+// The fight under the timer, so you see the enemy's HP drop as you work.
+export function BattleCompact() {
+  const { battle } = useGame()
+  const b = battle.today
+  const need = Math.max(0, b.hp - b.damage)
+  return (
+    <div className={`panel battle-compact ${b.defeated ? 'won' : ''}`} data-testid="battle-compact">
+      <EnemyArt id={b.enemy.id} size={64} label={b.enemy.name} />
+      <div className="battle-compact-body">
+        <div className="battle-name">{b.boss && <span className="boss-tag">BOSS</span>}{b.enemy.name}</div>
+        <HpBar b={b} />
+        <div className="hint">{b.defeated ? 'Won! Loot arrives at midnight.' : `About ${Math.ceil(need / b.power.multiplier)} more focus minutes to win.`}</div>
+      </div>
+    </div>
+  )
+}
+
+const SEEN_KEY = 'focus-todo-battle-seen' // per-device convenience only: which result you already dismissed
+const readSeen = () => { try { return localStorage.getItem(SEEN_KEY) } catch { return null } }
+
+export function BattlePanel() {
+  const { battle, gold } = useGame()
+  const b = battle.today, y = battle.yesterday
+  const [seen, setSeen] = useState(readSeen)
+  const dismiss = () => { try { localStorage.setItem(SEEN_KEY, y!.day) } catch { /* private mode: it just comes back */ } setSeen(y!.day) }
+  const log = battle.history.slice(0, BATTLE.maxHistoryShown)
+  const need = Math.max(0, b.hp - b.damage)
+
+  return (
+    <div className="panel battle" data-testid="battle">
+      <div className="forest-head">
+        <h3>Daily battle</h3>
+        <span className="hint" title="Wins in a row. A boss you lose to does not break it, and a rest day (streak freeze) just waits.">🔥 <b>{battle.winStreak}</b> win{battle.winStreak === 1 ? '' : 's'} in a row</span>
+      </div>
+
+      {y && seen !== y.day && (
+        <div className={`battle-result ${y.outcome}`} role="status" data-testid="battle-result">
+          <span aria-hidden="true">{ICON[y.outcome]}</span>
+          <div>
+            <b>Yesterday: {WORD[y.outcome]}{y.outcome === 'won' || y.outcome === 'lost' ? ` against ${y.enemy.name}` : ''}</b>
+            <div className="hint">{y.outcome === 'won' ? `You dealt ${y.damage} of ${y.hp} HP and looted ${y.gold} gold.` : y.outcome === 'frozen' ? 'Your weekly streak freeze covered the day. Your win streak is safe.' : `You dealt ${y.damage} of ${y.hp} HP. Nothing is lost: you just get no loot.`}</div>
+          </div>
+          <button onClick={dismiss} aria-label="Dismiss yesterday's result">OK</button>
+        </div>
+      )}
+
+      <div className="battle-today">
+        <EnemyArt id={b.enemy.id} size={120} label={b.enemy.name} />
+        <div className="battle-info">
+          <div className="battle-name">{b.boss && <span className="boss-tag">BOSS</span>}{b.enemy.name}</div>
+          <div className="hint">{b.enemy.blurb}</div>
+          <HpBar b={b} />
+          <div className="hint">
+            {b.sessions} session{b.sessions === 1 ? '' : 's'}{b.tasks > 0 ? ` and ${b.tasks} task${b.tasks === 1 ? '' : 's'}` : ''} dealt <b>{b.damage}</b> damage (your hero hits ×{b.power.multiplier.toFixed(2)}).
+            {' '}{b.defeated ? <b>The enemy is beaten! {b.enemy.gold} gold at midnight.</b> : <>About <b>{Math.ceil(need / b.power.multiplier)}</b> more focus minutes to win ({b.enemy.gold} gold).</>}
+          </div>
+        </div>
+      </div>
+
+      <div className="battle-record" aria-label="Battle record">
+        <span><b>{battle.wins}</b> won</span><span><b>{battle.losses}</b> lost</span><span>best streak <b>{battle.bestWinStreak}</b></span><span>loot <b>🪙 {battle.loot.toLocaleString()}</b></span>
+      </div>
+
+      {log.length > 0 && (
+        <ul className="battle-log" aria-label="Recent battles">
+          {log.map((x) => (
+            <li key={x.day} className={x.outcome} data-day={x.day} title={`${dayLabel(x.day)} · ${x.enemy.name} · ${x.damage}/${x.hp} HP · ${WORD[x.outcome]}${x.gold ? ` · +${x.gold} gold` : ''}`}>
+              <EnemyArt id={x.enemy.id} size={34} label={x.enemy.name} />
+              <span className="log-icon" aria-hidden="true">{ICON[x.outcome]}</span>
+              <small>{dayLabel(x.day).split(',')[0]}</small>
+            </li>
+          ))}
+        </ul>
+      )}
+      <p className="hint">Your focus is damage: minutes × combo, plus a hit for every finished task. You fight in the best gear you own. Every {BATTLE.bossEvery}th day is a boss: tougher and richer, and losing to it never breaks your streak. Gold now: 🪙 {gold.spendable.toLocaleString()}.</p>
+    </div>
+  )
+}
