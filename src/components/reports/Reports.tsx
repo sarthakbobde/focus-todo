@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
-  autoBucket, byHour, daysBetween, delta, distribution, efficiency, firstDay, heatmap, kpi, period, streaks, timeline, trend,
+  autoBucket, byHour, daysBetween, delta, distribution, efficiency, firstDay, heatmap, kpi, period, timeline, trend,
   type Bucket, type Data, type DayRange, type Kpi, type Period,
 } from '../../reports/compute'
 import { useStore } from '../../store'
 import { addDays, dayKey } from '../../time'
 import { buildSheets } from '../../export/build'
 import { downloadCsv, downloadXlsx } from '../../export/download'
+import { streakStats } from '../../game/streak'
 import { BarChart, Donut, Heatmap, PALETTE, TimelineChart } from './charts'
 
 type Preset = '7d' | '30d' | '90d' | '365d' | 'all' | 'custom'
@@ -72,7 +73,7 @@ export function Reports() {
       timeline: timeline(data, tz, tlDay, projectId),
       heat: heatmap(data, tz, today, projectId),
       hours: byHour(data, tz, range, projectId),
-      streak: streaks(data, tz, today, goal, projectId),
+      streak: streakStats(data, tz, today, goal, projectId),
       eff: efficiency(data, projectId),
     }
   }, [data, tz, projectId, range, dist, tlDay, today, goal])
@@ -163,7 +164,7 @@ export function Reports() {
             <><div className="big">{Math.round(goalPct)}%</div><div className="meter" role="progressbar" aria-valuenow={Math.round(goalPct)} aria-valuemin={0} aria-valuemax={100}><div style={{ width: `${goalPct}%` }} /></div></>
           )}
         </div>
-        <div className="card"><h4>Current streak</h4><div className="big">{r.streak.current} <span>days</span></div></div>
+        <div className="card"><h4>Current streak</h4><div className="big">{r.streak.current} <span>days</span></div><small>{r.streak.freezeAvailable ? '❄️ freeze ready' : '❄️ freeze used this week'}</small></div>
         <div className="card"><h4>Longest streak</h4><div className="big">{r.streak.longest} <span>days</span></div></div>
       </div>
 

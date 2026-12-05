@@ -56,18 +56,53 @@ const step = (n) => console.log('✓', n)
   await theme().selectOption('system'); assert.equal(await page.getAttribute('html', 'data-theme'), null)
   step('theme switch changes colours, survives a reload, and "match my device" removes the override')
 
-  // ---- celebration ----
+  // ---- celebration + game ----
   await page.click('nav button:text("Tasks")')
   assert.equal(await page.isVisible('.toast'), false)
-  await page.click('button:text("Reset")'); await page.click('button:text("Start")')
-  await page.clock.runFor(25 * 60_000 + 1000)
+  const seen = []
+  // Toasts are shown one at a time. Step the fake clock so each is displayed, and collect what was shown.
+  const drain = async () => { for (let i = 0; i < 14 && (await page.isVisible('.toast')); i++) { seen.push(await page.textContent('.toast')); await page.clock.runFor(4600) } }
+  const finishSession = async () => { await page.click('button:text("Start")'); await page.clock.runFor(25 * 60_000 + 1000) }
+
+  await page.click('button:text("Reset")'); await finishSession()
   await page.waitForSelector('.toast')
-  assert.match(await page.textContent('.toast'), /Session complete/); assert.match(await page.textContent('.toast'), /25 min focused · 1 today/)
+  const first = await page.textContent('.toast')
+  assert.match(first, /Session complete/); assert.match(first, /25 min focused · 1 today · \+25 XP/)
   assert.ok((await page.$$('.confetti span')).length > 0)
   assert.match(await page.textContent('.timer .mode'), /Short break/)
-  step('finishing a session shows the celebration with confetti, and moves on to the break')
-  await page.clock.runFor(5000); assert.equal(await page.isVisible('.toast'), false)
-  step('the toast goes away by itself')
+  step('finishing a session shows the celebration with confetti and the XP it earned, then moves on to the break')
+  await drain()
+  assert.ok(seen.some((t) => /Achievement unlocked/.test(t) && /First Seed/.test(t)), 'first session unlocks First Seed: ' + JSON.stringify(seen))
+  assert.equal(await page.isVisible('.toast'), false)
+  step('the first session also unlocks the "First Seed" achievement, and toasts go away by themselves')
+
+  await page.click('nav button:text("Forest")')
+  assert.match(await page.textContent('.level-title'), /Level 1 · Seedling/)
+  assert.equal((await page.$$('.tree')).length, 1)
+  assert.match(await page.textContent('.streak-num'), /1\s*day/)
+  assert.ok(await page.isVisible('.freeze.ready'))
+  assert.ok(await page.locator('.ach.earned', { hasText: 'First Seed' }).count())
+  step('Forest tab: level 1, one tree, a 1-day streak with the freeze ready, and First Seed unlocked')
+
+  await page.click('nav button:text("Tasks")'); seen.length = 0
+  for (let i = 0; i < 3; i++) { await page.click('button:text("Skip")'); await finishSession() } // 4 back-to-back sessions
+  await drain()
+  const all = seen.join(' | ')
+  assert.match(all, /Level up! You are level 2/); assert.match(all, /Marathon/)
+  step('four back-to-back sessions build a combo: level-up (level 2) and the "Marathon" achievement are announced')
+
+  await page.click('button:text("Skip")'); await page.click('button:text("Start")'); await page.clock.runFor(120_000)
+  await page.click('button:text("Reset")'); await page.waitForSelector('.toast')
+  assert.match(await page.textContent('.toast'), /Your tree withered/)
+  await drain()
+  step('giving up a session shows that the tree withered')
+
+  await page.click('nav button:text("Forest")')
+  assert.equal((await page.$$('.tree')).length, 5); assert.equal((await page.$$('.tree.withered')).length, 1)
+  assert.match(await page.textContent('.forest-head .hint'), /4\s*grown/)
+  assert.match(await page.textContent('.level-title'), /Level 2/)
+  step('Forest tab: 4 grown trees and 1 withered, level 2')
+  await page.click('nav button:text("Tasks")')
 
   // ---- phone ----
   await page.setViewportSize({ width: 390, height: 844 })

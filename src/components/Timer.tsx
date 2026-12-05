@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { playAlarm, startNoise, stopNoise, unlockAudio } from '../sound'
 import { elapsedMs, modeMs, useStore } from '../store'
+import { growthEmoji } from '../game/forest'
 import { Icon } from './icons'
 
 const LABEL = { focus: 'Focus', short: 'Short break', long: 'Long break', stopwatch: 'Stopwatch' } as const
@@ -80,6 +81,9 @@ export function Timer() {
           <circle className="ring-progress" cx="110" cy="110" r={R} strokeDasharray={C} strokeDashoffset={C * (1 - progress)} transform="rotate(-90 110 110)" />
         </svg>
         <div className="time" aria-live="off">{fmt(left, stopwatch)}</div>
+        {(mode === 'focus' || stopwatch) && status !== 'idle' && (
+          <div className="sapling" aria-hidden="true" title="Your tree grows while you focus. Give up and it withers.">{growthEmoji(stopwatch ? Math.min(1, left / (25 * 60_000)) : progress)}</div>
+        )}
       </div>
 
       {!stopwatch && (
