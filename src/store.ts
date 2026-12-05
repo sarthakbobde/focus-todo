@@ -6,6 +6,7 @@ import { computeXp } from './game/xp'
 import { recruitBlock } from './game/army'
 import { battleReport } from './game/battle'
 import { goldEarned } from './game/hero'
+import { feedBlock, feedId, hatchBlock, hatchId, stableOf } from './game/pets'
 import { CATALOG, SETTING_OF, balanceFor, isOwned, itemFor, spendableGold, spendableXp, type Category } from './game/unlocks'
 import type { Goal, Kind, Mode, Project, Repeat, Session, Settings, Task, Unlock } from './types'
 
@@ -16,7 +17,7 @@ const uid = () => crypto.randomUUID()
 const DEFAULTS: Settings = {
   focusMin: 25, shortMin: 5, longMin: 15, longEvery: 4, autoStartNext: false, alarm: true, noise: 'off',
   accent: 'default', alarmSound: 'beep', treeSet: 'default',
-  weapon: 'wooden', shield: 'wooden', armor: 'cloth', costume: 'none', stance: 'ready',
+  weapon: 'wooden', shield: 'wooden', armor: 'cloth', costume: 'none', stance: 'ready', pet: '', mount: '',
   timeZone: defaultTimeZone(),
 }
 const INBOX: Project = { id: 'inbox', name: 'Inbox', updatedAt: 0 } // built in on every device, never synced
@@ -35,7 +36,7 @@ export interface NewTask {
 // Timer fields that travel between devices as one record (kind 'timer', id 'current').
 const TIMER_FIELDS = ['mode', 'status', 'endsAt', 'remainingMs', 'startedAt', 'resumedAt', 'focusCount', 'activeTaskId'] as const
 // Settings that sync (kind 'prefs'). timeZone is deliberately per-device: it describes where the device is.
-const PREF_FIELDS = ['focusMin', 'shortMin', 'longMin', 'longEvery', 'autoStartNext', 'alarm', 'noise', 'accent', 'alarmSound', 'treeSet', 'weapon', 'shield', 'armor', 'costume', 'stance'] as const
+const PREF_FIELDS = ['focusMin', 'shortMin', 'longMin', 'longEvery', 'autoStartNext', 'alarm', 'noise', 'accent', 'alarmSound', 'treeSet', 'weapon', 'shield', 'armor', 'costume', 'stance', 'pet', 'mount'] as const
 
 interface State {
   projects: Project[]
@@ -76,6 +77,8 @@ interface State {
   removeTask: (id: string) => void
   setActiveTask: (id: string | null) => void
   setDailyGoal: (metric: Goal['metric'], target: number) => void
+  hatchPet: (species: string, potion: string) => boolean // false when you lack the egg or potion, or already have that pet
+  feedPet: (key: string) => boolean // false when there is no food or it is already a mount
   buyUnlock: (itemId: string) => boolean // false when unknown, already owned, or not enough XP
   equip: (category: Category, key: string) => void
   updateSettings: (p: Partial<Settings>) => void
@@ -207,6 +210,21 @@ export const useStore = create<State>()(
         const balances = { xp: spendableXp(xp.total, s.unlocks), gold: spendableGold(goldEarned(xp, loot), s.unlocks) }
         if (balanceFor(item, balances) < item.cost) return false
         const u: Unlock = { id: item.id, cost: item.cost, updatedAt: Date.now() }
+        set({ unlocks: [...s.unlocks.filter((x) => x.id !== u.id), u], dirty: { ...s.dirty, [`unlock:${u.id}`]: true } })
+        return true
+      },
+      // Pets: only your own actions are stored (cost-0 records); eggs, potions and food are derived from sessions (game/pets.ts).
+      hatchPet: (species, potion) => {
+        const s = get(), st = stableOf(s.sessions, s.unlocks, s.settings.timeZone)
+        if (hatchBlock(st, species, potion)) return false
+        const u: Unlock = { id: hatchId(species, potion), cost: 0, updatedAt: Date.now() }
+        set({ unlocks: [...s.unlocks.filter((x) => x.id !== u.id), u], dirty: { ...s.dirty, [`unlock:${u.id}`]: true } })
+        return true
+      },
+      feedPet: (key) => {
+        const s = get(), st = stableOf(s.sessions, s.unlocks, s.settings.timeZone)
+        if (feedBlock(st, key) || !st.nextFood) return false
+        const u: Unlock = { id: feedId(st.nextFood, key), cost: 0, updatedAt: Date.now() }
         set({ unlocks: [...s.unlocks.filter((x) => x.id !== u.id), u], dirty: { ...s.dirty, [`unlock:${u.id}`]: true } })
         return true
       },

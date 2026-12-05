@@ -82,6 +82,7 @@ export function BattlePanel() {
           <div className="hint">{b.enemy.blurb}</div>
           <HpBar b={b} />
           {b.power.army.size > 0 && <div className="battle-army"><Warband counts={b.power.army.counts} size={26} /><span className="hint">+{Math.round(b.power.army.bonus * 100)}% from your army</span></div>}
+          {b.power.pets.bonus > 0 && <div className="hint">🐾 +{Math.round(b.power.pets.bonus * 1000) / 10}% from {b.power.pets.pets + b.power.pets.mounts} pet{b.power.pets.pets + b.power.pets.mounts === 1 ? '' : 's'}{b.power.pets.mounts ? ` (${b.power.pets.mounts} mount${b.power.pets.mounts === 1 ? '' : 's'})` : ''}</div>}
           <div className="hint">
             {b.sessions} session{b.sessions === 1 ? '' : 's'}{b.tasks > 0 ? ` and ${b.tasks} task${b.tasks === 1 ? '' : 's'}` : ''} dealt <b>{b.damage}</b> damage (your hero hits ×{b.power.multiplier.toFixed(2)}).
             {' '}{b.defeated ? <b>The enemy is beaten! {b.enemy.gold} gold at midnight.</b> : <>About <b>{Math.ceil(need / b.power.multiplier)}</b> more focus minutes to win ({b.enemy.gold} gold).</>}

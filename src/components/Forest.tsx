@@ -8,6 +8,7 @@ import { Records } from './Records'
 import { Army } from './Army'
 import { BattlePanel } from './Battle'
 import { Hero } from './Hero'
+import { Pets } from './Pets'
 import { Shop } from './Shop'
 
 
@@ -98,6 +99,7 @@ export function Forest() {
       <BattlePanel />
       <Hero />
       <Army />
+      <Pets />
       <Records />
       <Shop />
       </div>

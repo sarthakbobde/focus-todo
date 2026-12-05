@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { potion, species } from '../game/petTypes'
 import { snapshot } from '../game/useGame'
 import { DEFINITIONS } from '../game/achievements'
 import { XP, analyzeSessions, comboMultiplier, levelInfo, xpAtLevel } from '../game/xp'
@@ -48,6 +49,10 @@ export function Celebration() {
           out.push({ id: ++seq, title: `Level up! You are level ${next.level}`, body: info.title, confetti: true })
         }
         if (next.defeated && !prev.defeated) out.push({ id: ++seq, title: `⚔️ ${next.enemy} defeated!`, body: 'Today\'s fight is won. Your loot arrives when the day ends.', confetti: true })
+        for (const [id, d] of next.drops) if (!prev.drops.has(id)) { // something dropped from the session you just finished
+          const name = d.kind === 'egg' ? `${species(d.what)?.name ?? ''} egg` : d.kind === 'potion' ? `${potion(d.what)?.name ?? ''} potion` : 'pet treat'
+          out.push({ id: ++seq, title: `${d.kind === 'egg' ? '🥚' : d.kind === 'potion' ? '🧪' : '🍎'} You found a ${name}!`, body: 'Open the Forest tab to hatch or feed your pets.', confetti: false })
+        }
         for (const d of DEFINITIONS) if (next.earned.has(d.id) && !prev.earned.has(d.id)) {
           out.push({ id: ++seq, title: 'Achievement unlocked 🏆', body: `${d.emoji} ${d.title}: ${d.description}`, confetti: true })
         }

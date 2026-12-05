@@ -2,8 +2,10 @@ import { useMemo, useState } from 'react'
 import { STANCES, heroPixels, stanceOf } from '../game/pixelHero'
 import { slotItem } from '../game/hero'
 import { CATALOG, GEAR_CATEGORIES, balanceFor, isOwned, type Category, type Item } from '../game/unlocks'
+import { petName } from '../game/petTypes'
 import { useGame } from '../game/useGame'
 import { useStore } from '../store'
+import { PetArt } from './Pets'
 
 const STAT_INFO = [
   { id: 'strength', label: 'Strength', icon: '💪', how: 'Grows with every focused hour.' },
@@ -49,7 +51,15 @@ export function Hero() {
       </div>
       <div className="hero-top">
         <div className="hero-stage">
-          <HeroAvatar equipped={g.equipped} stance={stance} />
+          <div className="hero-figure">
+            <HeroAvatar equipped={g.equipped} stance={stance} />
+            {(g.companions.mount || g.companions.pet) && (
+              <div className="hero-companions" data-testid="companions">
+                {g.companions.mount && <PetArt species={g.companions.mount.species} potion={g.companions.mount.potion} mount size={52} label={`Riding ${petName(g.companions.mount.key)}`} />}
+                {g.companions.pet && <PetArt species={g.companions.pet.species} potion={g.companions.pet.potion} size={44} label={`${petName(g.companions.pet.key)} beside you`} />}
+              </div>
+            )}
+          </div>
           <div className="seg stance-pick" role="group" aria-label="Stance">
             {STANCES.map((st) => <button key={st.id} className={stanceOf(stance) === st.id ? 'on' : ''} aria-pressed={stanceOf(stance) === st.id} title={st.hint} onClick={() => updateSettings({ stance: st.id })}>{st.label}</button>)}
           </div>

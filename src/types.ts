@@ -56,6 +56,8 @@ export interface Settings {
   shield: string
   armor: string
   costume: string
+  pet: string // equipped pet key like 'wolf:sand' ('' = none); shown beside the hero
+  mount: string // equipped mount key, same format
   stance: string // how the hero is posed (see game/pixelHero.ts), free and cosmetic
   timeZone: string // IANA zone; "today"/"this week" in reports are computed in this zone
 }

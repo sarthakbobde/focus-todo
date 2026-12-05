@@ -33,3 +33,11 @@ export const ARMY = {
   perType: 4, // at most this many of each kind
   total: 10, // and at most this many in all, so power cannot grow without limit
 }
+
+// Pets: eggs, potions and food drop from finished sessions (derived from the session id, so every device agrees).
+export const PETS = {
+  eggChance: 1 / 6, potionChance: 1 / 8, foodChance: 1 / 4, // per completed 25-minute session
+  refMinutes: 25, minLuck: 0.4, maxLuck: 2, // longer sessions roll better, very short ones worse
+  feedsToMount: 5, // this many foods turn a pet into a mount
+  petBonus: 0.005, mountBonus: 0.01, bonusCap: 0.08, // damage in the daily battle, capped
+}
