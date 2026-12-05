@@ -1,15 +1,29 @@
-// The rewards shop. Items cost XP; your LEVEL comes from total XP and never drops, only the spendable balance does.
+// The rewards shop. Cosmetics cost XP and hero gear costs gold. Your LEVEL comes from total XP and never drops;
+// only the spendable balances do.
 import type { Settings, Unlock } from '../types'
+import { GEAR } from './gear'
 import { treeGlyph } from './trees'
 
-export type Category = 'theme' | 'sound' | 'trees'
-export interface Item { id: string; category: Category; key: string; name: string; description: string; cost: number; emoji: string; swatch?: string }
+export type Category = 'theme' | 'sound' | 'trees' | 'weapon' | 'shield' | 'armor' | 'costume'
+export type Currency = 'xp' | 'gold'
+export interface Bonus { strength?: number; focus?: number; resolve?: number }
+export interface Item {
+  id: string; category: Category; key: string; name: string; description: string; cost: number; emoji: string; swatch?: string
+  currency?: Currency // what it is paid in; xp when absent
+  bonus?: Bonus // hero stats it adds while equipped
+}
 
 export const CATEGORIES: { id: Category; title: string; blurb: string }[] = [
   { id: 'theme', title: 'Colour themes', blurb: 'Changes the accent colour of the timer, charts and buttons.' },
   { id: 'sound', title: 'Alarm sounds', blurb: 'Plays when a session ends.' },
   { id: 'trees', title: 'Tree sets', blurb: 'Redraws your forest.' },
+  { id: 'weapon', title: 'Weapons', blurb: 'Raises Strength or Focus.' },
+  { id: 'shield', title: 'Shields', blurb: 'Raises Resolve.' },
+  { id: 'armor', title: 'Armor', blurb: 'Raises Resolve and Strength.' },
+  { id: 'costume', title: 'Costumes', blurb: 'Headgear. Some add Focus or Resolve.' },
 ]
+export const GEAR_CATEGORIES = CATEGORIES.filter((c) => ['weapon', 'shield', 'armor', 'costume'].includes(c.id))
+export const COSMETIC_CATEGORIES = CATEGORIES.filter((c) => ['theme', 'sound', 'trees'].includes(c.id))
 
 // cost 0 = included from the start (never stored as a purchase)
 export const CATALOG: Item[] = [
@@ -29,6 +43,8 @@ export const CATALOG: Item[] = [
   { id: 'trees-blossom', category: 'trees', key: 'blossom', name: 'Blossom garden', description: '🌱 🌷 🌸 🌺', cost: 200, emoji: '🌸' },
   { id: 'trees-autumn', category: 'trees', key: 'autumn', name: 'Autumn', description: '🌱 🍂 🍁 🎃', cost: 200, emoji: '🍁' },
   { id: 'trees-orchard', category: 'trees', key: 'orchard', name: 'Orchard', description: '🌱 🍎 🍊 🍇', cost: 200, emoji: '🍎' },
+
+  ...GEAR,
 ]
 
 const live = (u: Unlock[]) => u.filter((x) => !x.deleted)
@@ -36,19 +52,30 @@ export const itemFor = (category: Category, key: string) => CATALOG.find((i) => 
 export const isOwned = (item: Item, unlocks: Unlock[]) => item.cost === 0 || live(unlocks).some((u) => u.id === item.id)
 
 // Price paid at purchase time is what counts, so a later price change never alters anyone's balance.
-export const spentXp = (unlocks: Unlock[]) => live(unlocks).reduce((a, u) => a + u.cost, 0)
+// A purchase of an id we do not know (an older build, or an item removed later) is treated as XP, as before gear existed.
+const currencyOf = (id: string): Currency => CATALOG.find((i) => i.id === id)?.currency ?? 'xp'
+const spentIn = (unlocks: Unlock[], c: Currency) => live(unlocks).filter((u) => currencyOf(u.id) === c).reduce((a, u) => a + u.cost, 0)
+export const spentXp = (unlocks: Unlock[]) => spentIn(unlocks, 'xp')
+export const spentGold = (unlocks: Unlock[]) => spentIn(unlocks, 'gold')
 export const spendableXp = (totalXp: number, unlocks: Unlock[]) => Math.max(0, totalXp - spentXp(unlocks))
+export const spendableGold = (earnedGold: number, unlocks: Unlock[]) => Math.max(0, earnedGold - spentGold(unlocks))
+export const balanceFor = (item: Item, balances: { xp: number; gold: number }) => (item.currency === 'gold' ? balances.gold : balances.xp)
 
 /** The key to actually USE: the equipped one if it is owned and exists, else the free default. (Settings can arrive
  *  from another device before the purchase record does, so never trust the equipped key blindly.) */
-export const DEFAULT_KEY: Record<Category, string> = { theme: 'default', sound: 'beep', trees: 'default' }
+export const DEFAULT_KEY: Record<Category, string> = { theme: 'default', sound: 'beep', trees: 'default', weapon: 'wooden', shield: 'wooden', armor: 'cloth', costume: 'none' }
+/** Which setting stores the equipped key of each category. */
+export const SETTING_OF: Record<Category, keyof Settings> = { theme: 'accent', sound: 'alarmSound', trees: 'treeSet', weapon: 'weapon', shield: 'shield', armor: 'armor', costume: 'costume' }
 export function effectiveKey(category: Category, key: string, unlocks: Unlock[]): string {
   const item = itemFor(category, key)
   return item && isOwned(item, unlocks) ? key : DEFAULT_KEY[category]
 }
 
-export const equippedKeys = (settings: Pick<Settings, 'accent' | 'alarmSound' | 'treeSet'>, unlocks: Unlock[]) => ({
+type EquipSettings = Pick<Settings, 'accent' | 'alarmSound' | 'treeSet' | 'weapon' | 'shield' | 'armor' | 'costume'>
+export const equippedKeys = (settings: EquipSettings, unlocks: Unlock[]): Record<Category, string> => ({
   theme: effectiveKey('theme', settings.accent, unlocks), sound: effectiveKey('sound', settings.alarmSound, unlocks), trees: effectiveKey('trees', settings.treeSet, unlocks),
+  weapon: effectiveKey('weapon', settings.weapon, unlocks), shield: effectiveKey('shield', settings.shield, unlocks),
+  armor: effectiveKey('armor', settings.armor, unlocks), costume: effectiveKey('costume', settings.costume, unlocks),
 })
 
 export const emojiFor = (kind: Parameters<typeof treeGlyph>[0], settings: Pick<Settings, 'treeSet'>, unlocks: Unlock[]) =>

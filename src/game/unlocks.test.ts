@@ -56,7 +56,7 @@ describe('balance', () => {
     expect(effectiveKey('sound', 'chime', [])).toBe('beep')
     expect(effectiveKey('trees', 'nonsense', [])).toBe('default')
     expect(effectiveKey('theme', 'ocean', [u('theme-ocean', 150)])).toBe('ocean')
-    expect(equippedKeys({ accent: 'grape', alarmSound: 'bell', treeSet: 'autumn' }, [u('sound-bell', 100)])).toEqual({ theme: 'default', sound: 'bell', trees: 'default' })
+    expect(equippedKeys({ ...s().settings, accent: 'grape', alarmSound: 'bell', treeSet: 'autumn' }, [u('sound-bell', 100)])).toMatchObject({ theme: 'default', sound: 'bell', trees: 'default' })
   })
 })
 

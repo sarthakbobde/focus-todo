@@ -38,7 +38,7 @@ export interface Goal extends Synced {
   target: number
 }
 
-// A reward bought with XP. Append-only and keyed by the item, so buying the same item on two devices is one purchase.
+// A reward bought with XP or gold (the item's currency says which). Append-only and keyed by the item, so buying the same item on two devices is one purchase.
 export interface Unlock extends Synced { id: string; cost: number }
 
 export interface Settings {
@@ -52,5 +52,9 @@ export interface Settings {
   accent: string // equipped colour theme key ('default' until you unlock another)
   alarmSound: string // equipped alarm sound key
   treeSet: string // equipped tree set key
+  weapon: string // equipped hero gear keys (see game/gear.ts)
+  shield: string
+  armor: string
+  costume: string
   timeZone: string // IANA zone; "today"/"this week" in reports are computed in this zone
 }

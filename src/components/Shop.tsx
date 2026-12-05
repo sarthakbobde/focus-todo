@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { CATALOG, CATEGORIES, isOwned, type Category, type Item } from '../game/unlocks'
+import { CATALOG, COSMETIC_CATEGORIES, isOwned, type Category, type Item } from '../game/unlocks'
 import { useGame } from '../game/useGame'
 import { playAlarm, unlockAudio } from '../sound'
 import { useStore } from '../store'
@@ -30,7 +30,7 @@ export function Shop() {
       {msg && <p className="shop-msg" role="status">{msg}</p>}
 
       <div className="seg shop-tabs" role="tablist" aria-label="Reward type">
-        {CATEGORIES.map((c) => {
+        {COSMETIC_CATEGORIES.map((c) => {
           const items = CATALOG.filter((i) => i.category === c.id)
           return (
             <button key={c.id} role="tab" aria-selected={tab === c.id} className={tab === c.id ? 'on' : ''} onClick={() => setTab(c.id)}>
@@ -40,7 +40,7 @@ export function Shop() {
         })}
       </div>
 
-      {CATEGORIES.filter((c) => c.id === tab).map((cat) => (
+      {COSMETIC_CATEGORIES.filter((c) => c.id === tab).map((cat) => (
         <div className="shop-cat" key={cat.id}>
           <h4>{cat.title}</h4>
           <p className="hint">{cat.blurb}</p>

@@ -24,7 +24,7 @@ Decisions already made:
 - **Past results stay put.** Power on day D uses only purchases made on or before D, so buying a sword today cannot turn last month's losses into wins. Edits to old sessions can still change an old result.
 - A day with no completed focus is an automatic loss.
 
-### 7.1 Hero and gear
+### 7.1 Hero and gear (done)
 - Layered avatar (emoji/SVG, no image files) with stats panel.
 - Shop gets Weapon, Shield, Armor and Costume tabs; one equipped item per slot, stored as prefs like the current equip.
 - Gold balance in the header; XP and level unchanged.

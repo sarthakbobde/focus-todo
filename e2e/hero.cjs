@@ -1,0 +1,80 @@
+// The hero (gear, gold, stats) in a real browser: buy and equip gear, see the avatar and stats change, survive a reload.
+// The seed deliberately has NO weapon/shield/armor/costume settings, like data saved before gear existed.
+const { chromium } = require('playwright')
+const assert = require('node:assert/strict')
+const fs = require('node:fs')
+const BASE = process.env.BASE_URL || 'http://localhost:8787'
+const SHOT = process.env.SHOT_DIR
+const step = (n) => console.log('✓', n)
+
+const seed = () => {
+  const now = Date.now(), DAY = 86400000, tz = Intl.DateTimeFormat().resolvedOptions().timeZone
+  const sessions = []
+  for (let d = 60; d >= 1; d--) { const t = new Date(now - d * DAY); t.setHours(9, 0, 0, 0); sessions.push({ id: `s${d}`, taskId: null, startedAt: t.getTime(), durationMs: 25 * 60000, status: 'completed', updatedAt: t.getTime() }) }
+  localStorage.setItem('focus-todo-v1', JSON.stringify({ version: 5, state: { projects: [{ id: 'inbox', name: 'Inbox', updatedAt: 0 }], tasks: [], sessions, unlocks: [], goals: [],
+    settings: { focusMin: 25, shortMin: 5, longMin: 15, longEvery: 4, autoStartNext: false, alarm: true, noise: 'off', accent: 'default', alarmSound: 'beep', treeSet: 'default', timeZone: tz },
+    activeTaskId: null, mode: 'focus', status: 'idle', endsAt: null, remainingMs: 1500000, resumedAt: null, startedAt: null, focusCount: 0, timerUpdatedAt: 0, prefsUpdatedAt: 0, cursor: 0, dirty: {} } }))
+}
+const num = (t) => Number(String(t).replace(/[^\d]/g, ''))
+
+;(async () => {
+  const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--enable-webgl'] })
+  const ctx = await browser.newContext({ viewport: { width: 1500, height: 950 }, colorScheme: 'light' })
+  const page = await ctx.newPage(); const errors = []
+  page.on('pageerror', (e) => errors.push(e.message))
+  page.on('console', (m) => m.type() === 'error' && !/GL Driver Message|GPU stall|ReadPixels/.test(m.text()) && errors.push(m.text()))
+  await page.addInitScript(seed); await page.goto(BASE); await page.waitForSelector('.timer')
+
+  // 60 days x 25 min = 1500 gold. The header shows it everywhere.
+  const gold = async () => num(await page.textContent('.chip-gold b'))
+  assert.equal(await gold(), 1500); step('the header shows 1,500 gold earned from the focus history (old saved data upgrades cleanly)')
+
+  await page.click('nav button:text("Forest")'); await page.waitForSelector('[data-testid=hero]')
+  const stat = async (id) => num(await page.textContent(`[data-stat=${id}] b`))
+  assert.deepEqual([await stat('strength'), await stat('focus'), await stat('resolve')], [26, 1, 61])
+  step('stats come from history: Strength 26 (25 focused hours), Focus 1, Resolve 61 (a 60-day streak)')
+  assert.match(await page.getAttribute('.hero-avatar', 'aria-label'), /Wooden sword, Wooden shield, Cloth tunic/)
+
+  // Buy and equip an iron sword (150 gold).
+  await page.click('[data-testid=hero] [role=tab]:text("Weapons")')
+  await page.click('[data-item=weapon-iron] button.primary')
+  assert.equal(await gold(), 1350); assert.equal(await page.textContent('.gold-balance b'), '🪙 1,350')
+  assert.match(await page.getAttribute('.hero-avatar', 'aria-label'), /Iron sword/)
+  assert.equal(await stat('strength'), 28); assert.match(await page.textContent('[data-stat=strength] .stat-bonus'), /\+2 gear/)
+  assert.equal(await page.isDisabled('[data-item=weapon-iron] button'), true) // "Equipped ✓"
+  step('buying the iron sword costs 150 gold, equips it, redraws the hero and adds +2 Strength')
+
+  // Armor and a crown are shown on the avatar; a piece you cannot afford is locked and says how much is missing.
+  await page.click('[data-testid=hero] [role=tab]:text("Armor")'); await page.click('[data-item=armor-leather] button.primary')
+  await page.click('[data-testid=hero] [role=tab]:text("Costumes")'); await page.click('[data-item=costume-crown] button.primary')
+  assert.match(await page.getAttribute('.hero-avatar', 'aria-label'), /Leather armor.*Crown/)
+  assert.equal(await gold(), 1350 - 200 - 800)
+  await page.click('[data-testid=hero] [role=tab]:text("Shields")')
+  assert.equal(await page.isDisabled('[data-item=shield-dragon] button'), true)
+  assert.match(await page.textContent('[data-item=shield-dragon]'), /gold to go/)
+  step('armor and a crown show on the hero; the 1,500 gold dragon shield stays locked and shows the gold still needed')
+
+  // Switching back to the starter sword is free and removes the bonus.
+  await page.click('[data-testid=hero] [role=tab]:text("Weapons")'); await page.click('[data-item=weapon-wooden] button')
+  assert.match(await page.getAttribute('.hero-avatar', 'aria-label'), /Wooden sword/); assert.equal(await gold(), 350)
+  await page.click('[data-item=weapon-iron] button') // owned: re-equip, no charge
+  assert.equal(await gold(), 350); step('owned gear can be swapped freely at no cost')
+
+  if (SHOT) { await page.screenshot({ path: `${SHOT}/hero-desktop.png`, fullPage: false }); await page.locator('[data-testid=hero]').screenshot({ path: `${SHOT}/hero-panel.png` }) }
+
+  // Everything survives a reload (IndexedDB).
+  await page.reload(); await page.waitForSelector('.timer'); await page.click('nav button:text("Forest")'); await page.waitForSelector('[data-testid=hero]')
+  assert.match(await page.getAttribute('.hero-avatar', 'aria-label'), /Iron sword.*Leather armor.*Crown/); assert.equal(await gold(), 350)
+  step('purchases and equipped gear survive a reload')
+
+  // Phone: no sideways scroll, avatar and stats still fit.
+  await page.setViewportSize({ width: 375, height: 800 })
+  const over = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
+  assert.ok(over <= 0, `no horizontal scroll on a phone (overflow ${over}px)`)
+  await page.locator('[data-testid=hero]').scrollIntoViewIfNeeded()
+  if (SHOT) await page.locator('[data-testid=hero]').screenshot({ path: `${SHOT}/hero-phone.png` })
+  step('the hero fits on a phone with no sideways scrolling')
+
+  assert.deepEqual(errors, [], 'no console errors')
+  await browser.close(); console.log('\nHERO E2E PASSED')
+})().catch((e) => { console.error(e); process.exit(1) })

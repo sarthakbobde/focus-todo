@@ -55,6 +55,7 @@ function Header({ onOpenForest }: { onOpenForest: () => void }) {
           <b>Lv {g.level.level}</b><span className="level-name">{g.level.title}</span>
           <span className="mini-meter" role="progressbar" aria-label="Progress to next level" aria-valuenow={Math.round(g.level.progress * 100)} aria-valuemin={0} aria-valuemax={100}><i style={{ width: `${g.level.progress * 100}%` }} /></span>
         </button>
+        <span className="chip-stat chip-gold" title="Gold to spend on hero gear">🪙 <b>{g.gold.spendable.toLocaleString()}</b></span>
         <span className="chip-stat" title="Focus sessions completed today">
           {pct !== null ? <>Today <b>{Math.round(value)}/{goal!.target}</b></> : <><b>{todayStats.n}</b> today</>}
           {pct !== null && <span className="mini-meter" role="progressbar" aria-valuenow={Math.round(pct)} aria-valuemin={0} aria-valuemax={100}><i style={{ width: `${pct}%` }} /></span>}
