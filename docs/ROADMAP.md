@@ -96,14 +96,15 @@ How it fits here, with no server change and no new sync kind:
 
 ## Phase 10: Game depth
 
-### 10.1 Daily quests
+### 10.1 Daily quests ✅ done
 - Three quests per day, picked from a fixed catalogue by a seeded function of the date (same on every device, nothing stored). Examples: 3 sessions before noon, clear 2 tasks, one 45 min+ session.
 - Completion is derived from sessions and tasks. Rewards add to XP as a derived bonus, like the goal-day bonus.
 - **Care:** day boundary uses the user's time zone, same as reports.
 
-### 10.2 Weekly challenge and seasons
+### 10.2 Weekly challenge and seasons ✅ done
 - A weekly goal with a rotating tree set and badge, derived from the ISO week.
 - New achievements go in `achievements.ts`.
+- Built: 13 daily quests in three tiers, 5 weekly challenges, a season badge for 6 weekly wins in one season, six new achievements. Rules in `src/game/quests.ts`, numbers in `balance.ts` (`QUESTS`).
 
 ---
 

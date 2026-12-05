@@ -3,7 +3,8 @@
 import { dailyValues, minuteOfDay, sessionDay, type Data } from '../reports/compute'
 import { addDays } from '../time'
 import type { Goal } from '../types'
-import { analyzeSessions, computeXp, levelForXp } from './xp'
+import { analyzeSessions, levelForXp } from './xp'
+import { computeProgress } from './quests'
 import { streakStats } from './streak'
 
 export interface Achievement { id: string; emoji: string; title: string; description: string; target: number; value: number; earned: boolean }
@@ -12,6 +13,7 @@ interface Features {
   sessions: number; minutes: number; tasksDone: number; longestChain: number; longestRun: number
   early: number; night: number; streak: number; goalDays: number; goodEstimates: number
   weekend: number; comebacks: number; level: number
+  questsDone: number; perfectDays: number; weeklyDone: number; seasonBadges: number
 }
 
 export function features(data: Data, tz: string, goal: Goal | undefined, today: string): Features {
@@ -42,7 +44,7 @@ export function features(data: Data, tz: string, goal: Goal | undefined, today: 
   return {
     sessions: rows.length, minutes, tasksDone: done.length, longestChain, longestRun, early, night, weekend, comebacks, goodEstimates, goalDays,
     streak: streakStats(data, tz, today, goal).longest,
-    level: levelForXp(computeXp(data, tz, goal, today).total),
+    ...(() => { const p = computeProgress(data, tz, goal, today); return { level: levelForXp(p.total), questsDone: p.questsDone, perfectDays: p.perfectDays, weeklyDone: p.weeklyDone, seasonBadges: p.report.badges.length } })(),
   }
 }
 const daysApart = (a: string, b: string) => Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / 86_400_000)
@@ -68,6 +70,12 @@ export const DEFINITIONS: Def[] = [
   { id: 'goal7', emoji: '🏅', title: 'Goal Getter', description: 'Hit your daily goal on 7 days', target: 7, value: (f) => f.goalDays },
   { id: 'weekend', emoji: '🛠️', title: 'Weekend Warrior', description: 'Focus on both Saturday and Sunday', target: 1, value: (f) => f.weekend },
   { id: 'comeback', emoji: '👋', title: 'Welcome Back', description: 'Return after a week away', target: 1, value: (f) => f.comebacks },
+  { id: 'quests10', emoji: '📜', title: 'Quest Taker', description: 'Complete 10 daily quests', target: 10, value: (f) => f.questsDone },
+  { id: 'quests100', emoji: '🗺️', title: 'Adventurer', description: 'Complete 100 daily quests', target: 100, value: (f) => f.questsDone },
+  { id: 'perfect5', emoji: '🌟', title: 'Perfect Days', description: 'Finish all three quests on 5 days', target: 5, value: (f) => f.perfectDays },
+  { id: 'weekly1', emoji: '🏆', title: 'Challenger', description: 'Win a weekly challenge', target: 1, value: (f) => f.weeklyDone },
+  { id: 'weekly5', emoji: '🥇', title: 'Challenge Streak', description: 'Win 5 weekly challenges', target: 5, value: (f) => f.weeklyDone },
+  { id: 'season1', emoji: '🍂', title: 'Season Badge', description: 'Earn a season badge (6 weekly wins in one season)', target: 1, value: (f) => f.seasonBadges },
   { id: 'level5', emoji: '⭐', title: 'Level 5', description: 'Reach level 5', target: 5, value: (f) => f.level },
   { id: 'level10', emoji: '🌟', title: 'Level 10', description: 'Reach level 10', target: 10, value: (f) => f.level },
 ]

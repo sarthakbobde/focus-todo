@@ -42,3 +42,11 @@ export const PETS = {
   feedsToMount: 5, // this many foods turn a pet into a mount
   petBonus: 0.005, mountBonus: 0.01, bonusCap: 0.08, // damage in the daily battle, capped
 }
+
+// Daily quests and the weekly challenge. All derived from sessions and tasks: nothing is stored.
+export const QUESTS = {
+  reward: { easy: { xp: 20, gold: 5 }, medium: { xp: 35, gold: 10 }, hard: { xp: 60, gold: 20 } },
+  perfectDayXp: 25, // all three quests on one day
+  weeklyReward: { xp: 150, gold: 40 },
+  seasonBadgeWeeks: 6, // weekly challenges needed in one season for its badge
+}

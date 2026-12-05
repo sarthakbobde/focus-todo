@@ -47,7 +47,8 @@ const seed = () => {
   // ---- loot is part of the gold balance: gold = focus minutes + loot ----
   const loot = num(rec.match(/loot\s*🪙\s*([\d,]+)/)[1]), minutes = (10 * 5 + 8) * 25
   assert.ok(loot > 0)
-  assert.equal(num(await page.textContent('.chip-gold b')), minutes + loot); step(`the header gold is ${minutes} (focus) + ${loot} (loot)`)
+  const total = num(await page.textContent('.chip-gold b')); assert.ok(total >= minutes + loot, `gold ${total} covers focus + loot`) // quest and weekly rewards add a calendar-dependent bonus on top
+  step(`the header gold is at least ${minutes} (focus) + ${loot} (loot); quests add ${total - minutes - loot}`)
 
   // ---- yesterday's result, shown once ----
   const res = await page.textContent('[data-testid=battle-result]')

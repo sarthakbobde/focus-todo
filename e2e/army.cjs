@@ -25,7 +25,7 @@ const seed = () => {
   page.on('pageerror', (e) => errors.push(e.message)); page.on('console', (m) => m.type() === 'error' && errors.push(m.text()))
   await page.addInitScript(seed); await page.goto(BASE); await page.waitForSelector('.timer')
   const gold = async () => num(await page.textContent('.chip-gold b'))
-  assert.equal(await gold(), 1000)
+  const extra = (await gold()) - 1000; assert.ok(extra >= 0 && extra % 40 === 0, `quest bonus ${extra}`) // weekly-challenge wins depend on the calendar
 
   await page.click('nav button:text("Hero")'); await page.waitForSelector('[data-testid=army]')
   assert.match(await page.textContent('[data-testid=army] .forest-head'), /0\s*\/ 10 units/); assert.match(await page.textContent('[data-testid=army]'), /No one has joined you yet/)
@@ -36,17 +36,19 @@ const seed = () => {
   // Recruit four squires (100 each), then a mage (450).
   for (let i = 1; i <= 4; i++) {
     await page.click('[data-unit=squire] button.primary')
-    assert.equal(await gold(), 1000 - i * 100)
+    assert.equal(await gold(), 1000 - i * 100 + extra)
     assert.match(await page.textContent('[data-unit=squire] .shop-name'), new RegExp(`${i}/4`))
   }
   assert.equal(await page.isDisabled('[data-unit=squire] button'), true); assert.match(await page.textContent('[data-unit=squire] .shop-actions'), /Maxed/)
-  await page.click('[data-unit=mage] button.primary'); assert.equal(await gold(), 150)
+  await page.click('[data-unit=mage] button.primary'); assert.equal(await gold(), 150 + extra)
   assert.match(await page.textContent('[data-testid=army] .forest-head'), /5\s*\/ 10 units.*\+16%/)
   assert.equal(await page.locator('[data-testid=army] .warband .unit-art').count(), 5); step('recruited 4 squires and a mage: 5 units, +16% damage, 1,000 → 150 gold')
 
   // You cannot afford the next one: the button is locked and says how much gold is missing.
-  assert.equal(await page.isDisabled('[data-unit=archer] button.primary'), true); assert.match(await page.textContent('[data-unit=archer]'), /10 gold to go/)
-  step('an archer (160) is locked and shows the 10 gold still needed')
+  const short = 160 - (150 + extra) // weekly-challenge bonuses may already cover it
+  if (short > 0) { assert.equal(await page.isDisabled('[data-unit=archer] button.primary'), true); assert.match(await page.textContent('[data-unit=archer]'), new RegExp(`${short} gold to go`)) }
+  else assert.equal(await page.isDisabled('[data-unit=archer] button.primary'), false)
+  step('an archer (160) is locked with the missing gold shown, or affordable if quest bonuses cover it')
 
   // The battle shows the army.
   assert.match(await page.textContent('[data-testid=battle] .battle-army'), /\+16% from your army/)
@@ -55,7 +57,7 @@ const seed = () => {
   if (SHOT) { await page.locator('[data-testid=army]').screenshot({ path: `${SHOT}/army-panel.png` }); await page.locator('[data-testid=battle]').screenshot({ path: `${SHOT}/army-battle.png` }) }
 
   await reloadApp(page, '.timer'); await page.click('nav button:text("Hero")'); await page.waitForSelector('[data-testid=army]')
-  assert.match(await page.textContent('[data-testid=army] .forest-head'), /5\s*\/ 10 units/); assert.equal(await gold(), 150); step('the army and the gold balance survive a reload')
+  assert.match(await page.textContent('[data-testid=army] .forest-head'), /5\s*\/ 10 units/); assert.equal(await gold(), 150 + extra); step('the army and the gold balance survive a reload')
 
   await page.setViewportSize({ width: 375, height: 800 }); await page.waitForSelector('[data-testid=army]')
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth) <= 0, 'no sideways scroll')

@@ -1,6 +1,7 @@
 import { progressText } from '../game/format'
 import { useGame } from '../game/useGame'
 import { useStore } from '../store'
+import { QuestMini } from './Quests'
 
 // Fills the column under the timer with something useful: today at a glance, and the next thing to aim for.
 export function TodayCard() {
@@ -30,6 +31,7 @@ export function TodayCard() {
           ? <span className="hint">🌱 Your first tree of the day is waiting.</span>
           : trees.map((t) => <span key={t.id} className={`tree ${t.kind}`} title={`${t.label} · ${t.minutes} min`}>{t.emoji}</span>)}
       </div>
+      <QuestMini />
       {next && (
         <div className="next-ach">
           <div className="next-title"><span aria-hidden="true">{next.emoji}</span> Next: <b>{next.title}</b></div>

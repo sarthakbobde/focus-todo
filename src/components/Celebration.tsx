@@ -3,6 +3,8 @@ import { emitHit } from '../game/hitFx'
 import { potion, species } from '../game/petTypes'
 import { snapshot } from '../game/useGame'
 import { DEFINITIONS } from '../game/achievements'
+import { QUESTS } from '../game/balance'
+import { QUEST_DEFS } from '../game/quests'
 import { XP, analyzeSessions, comboMultiplier, levelInfo, xpAtLevel } from '../game/xp'
 import { useStore } from '../store'
 
@@ -51,6 +53,11 @@ export function Celebration() {
         }
         if (next.damage > prev.damage) emitHit(next.damage - prev.damage, next.defeated)
         if (next.defeated && !prev.defeated) out.push({ id: ++seq, title: `⚔️ ${next.enemy} defeated!`, body: 'Today\'s fight is won. Your loot arrives when the day ends.', confetti: true })
+        for (const id of next.quests) if (!prev.quests.has(id)) {
+          const q = QUEST_DEFS.find((x) => x.id === id)!
+          out.push({ id: ++seq, title: 'Quest complete! 📜', body: `${q.emoji} ${q.title} · +${QUESTS.reward[q.tier].xp} XP`, confetti: false })
+        }
+        if (next.weekDone && !prev.weekDone) out.push({ id: ++seq, title: 'Weekly challenge won! 🏆', body: `+${QUESTS.weeklyReward.xp} XP and ${QUESTS.weeklyReward.gold} gold`, confetti: true })
         for (const [id, d] of next.drops) if (!prev.drops.has(id)) { // something dropped from the session you just finished
           const name = d.kind === 'egg' ? `${species(d.what)?.name ?? ''} egg` : d.kind === 'potion' ? `${potion(d.what)?.name ?? ''} potion` : 'pet treat'
           out.push({ id: ++seq, title: `${d.kind === 'egg' ? '🥚' : d.kind === 'potion' ? '🧪' : '🍎'} You found a ${name}!`, body: 'Open the Hero tab to hatch or feed your pets.', confetti: false })

@@ -9,7 +9,8 @@ import { streakStats } from './streak'
 import { companions, stableOf } from './pets'
 import { goldEarned, heroStats } from './hero'
 import { equippedKeys, spendableGold, spendableXp } from './unlocks'
-import { computeXp, levelForXp, levelInfo } from './xp'
+import { levelForXp, levelInfo } from './xp'
+import { computeProgress } from './quests'
 
 type State = ReturnType<typeof useStore.getState>
 
@@ -19,7 +20,7 @@ export function gameFor(s: Pick<State, 'sessions' | 'tasks' | 'projects' | 'goal
   const goal = s.goals.find((g) => g.id === 'daily' && !g.deleted)
   const tz = s.settings.timeZone
   const today = dayKey(now, tz)
-  const xp = computeXp(data, tz, goal, today)
+  const { report: quests, ...xp } = computeProgress(data, tz, goal, today)
   const equipped = equippedKeys(s.settings, s.unlocks)
   const streak = streakStats(data, tz, today, goal)
   const battle = battleReport(data, tz, goal, s.unlocks, today)
@@ -29,7 +30,7 @@ export function gameFor(s: Pick<State, 'sessions' | 'tasks' | 'projects' | 'goal
     xp, level: levelInfo(xp.total),
     spendable: spendableXp(xp.total, s.unlocks), // what you can still spend; the LEVEL uses total XP and never drops
     gold: { earned: gold, spendable: spendableGold(gold, s.unlocks) },
-    battle, stable, companions: companions(stable, s.settings.pet, s.settings.mount),
+    battle, stable, quests, companions: companions(stable, s.settings.pet, s.settings.mount),
     hero: heroStats(s.sessions, xp, streak.longest, equipped),
     streak,
     achievements: computeAchievements(data, tz, goal, today),
@@ -48,5 +49,5 @@ export function useGame() {
 // Light snapshot used to detect "just levelled up / just unlocked" right after a local event.
 export function snapshot(s: State) {
   const g = gameFor(s)
-  return { xp: g.xp.total, level: levelForXp(g.xp.total), defeated: g.battle.today.defeated, damage: g.battle.today.damage, enemy: g.battle.today.enemy.name, drops: new Map(g.stable.drops.map((d) => [d.id, d])), earned: new Set(g.achievements.filter((a) => a.earned).map((a) => a.id)) }
+  return { xp: g.xp.total, level: levelForXp(g.xp.total), defeated: g.battle.today.defeated, damage: g.battle.today.damage, enemy: g.battle.today.enemy.name, drops: new Map(g.stable.drops.map((d) => [d.id, d])), quests: new Set(g.quests.today.filter((q) => q.done).map((q) => q.def.id)), weekDone: g.quests.week.done, earned: new Set(g.achievements.filter((a) => a.earned).map((a) => a.id)) }
 }

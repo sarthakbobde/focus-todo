@@ -62,3 +62,25 @@ export function fromLocalInput(text: string, timeZone: string): number | null {
   for (let i = 0; i < 3; i++) { const p = zoneParts(ts, timeZone); ts += want - Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour, +p.minute) }
   return ts
 }
+
+// ---- ISO weeks (Monday to Sunday) and meteorological seasons -------------------------------------------------------------
+/** The Monday of the week containing this day. */
+export function weekStart(day: string): string {
+  const dow = (new Date(`${day}T00:00:00Z`).getUTCDay() + 6) % 7 // Monday = 0
+  return addDays(day, -dow)
+}
+/** 'YYYY-Www' by ISO 8601 (the week belongs to the year of its Thursday). */
+export function isoWeekKey(day: string): string {
+  const th = addDays(weekStart(day), 3), year = th.slice(0, 4)
+  const week = Math.floor((Date.parse(`${th}T00:00:00Z`) - Date.parse(`${year}-01-01T00:00:00Z`)) / 86_400_000 / 7) + 1
+  return `${year}-W${String(week).padStart(2, '0')}`
+}
+export type SeasonId = 'winter' | 'spring' | 'summer' | 'autumn'
+export const SEASON_NAMES: Record<SeasonId, string> = { winter: 'Winter', spring: 'Spring', summer: 'Summer', autumn: 'Autumn' }
+/** Meteorological seasons (winter = Dec to Feb, and Jan/Feb belong to the winter that began the December before). */
+export function seasonOf(day: string): { id: SeasonId; year: number; key: string; label: string } {
+  const m = +day.slice(5, 7), y = +day.slice(0, 4)
+  const id: SeasonId = m === 12 || m <= 2 ? 'winter' : m <= 5 ? 'spring' : m <= 8 ? 'summer' : 'autumn'
+  const year = id === 'winter' && m <= 2 ? y - 1 : y
+  return { id, year, key: `${id}-${year}`, label: id === 'winter' ? `Winter ${year}/${String(year + 1).slice(2)}` : `${SEASON_NAMES[id]} ${year}` }
+}
