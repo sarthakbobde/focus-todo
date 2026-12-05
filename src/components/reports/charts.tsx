@@ -27,7 +27,7 @@ export function BarChart({ points, label, unit = 'min' }: { points: { label: str
   )
 }
 
-export function Donut({ slices, label, center }: { slices: { label: string; value: number }[]; label: string; center?: string }) {
+export function Donut({ slices, label, center, colors }: { slices: { label: string; value: number }[]; label: string; center?: string; colors?: string[] }) {
   const total = slices.reduce((a, s) => a + s.value, 0)
   const R = 54, C = 2 * Math.PI * R
   let offset = 0
@@ -37,7 +37,7 @@ export function Donut({ slices, label, center }: { slices: { label: string; valu
       {slices.map((s, i) => {
         const len = (s.value / total) * C
         const el = (
-          <circle key={s.label + i} cx="70" cy="70" r={R} fill="none" strokeWidth="22" stroke={PALETTE[i % PALETTE.length]}
+          <circle key={s.label + i} cx="70" cy="70" r={R} fill="none" strokeWidth="22" stroke={colors?.[i] ?? PALETTE[i % PALETTE.length]}
             strokeDasharray={`${len} ${C - len}`} strokeDashoffset={-offset} transform="rotate(-90 70 70)">
             <title>{`${s.label}: ${Math.round(s.value)} min (${Math.round((s.value / total) * 100)}%)`}</title>
           </circle>
