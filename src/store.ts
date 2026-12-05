@@ -3,7 +3,8 @@ import { createJSONStorage, persist } from 'zustand/middleware'
 import { appStorage } from './storage'
 import { dayKey, defaultTimeZone, nextDue } from './time'
 import { computeXp } from './game/xp'
-import { CATALOG, isOwned, itemFor, spendableXp, type Category } from './game/unlocks'
+import { goldEarned } from './game/hero'
+import { CATALOG, SETTING_OF, balanceFor, isOwned, itemFor, spendableGold, spendableXp, type Category } from './game/unlocks'
 import type { Goal, Kind, Mode, Project, Repeat, Session, Settings, Task, Unlock } from './types'
 
 export interface RemoteChange { kind: Kind; id: string; data: Record<string, unknown>; updatedAt: number; deleted: boolean }
@@ -13,6 +14,7 @@ const uid = () => crypto.randomUUID()
 const DEFAULTS: Settings = {
   focusMin: 25, shortMin: 5, longMin: 15, longEvery: 4, autoStartNext: false, alarm: true, noise: 'off',
   accent: 'default', alarmSound: 'beep', treeSet: 'default',
+  weapon: 'wooden', shield: 'wooden', armor: 'cloth', costume: 'none',
   timeZone: defaultTimeZone(),
 }
 const INBOX: Project = { id: 'inbox', name: 'Inbox', updatedAt: 0 } // built in on every device, never synced
@@ -31,7 +33,7 @@ export interface NewTask {
 // Timer fields that travel between devices as one record (kind 'timer', id 'current').
 const TIMER_FIELDS = ['mode', 'status', 'endsAt', 'remainingMs', 'startedAt', 'resumedAt', 'focusCount', 'activeTaskId'] as const
 // Settings that sync (kind 'prefs'). timeZone is deliberately per-device: it describes where the device is.
-const PREF_FIELDS = ['focusMin', 'shortMin', 'longMin', 'longEvery', 'autoStartNext', 'alarm', 'noise', 'accent', 'alarmSound', 'treeSet'] as const
+const PREF_FIELDS = ['focusMin', 'shortMin', 'longMin', 'longEvery', 'autoStartNext', 'alarm', 'noise', 'accent', 'alarmSound', 'treeSet', 'weapon', 'shield', 'armor', 'costume'] as const
 
 interface State {
   projects: Project[]
@@ -190,15 +192,16 @@ export const useStore = create<State>()(
           return { goals: [...s.goals.filter((g) => g.id !== 'daily'), goal], dirty: { ...s.dirty, 'goal:daily': true } }
         }),
 
-      // Spend XP. The balance is derived (total XP minus what is already spent), so this just checks it and appends a
+      // Spend XP (cosmetics) or gold (hero gear). The balance is derived (total XP minus what is already spent), so this just checks it and appends a
       // purchase record. Two devices buying the same item write the same record id, which merges into one purchase.
       buyUnlock: (itemId) => {
         const s = get()
         const item = CATALOG.find((i) => i.id === itemId)
         if (!item || item.cost <= 0 || isOwned(item, s.unlocks)) return false
         const goal = s.goals.find((g) => g.id === 'daily' && !g.deleted)
-        const total = computeXp({ sessions: s.sessions, tasks: s.tasks, projects: s.projects }, s.settings.timeZone, goal, dayKey(Date.now(), s.settings.timeZone)).total
-        if (spendableXp(total, s.unlocks) < item.cost) return false
+        const xp = computeXp({ sessions: s.sessions, tasks: s.tasks, projects: s.projects }, s.settings.timeZone, goal, dayKey(Date.now(), s.settings.timeZone))
+        const balances = { xp: spendableXp(xp.total, s.unlocks), gold: spendableGold(goldEarned(xp), s.unlocks) }
+        if (balanceFor(item, balances) < item.cost) return false
         const u: Unlock = { id: item.id, cost: item.cost, updatedAt: Date.now() }
         set({ unlocks: [...s.unlocks.filter((x) => x.id !== u.id), u], dirty: { ...s.dirty, [`unlock:${u.id}`]: true } })
         return true
@@ -207,7 +210,7 @@ export const useStore = create<State>()(
         const s = get()
         const item = itemFor(category, key)
         if (!item || !isOwned(item, s.unlocks)) return // you can only equip what you own
-        s.updateSettings({ [{ theme: 'accent', sound: 'alarmSound', trees: 'treeSet' }[category]]: key } as Partial<Settings>)
+        s.updateSettings({ [SETTING_OF[category]]: key } as Partial<Settings>)
       },
 
       applyRemote: (changes, cursor) =>

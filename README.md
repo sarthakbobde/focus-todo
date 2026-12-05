@@ -82,6 +82,11 @@ cannot conflict between devices, and the rules can be tuned later. The code is i
 - **Rewards shop:** spend XP on accent colours (150), alarm sounds (100) and tree sets (200). Each purchase is a small append-only
   `unlock` record that syncs, so buying the same item on two devices is one purchase. Your **level** uses total XP and never drops;
   only the spendable balance does. If two offline devices together overspend, the balance clamps at 0.
+- **Hero and gear (RPG, phase 7.1):** your hero's Strength (focused hours), Focus (sessions of 45 min+) and Resolve (longest streak) are
+  derived from your history, so they are retroactive and never conflict between devices. Gear (weapons, shields, armor, costumes) adds to
+  them and is bought with **gold**, a second currency earned from plain focused minutes (no combo), finished tasks and goal days. XP and gold
+  are separate wallets. Gear purchases are the same `unlock` records; the equipped pieces sync as preferences. All numbers live in
+  `src/game/balance.ts` and `src/game/gear.ts`. The daily battle and army come next (see `docs/ROADMAP.md`).
 
 ## Detailed stats
 

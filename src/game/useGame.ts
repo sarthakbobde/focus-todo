@@ -5,7 +5,8 @@ import { dayKey } from '../time'
 import { computeAchievements } from './achievements'
 import { forestByDay, forestStats } from './forest'
 import { streakStats } from './streak'
-import { equippedKeys, spendableXp } from './unlocks'
+import { goldEarned, heroStats } from './hero'
+import { equippedKeys, spendableGold, spendableXp } from './unlocks'
 import { computeXp, levelForXp, levelInfo } from './xp'
 
 type State = ReturnType<typeof useStore.getState>
@@ -18,10 +19,14 @@ export function gameFor(s: Pick<State, 'sessions' | 'tasks' | 'projects' | 'goal
   const today = dayKey(now, tz)
   const xp = computeXp(data, tz, goal, today)
   const equipped = equippedKeys(s.settings, s.unlocks)
+  const streak = streakStats(data, tz, today, goal)
+  const gold = goldEarned(xp)
   return {
     xp, level: levelInfo(xp.total),
     spendable: spendableXp(xp.total, s.unlocks), // what you can still spend; the LEVEL uses total XP and never drops
-    streak: streakStats(data, tz, today, goal),
+    gold: { earned: gold, spendable: spendableGold(gold, s.unlocks) },
+    hero: heroStats(s.sessions, xp, streak.longest, equipped),
+    streak,
     achievements: computeAchievements(data, tz, goal, today),
     forest: forestByDay(data, tz, today, 30, equipped.trees), forestStats: forestStats(data), today, equipped,
   }

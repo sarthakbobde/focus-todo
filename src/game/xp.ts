@@ -59,17 +59,20 @@ export function comboAt(base: ComboBase | null, at: number) {
 }
 export const currentCombo = (sessions: Session[], at: number) => comboAt(comboBase(sessions), at)
 
-export interface XpBreakdown { total: number; focus: number; tasks: number; goals: number; longestChain: number; longestRun: number }
+export interface XpBreakdown { total: number; focus: number; tasks: number; goals: number; longestChain: number; longestRun: number; focusMinutes: number; tasksDone: number; goalDays: number }
 
 export function computeXp(data: Data, tz: string, goal: Goal | undefined, today: string): XpBreakdown {
   const { rows, longestChain, longestRun } = analyzeSessions(data.sessions)
   const focus = rows.reduce((a, r) => a + r.xp, 0)
   const tasks = data.tasks.filter((t) => !t.deleted && t.completed).length * XP.taskDone
-  let goals = 0
+  const tasksDone = data.tasks.filter((t) => !t.deleted && t.completed).length
+  const focusMinutes = rows.reduce((a, r) => a + Math.min(r.session.durationMs / 60_000, XP.maxMinutesPerSession), 0) // no combo: gold and stats use plain minutes
+  let goalDays = 0
   if (goal && !goal.deleted && goal.target > 0) {
-    for (const v of dailyValues(data, tz, goal.metric, { from: '0000-01-01', to: today }).values()) if (v >= goal.target) goals += XP.goalDay
+    for (const v of dailyValues(data, tz, goal.metric, { from: '0000-01-01', to: today }).values()) if (v >= goal.target) goalDays += 1
   }
-  return { total: Math.round(focus + tasks + goals), focus: Math.round(focus), tasks, goals, longestChain, longestRun }
+  const goals = goalDays * XP.goalDay
+  return { total: Math.round(focus + tasks + goals), focus: Math.round(focus), tasks, goals, longestChain, longestRun, focusMinutes, tasksDone, goalDays }
 }
 
 // ---- levels: level L starts at 50·L·(L-1) XP  (L2=100, L3=300, L4=600, L5=1000, ...) ----
