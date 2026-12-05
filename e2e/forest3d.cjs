@@ -57,8 +57,11 @@ const waitDrawn = (page) => page.waitForFunction(() => { const c = document.quer
   assert.notEqual(az1, az0, `dragging rotated the forest (${az0} -> ${az1})`)
   step('dragging rotates the view, and it holds still when Rotate is off')
 
-  await page.click('button:text("Reset view")'); await page.waitForTimeout(900)
-  assert.ok(Math.abs(Number((await data(page)).azimuth) - az0) < 0.08, 'Reset view returns to the starting angle')
+  await page.click('button:text("Reset view")')
+  // The camera eases back with damping; slow CI machines (software WebGL) need longer than a fixed wait, so poll until it arrives.
+  const deadline = Date.now() + 15000; let az2 = Infinity
+  while (Date.now() < deadline) { az2 = Number((await data(page)).azimuth); if (Math.abs(az2 - az0) < 0.08) break; await page.waitForTimeout(250) }
+  assert.ok(Math.abs(az2 - az0) < 0.08, `Reset view returns to the starting angle (${az0} -> ${az2})`)
   step('Reset view returns to the starting angle')
 
   // hover a tree: scan a grid until the ray hits one
