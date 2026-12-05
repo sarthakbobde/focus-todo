@@ -6,6 +6,7 @@ import { computeXp } from './game/xp'
 import { recruitBlock } from './game/army'
 import { battleReport } from './game/battle'
 import { goldEarned } from './game/hero'
+import { checkSession } from './sessions'
 import { feedBlock, feedId, hatchBlock, hatchId, stableOf } from './game/pets'
 import { CATALOG, SETTING_OF, balanceFor, isOwned, itemFor, spendableGold, spendableXp, type Category } from './game/unlocks'
 import type { Goal, Kind, Mode, Project, Repeat, Session, Settings, Task, Unlock } from './types'
@@ -76,6 +77,10 @@ interface State {
   toggleTask: (id: string) => void
   removeTask: (id: string) => void
   setActiveTask: (id: string | null) => void
+  // Hand-made sessions (forgot the timer, or worked without it). Return an error message, or null when it worked.
+  logSession: (o: { taskId: string | null; startedAt: number; minutes: number }) => string | null
+  editSession: (id: string, o: { taskId?: string | null; startedAt?: number; minutes?: number }) => string | null
+  removeSession: (id: string) => void
   setDailyGoal: (metric: Goal['metric'], target: number) => void
   hatchPet: (species: string, potion: string) => boolean // false when you lack the egg or potion, or already have that pet
   feedPet: (key: string) => boolean // false when there is no food or it is already a mount
@@ -190,6 +195,30 @@ export const useStore = create<State>()(
           ...(s.activeTaskId === id ? { activeTaskId: null, ...touchTimer(s) } : {}),
         })),
       setActiveTask: (id) => set((s) => ({ activeTaskId: id, ...touchTimer(s) })),
+      // Sessions are the source of truth for XP, streaks, the forest, battles and drops, so these only append or edit a session
+      // record (random id for manual ones; the deterministic focus-<start> id belongs to the timer). Everything else re-derives.
+      logSession: ({ taskId, startedAt, minutes }) => {
+        const bad = checkSession(startedAt, minutes, Date.now())
+        if (bad) return bad
+        const id = `manual-${uid()}`, now = Date.now()
+        const session: Session = { id, taskId, startedAt, durationMs: minutes * 60_000, status: 'completed', updatedAt: now }
+        set((s) => ({ sessions: [...s.sessions, session], dirty: { ...s.dirty, [`session:${id}`]: true } }))
+        return null
+      },
+      editSession: (id, o) => {
+        const cur = get().sessions.find((x) => x.id === id && !x.deleted)
+        if (!cur) return 'That session no longer exists.'
+        const startedAt = o.startedAt ?? cur.startedAt, minutes = o.minutes ?? Math.round(cur.durationMs / 60_000)
+        const bad = checkSession(startedAt, minutes, Date.now())
+        if (bad) return bad
+        set((s) => ({
+          sessions: s.sessions.map((x) => (x.id === id ? { ...x, startedAt, durationMs: minutes * 60_000, taskId: o.taskId === undefined ? x.taskId : o.taskId, updatedAt: bump(x.updatedAt) } : x)),
+          dirty: { ...s.dirty, [`session:${id}`]: true },
+        }))
+        return null
+      },
+      removeSession: (id) =>
+        set((s) => ({ sessions: s.sessions.map((x) => (x.id === id ? { ...x, deleted: true, updatedAt: bump(x.updatedAt) } : x)), dirty: { ...s.dirty, [`session:${id}`]: true } })),
       setDailyGoal: (metric, target) =>
         set((s) => {
           const prev = s.goals.find((g) => g.id === 'daily')

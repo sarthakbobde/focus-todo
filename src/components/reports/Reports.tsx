@@ -14,6 +14,7 @@ import { downloadCsv, downloadXlsx } from '../../export/download'
 import { streakStats } from '../../game/streak'
 import { Icon } from '../icons'
 import { EmptyStats } from './EmptyStats'
+import { SessionLog } from './SessionLog'
 import { BarChart, Donut, Heatmap, PALETTE } from './charts'
 import { HBars, LineArea, MonthCalendar, PunchCard, StackedBars, WeekTimeline } from './detailCharts'
 
@@ -22,7 +23,7 @@ const PRESETS: Preset[] = ['7d', '30d', '90d', '365d', 'all', 'custom']
 const PRESET_LABEL: Record<Preset, string> = { '7d': '7 days', '30d': '30 days', '90d': '90 days', '365d': '1 year', all: 'All time', custom: 'Custom' }
 const fmtMin = (m: number) => (m >= 60 ? `${Math.floor(m / 60)}h ${Math.round(m % 60)}m` : `${Math.round(m)}m`)
 const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
-const JUMPS: [string, string][] = [['glance', 'Summary'], ['trends', 'Trends'], ['projects', 'Projects'], ['rhythm', 'Rhythm'], ['timeline', 'Timeline'], ['calendar', 'Calendar'], ['tasks', 'Top tasks']]
+const JUMPS: [string, string][] = [['glance', 'Summary'], ['trends', 'Trends'], ['projects', 'Projects'], ['rhythm', 'Rhythm'], ['timeline', 'Timeline'], ['calendar', 'Calendar'], ['tasks', 'Top tasks'], ['sessions', 'Sessions']]
 
 function Delta({ cur, prev }: { cur: number; prev: number }) {
   const d = delta(cur, prev)
@@ -118,7 +119,7 @@ export function Reports() {
   const { cur, prev } = r
 
   // Nothing recorded yet at all (checked across ALL projects, so filtering to an empty project never hides the toolbar).
-  if (!sessions.some((x) => !x.deleted)) return <EmptyStats />
+  if (!sessions.some((x) => !x.deleted)) return <><EmptyStats /><section className="panel"><h3>Log time you worked without the timer</h3><SessionLog /></section></>
 
   return (
     <div className="reports">
@@ -323,6 +324,11 @@ export function Reports() {
             </table>
           )}
           {r.top.length > 6 && <button className="link-btn" onClick={() => setShowAllTasks(!showAllTasks)}>{showAllTasks ? 'Show fewer' : `Show all ${Math.min(30, r.top.length)} tasks`}</button>}
+        </section>
+
+        <section className="rsec span-all" id="sec-sessions">
+          <h3>Sessions <small>(fix a mistake or add time you forgot to track)</small></h3>
+          <SessionLog />
         </section>
       </div>
     </div>

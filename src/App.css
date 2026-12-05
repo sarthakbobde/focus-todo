@@ -372,3 +372,14 @@ html[data-theme='dark'] .forest3d-canvas { background: #0b1026; }
 .enemy-wrap.ko .enemy-art { filter: grayscale(.8) brightness(.9); transform: rotate(-14deg) translateY(6%); opacity: .75; transition: transform .5s, opacity .5s, filter .5s; }
 .hp-meter > div { transition: width .9s cubic-bezier(.2, .8, .2, 1); }
 @media (prefers-reduced-motion: reduce) { .enemy-art.hit, .slash::after { animation: none; } .dmg-float { animation-duration: .01s; animation-delay: 1s; } }
+
+/* session log */
+.session-log { display: grid; gap: 8px; } .log-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.log-form, .log-row.editing { border: 1px solid var(--border); border-radius: 12px; padding: 10px; background: var(--surface-2); display: grid; gap: 8px; }
+.log-fields { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 2fr) minmax(0, 1fr); gap: 8px; } .log-fields label { display: grid; gap: 3px; font-size: 12px; opacity: .85; } .log-fields input, .log-fields select { width: 100%; min-width: 0; }
+.log-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; } .form-err { color: #d1242f; font-size: 13px; }
+.log-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.log-row { display: grid; grid-template-columns: 150px minmax(0, 1fr) auto auto; gap: 10px; align-items: center; padding: 7px 4px; border-bottom: 1px solid var(--border); font-size: 14px; }
+.log-row.editing { grid-template-columns: minmax(0, 1fr); } .log-row.abandoned { opacity: .7; } .log-when { color: var(--muted, inherit); white-space: nowrap; } .log-task { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .log-task em { opacity: .65; font-style: normal; font-size: 12px; }
+.log-btns { display: flex; gap: 4px; align-items: center; } .log-btns button, .log-head button { padding: 4px 10px; font-size: 13px; } button.danger { background: #d1242f; color: #fff; border-color: transparent; }
+@media (max-width: 640px) { .log-fields { grid-template-columns: minmax(0, 1fr); } .log-row { grid-template-columns: minmax(0, 1fr) auto; } .log-when { grid-column: 1 / -1; } .log-btns { grid-column: 1 / -1; justify-content: flex-end; } }

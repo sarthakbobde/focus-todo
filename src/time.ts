@@ -39,3 +39,26 @@ export function nextDue(due: string, repeat: 'daily' | 'weekly' | 'monthly'): st
   const last = new Date(Date.UTC(ny, nm, 0)).getUTCDate()
   return `${ny}-${String(nm).padStart(2, '0')}-${String(Math.min(d, last)).padStart(2, '0')}`
 }
+
+// ---- <input type="datetime-local"> in a chosen time zone ------------------------------------------------------------
+// The browser's input has no zone, so we convert in the user's chosen zone (Settings), the same one the reports use.
+const partFormatters = new Map<string, Intl.DateTimeFormat>()
+function zoneParts(ts: number, timeZone: string) {
+  let f = partFormatters.get(timeZone)
+  if (!f) partFormatters.set(timeZone, (f = new Intl.DateTimeFormat('en-CA', { timeZone, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' })))
+  return Object.fromEntries(f.formatToParts(ts).map((p) => [p.type, p.value])) as Record<string, string>
+}
+/** 'YYYY-MM-DDTHH:mm' as the wall clock reads in that zone. */
+export function toLocalInput(ts: number, timeZone: string): string {
+  const p = zoneParts(ts, timeZone)
+  return `${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}`
+}
+/** The instant that reads 'YYYY-MM-DDTHH:mm' on the wall clock of that zone (null if the text is not that shape). Settles on a DST edge. */
+export function fromLocalInput(text: string, timeZone: string): number | null {
+  const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/.exec(text)
+  if (!m) return null
+  const want = Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5])
+  let ts = want
+  for (let i = 0; i < 3; i++) { const p = zoneParts(ts, timeZone); ts += want - Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour, +p.minute) }
+  return ts
+}
