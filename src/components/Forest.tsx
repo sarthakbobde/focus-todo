@@ -101,7 +101,6 @@ export function Forest() {
       <Army />
       <Pets />
       <Records />
-      <Shop />
       </div>
       <div className="fcol">
       <Recap />
@@ -120,6 +119,7 @@ export function Forest() {
           ))}
         </ul>
       </div>
+      <Shop />
       </div>
       </div>
     </section>

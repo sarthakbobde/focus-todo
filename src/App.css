@@ -317,7 +317,7 @@ html[data-theme='dark'] .forest3d-canvas { background: #0b1026; }
 
 /* daily battle (7.2) */
 .enemy-art { image-rendering: pixelated; flex: none; }
-.battle-compact { display: flex; gap: 12px; align-items: center; } .battle-compact-body { flex: 1; min-width: 0; display: grid; gap: 4px; }
+.battle-compact { margin-top: 14px; display: flex; gap: 12px; align-items: center; } .battle-compact-body { flex: 1; min-width: 0; display: grid; gap: 4px; }
 .battle-compact.won { border-color: #1f9d6b; }
 .battle-name { font-weight: 700; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .boss-tag { background: #c2410c; color: #fff; border-radius: 6px; padding: 1px 6px; font-size: 11px; letter-spacing: .04em; }
