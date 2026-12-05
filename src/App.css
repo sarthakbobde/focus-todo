@@ -383,3 +383,10 @@ html[data-theme='dark'] .forest3d-canvas { background: #0b1026; }
 .log-row.editing { grid-template-columns: minmax(0, 1fr); } .log-row.abandoned { opacity: .7; } .log-when { color: var(--muted, inherit); white-space: nowrap; } .log-task { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .log-task em { opacity: .65; font-style: normal; font-size: 12px; }
 .log-btns { display: flex; gap: 4px; align-items: center; } .log-btns button, .log-head button { padding: 4px 10px; font-size: 13px; } button.danger { background: #d1242f; color: #fff; border-color: transparent; }
 @media (max-width: 640px) { .log-fields { grid-template-columns: minmax(0, 1fr); } .log-row { grid-template-columns: minmax(0, 1fr) auto; } .log-when { grid-column: 1 / -1; } .log-btns { grid-column: 1 / -1; justify-content: flex-end; } }
+
+/* task details */
+.task { flex-wrap: wrap; } .task-details { flex-basis: 100%; display: grid; gap: 10px; padding: 8px 4px 4px 30px; }
+.subtasks ul { list-style: none; margin: 4px 0; padding: 0; display: grid; gap: 2px; } .subtasks li { display: flex; align-items: center; gap: 8px; font-size: 14px; } .subtasks li span { flex: 1; min-width: 0; overflow-wrap: anywhere; } .subtasks li.done span { text-decoration: line-through; opacity: .6; }
+.sub-progress { display: flex; align-items: center; gap: 8px; } .sub-progress .meter { flex: 1; } .sub-add input { width: 100%; }
+.notes { display: grid; gap: 4px; font-size: 12px; opacity: .9; } .notes textarea { width: 100%; resize: vertical; font: inherit; font-size: 14px; }
+.sub-pill.all { color: #1f9d6b; }

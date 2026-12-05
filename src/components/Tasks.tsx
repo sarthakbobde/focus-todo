@@ -4,7 +4,9 @@ import { SMART_LISTS, inSmartList, type SmartList } from '../smartLists'
 import { useStore } from '../store'
 import { addDays, dayKey } from '../time'
 import type { Repeat } from '../types'
+import { progress } from '../taskDetails'
 import { Icon } from './icons'
+import { TaskDetails } from './TaskDetails'
 
 export function Tasks() {
   const { tasks: allTasks, sessions, projects, activeTaskId, addTask, addProject, toggleTask, removeTask, setActiveTask } = useStore()
@@ -18,6 +20,8 @@ export function Tasks() {
   const [priority, setPriority] = useState<0 | 1 | 2 | 3>(0)
   const [dueDate, setDueDate] = useState('')
   const [repeat, setRepeat] = useState<Repeat>('none')
+  const [expanded, setExpanded] = useState<Set<string>>(() => new Set())
+  const toggleOpen = (id: string) => setExpanded((s) => { const n = new Set(s); if (!n.delete(id)) n.add(id); return n })
 
   const inputRef = useRef<HTMLInputElement>(null)
   // The hint chips are real: clicking one types its shortcut into the field (project chips use your own project names).
@@ -130,7 +134,7 @@ export function Tasks() {
 
       <ul className="task-list">
         {visible.map((t) => {
-          const done = doneCount.get(t.id) ?? 0
+          const done = doneCount.get(t.id) ?? 0, sub = progress(t.subtasks), open = expanded.has(t.id)
           return (
             <li key={t.id} className={`task ${t.completed ? 'completed' : ''} ${t.id === activeTaskId ? 'active' : ''}`}>
               <input type="checkbox" checked={t.completed} onChange={() => toggleTask(t.id)} aria-label={`Complete ${t.title}`} />
@@ -140,6 +144,8 @@ export function Tasks() {
                   {t.priority > 0 && <span className={`prio p${t.priority}`}>{['', 'Low', 'Medium', 'High'][t.priority]}</span>}
                   {t.dueDate && <span className={`due ${!t.completed && t.dueDate < today ? 'late' : ''}`}><Icon name="calendar" size={13} /> {dueLabel(t.dueDate)}</span>}
                   {t.repeat && t.repeat !== 'none' && <span className="due"><Icon name="repeat" size={13} /> {t.repeat}</span>}
+                  {sub.total > 0 && <span className={`due sub-pill ${sub.done === sub.total ? 'all' : ''}`} title={`${sub.done} of ${sub.total} sub-tasks done`} data-testid="sub-progress">☑ {sub.done}/{sub.total}</span>}
+                  {t.notes && <span className="due" title="Has notes">📝</span>}
                   <span className={`pomos ${done > t.estimate ? 'over' : ''}`} title={`${done} of ${t.estimate} pomodoros`}>
                     {/* dots show progress against the estimate (capped, so a long-running task cannot flood the row) */}
                     {Array.from({ length: Math.min(Math.max(t.estimate, 1), 8) }, (_, i) => <i key={i} className={i < Math.min(done, 8) ? 'on' : ''} />)}
@@ -148,7 +154,9 @@ export function Tasks() {
                 </div>
               </div>
               {t.id === activeTaskId && <span className="focusing">Focusing</span>}
+              <button className="icon-btn" onClick={() => toggleOpen(t.id)} aria-expanded={open} aria-label={`${open ? 'Hide' : 'Show'} details for ${t.title}`} title="Notes and sub-tasks">{open ? '▾' : '▸'}</button>
               <button className="icon-btn" onClick={() => removeTask(t.id)} aria-label="Delete" title="Delete"><Icon name="trash" size={16} /></button>
+              {open && <TaskDetails task={t} />}
             </li>
           )
         })}

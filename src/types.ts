@@ -8,6 +8,8 @@ interface Synced { updatedAt: number; deleted?: boolean }
 
 export interface Project extends Synced { id: string; name: string }
 
+export interface Subtask { id: string; title: string; done: boolean }
+
 export interface Task extends Synced {
   id: string
   title: string
@@ -19,6 +21,8 @@ export interface Task extends Synced {
   completed: boolean
   completedAt: number | null // needed for "tasks completed per day" reports
   createdAt: number
+  notes?: string // free text, up to 10,000 characters (see taskDetails.ts)
+  subtasks?: Subtask[] // a checklist, up to 50 items; saved with the task as one unit
 }
 
 // Append-only log of focus sessions. Stats and per-task counts are *derived* from this,

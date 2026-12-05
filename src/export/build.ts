@@ -1,5 +1,6 @@
 // Turns report data into plain sheet definitions. No exceljs here, so it is cheap to unit test and
 // shared by the xlsx and CSV writers.
+import { progress } from '../taskDetails'
 import {
   autoBucket, byHour, daysBetween, distribution, kpi, minuteOfDay, sessionsIn, streaks, trend,
   type Data, type DayRange,
@@ -153,6 +154,7 @@ export function buildSheets({ data, tz, range, projectId, goal, today }: BuildOp
       { header: 'Task', width: 36 }, { header: 'Project', width: 18 }, { header: 'Priority', width: 10 }, { header: 'Due date', width: 12, fmt: 'date' },
       { header: 'Estimated pomodoros', width: 19, fmt: 'int' }, { header: 'Pomodoros in range', width: 18, fmt: 'int' },
       { header: 'Completed', width: 10 }, { header: 'Completed at', width: 18, fmt: 'datetime' }, { header: 'Created', width: 18, fmt: 'datetime' },
+      { header: 'Sub-tasks done', width: 14, fmt: 'int' }, { header: 'Sub-tasks total', width: 14, fmt: 'int' }, { header: 'Notes', width: 50 },
     ],
     rows: data.tasks
       .filter((t) => !t.deleted && (!pid || (t.projectId ?? 'inbox') === pid))
@@ -160,6 +162,7 @@ export function buildSheets({ data, tz, range, projectId, goal, today }: BuildOp
         t.title, nameOf(t.projectId ?? 'inbox'), PRIORITY[t.priority ?? 0], t.dueDate ? dateOnly(t.dueDate) : null,
         t.estimate, done.get(t.id) ?? 0, t.completed ? 'Yes' : 'No',
         t.completedAt ? wallClock(t.completedAt, tz) : null, wallClock(t.createdAt, tz),
+        progress(t.subtasks).done, progress(t.subtasks).total, t.notes ?? '',
       ]),
   }
 
