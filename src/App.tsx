@@ -7,6 +7,7 @@ import { Settings } from './components/Settings'
 import { ThemeToggle } from './components/ThemeToggle'
 import { BattleCompact } from './components/Battle'
 import { TodayCard } from './components/TodayCard'
+import { IdleNudge } from './components/IdleNudge'
 import { HeroTab } from './components/HeroTab'
 import { CommandPalette } from './components/CommandPalette'
 import { Tasks } from './components/Tasks'
@@ -131,6 +132,7 @@ export default function App() {
         </main>
       </div>
       <CommandPalette open={paletteOpen} setOpen={setPaletteOpen} go={setTab} />
+      <IdleNudge />
       <Celebration />
     </div>
   )
