@@ -89,6 +89,7 @@ interface State {
   editSession: (id: string, o: { taskId?: string | null; startedAt?: number; minutes?: number }) => string | null
   removeSession: (id: string) => void
   setDailyGoal: (metric: Goal['metric'], target: number) => void
+  refundGold: () => number // undo every gold purchase (gear, army); returns the gold given back
   hatchPet: (species: string, potion: string) => boolean // false when you lack the egg or potion, or already have that pet
   feedPet: (key: string) => boolean // false when there is no food or it is already a mount
   buyUnlock: (itemId: string) => boolean // false when unknown, already owned, or not enough XP
@@ -115,6 +116,9 @@ const touchTimer = (s: State): Partial<State> => ({
   timerUpdatedAt: bump(s.timerUpdatedAt),
   dirty: { ...s.dirty, 'timer:current': true },
 })
+
+/** While sample data is loaded, anything you buy or hatch is flagged as sample data too, so removing the sample data also removes what its gold paid for. */
+const demoFlag = (s: Pick<State, 'tasks' | 'sessions' | 'projects'>) => ([...s.tasks, ...s.sessions, ...s.projects].some((x) => x.demo) ? { demo: true as const } : {})
 
 export const elapsedMs = (s: Pick<State, 'status' | 'remainingMs' | 'resumedAt'>, now: number) =>
   s.remainingMs + (s.status === 'running' && s.resumedAt ? now - s.resumedAt : 0)
@@ -259,22 +263,31 @@ export const useStore = create<State>()(
         const loot = battleReport(data, s.settings.timeZone, goal, s.unlocks, today).loot // gold from battles you won
         const balances = { xp: spendableXp(xp.total, s.unlocks), gold: spendableGold(goldEarned(xp, loot), s.unlocks) }
         if (balanceFor(item, balances) < item.cost) return false
-        const u: Unlock = { id: item.id, cost: item.cost, updatedAt: Date.now() }
+        const u: Unlock = { id: item.id, cost: item.cost, updatedAt: Date.now(), ...demoFlag(s) }
         set({ unlocks: [...s.unlocks.filter((x) => x.id !== u.id), u], dirty: { ...s.dirty, [`unlock:${u.id}`]: true } })
         return true
+      },
+      // For when your gold is stuck at 0 because you spent more than you now earn (typically after removing old sample data): give every gold purchase back.
+      refundGold: () => {
+        const s = get(), now = Date.now(), gold = s.unlocks.filter((u) => !u.deleted && CATALOG.find((i) => i.id === u.id)?.currency === 'gold')
+        if (!gold.length) return 0
+        const ids = new globalThis.Set(gold.map((u) => u.id)), dirty = { ...s.dirty }
+        gold.forEach((u) => { dirty[`unlock:${u.id}`] = true })
+        set({ unlocks: s.unlocks.map((u) => (ids.has(u.id) ? { ...u, deleted: true, updatedAt: Math.max(now, u.updatedAt + 1) } : u)), dirty })
+        return gold.reduce((a, u) => a + u.cost, 0)
       },
       // Pets: only your own actions are stored (cost-0 records); eggs, potions and food are derived from sessions (game/pets.ts).
       hatchPet: (species, potion) => {
         const s = get(), st = stableOf(s.sessions, s.unlocks, s.settings.timeZone)
         if (hatchBlock(st, species, potion)) return false
-        const u: Unlock = { id: hatchId(species, potion), cost: 0, updatedAt: Date.now() }
+        const u: Unlock = { id: hatchId(species, potion), cost: 0, updatedAt: Date.now(), ...demoFlag(s) }
         set({ unlocks: [...s.unlocks.filter((x) => x.id !== u.id), u], dirty: { ...s.dirty, [`unlock:${u.id}`]: true } })
         return true
       },
       feedPet: (key) => {
         const s = get(), st = stableOf(s.sessions, s.unlocks, s.settings.timeZone)
         if (feedBlock(st, key) || !st.nextFood) return false
-        const u: Unlock = { id: feedId(st.nextFood, key), cost: 0, updatedAt: Date.now() }
+        const u: Unlock = { id: feedId(st.nextFood, key), cost: 0, updatedAt: Date.now(), ...demoFlag(s) }
         set({ unlocks: [...s.unlocks.filter((x) => x.id !== u.id), u], dirty: { ...s.dirty, [`unlock:${u.id}`]: true } })
         return true
       },
@@ -349,10 +362,11 @@ export const useStore = create<State>()(
       },
       clearDemo: () =>
         set((s) => {
-          const gone = new Set([...s.tasks, ...s.sessions, ...s.projects].filter((x) => x.demo).map((x) => x.id))
+          // Purchases, hatchings and feedings made WHILE sample data was loaded are sample data too: the gold and drops that paid for them go away with it.
+          const gone = new Set([...s.tasks, ...s.sessions, ...s.projects, ...s.unlocks].filter((x) => x.demo).map((x) => x.id))
           const dirty = Object.fromEntries(Object.entries(s.dirty).filter(([k]) => !gone.has(k.slice(k.indexOf(':') + 1))))
           return {
-            tasks: s.tasks.filter((x) => !x.demo), sessions: s.sessions.filter((x) => !x.demo), projects: s.projects.filter((x) => !x.demo), dirty: dirty as Record<string, true>,
+            tasks: s.tasks.filter((x) => !x.demo), sessions: s.sessions.filter((x) => !x.demo), unlocks: s.unlocks.filter((x) => !x.demo), projects: s.projects.filter((x) => !x.demo), dirty: dirty as Record<string, true>,
             ...(s.activeTaskId && gone.has(s.activeTaskId) ? { activeTaskId: null, ...touchTimer(s) } : {}),
           }
         }),
