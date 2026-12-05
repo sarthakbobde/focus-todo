@@ -306,9 +306,11 @@ html[data-theme='dark'] .forest3d-canvas { background: #0b1026; }
 @media (min-width: 900px) { .detail-kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 
 /* hero (7.1) */
-.hero-top { display: grid; grid-template-columns: minmax(0, 150px) minmax(0, 1fr); gap: 14px; align-items: center; margin: 8px 0; }
-.hero-avatar { width: 100%; max-width: 150px; height: auto; image-rendering: pixelated; }
+.hero-top { display: grid; grid-template-columns: minmax(0, 190px) minmax(0, 1fr); gap: 14px; align-items: center; margin: 8px 0; }
+.hero-stage { display: grid; gap: 6px; justify-items: center; } .stance-pick { max-width: 100%; } .stance-pick button { padding: 4px 9px; font-size: 12.5px; }
+.hero-avatar { width: 100%; max-width: 190px; height: auto; image-rendering: pixelated; }
 .hero-stats { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
 .hero-stats li { display: flex; align-items: baseline; gap: 8px; padding: 8px 10px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); }
 .hero-stats .stat-name { flex: 1; } .hero-stats b { font-size: 1.15rem; font-variant-numeric: tabular-nums; } .stat-bonus { color: var(--focus); font-weight: 600; }
 .swatch.sq { border-radius: 8px; } .gold-balance b { font-size: 1rem; } .chip-gold { white-space: nowrap; }
+@media (max-width: 520px) { .hero-top { grid-template-columns: minmax(0, 1fr); } .hero-stage { justify-self: center; width: 100%; } .hero-avatar { max-width: 200px; } }

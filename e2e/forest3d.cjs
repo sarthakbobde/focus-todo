@@ -43,10 +43,15 @@ const waitDrawn = (page) => page.waitForFunction(() => { const c = document.quer
   assert.equal(await page.isVisible('.forest .forest-day'), false); assert.equal(d.engine.startsWith('three.js'), true)
 
   // drag to rotate (turn auto-rotate off first so only the drag can change the view)
-  await page.uncheck('.forest3d-auto input'); await page.waitForTimeout(500)
+  await page.uncheck('.forest3d-auto input')
+  // let the last frame of the spin settle (software GL is slow) before taking the baseline: wait until two reads 400 ms apart agree
+  for (let i = 0, last = null; i < 15; i++) { const a = (await data(page)).azimuth; if (a === last) break; last = a; await page.waitForTimeout(400) }
   const box = await page.locator('.forest3d-canvas').boundingBox(); const cx = box.x + box.width / 2, cy = box.y + box.height / 2
-  const az0 = Number((await data(page)).azimuth); await page.waitForTimeout(700)
-  assert.equal(Number((await data(page)).azimuth), az0, 'with Rotate off the view stays still')
+  const az0 = Number((await data(page)).azimuth); await page.waitForTimeout(2000)
+  // The viewer has inertia (damping), so it may coast one rounding step (0.01 rad) after Rotate is switched off. Real auto-rotation
+  // would move about 0.09 rad in these 2 s, so a 0.02 tolerance still catches a view that keeps spinning.
+  const azStill = Number((await data(page)).azimuth)
+  assert.ok(Math.abs(azStill - az0) <= 0.02, `with Rotate off the view stays still (moved ${Math.abs(azStill - az0).toFixed(2)} rad)`)
   await page.mouse.move(cx, cy); await page.mouse.down(); await page.mouse.move(cx + 220, cy, { steps: 12 }); await page.mouse.up(); await page.waitForTimeout(900)
   const az1 = Number((await data(page)).azimuth)
   assert.notEqual(az1, az0, `dragging rotated the forest (${az0} -> ${az1})`)

@@ -56,5 +56,6 @@ export interface Settings {
   shield: string
   armor: string
   costume: string
+  stance: string // how the hero is posed (see game/pixelHero.ts), free and cosmetic
   timeZone: string // IANA zone; "today"/"this week" in reports are computed in this zone
 }

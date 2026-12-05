@@ -14,7 +14,7 @@ const uid = () => crypto.randomUUID()
 const DEFAULTS: Settings = {
   focusMin: 25, shortMin: 5, longMin: 15, longEvery: 4, autoStartNext: false, alarm: true, noise: 'off',
   accent: 'default', alarmSound: 'beep', treeSet: 'default',
-  weapon: 'wooden', shield: 'wooden', armor: 'cloth', costume: 'none',
+  weapon: 'wooden', shield: 'wooden', armor: 'cloth', costume: 'none', stance: 'ready',
   timeZone: defaultTimeZone(),
 }
 const INBOX: Project = { id: 'inbox', name: 'Inbox', updatedAt: 0 } // built in on every device, never synced
@@ -33,7 +33,7 @@ export interface NewTask {
 // Timer fields that travel between devices as one record (kind 'timer', id 'current').
 const TIMER_FIELDS = ['mode', 'status', 'endsAt', 'remainingMs', 'startedAt', 'resumedAt', 'focusCount', 'activeTaskId'] as const
 // Settings that sync (kind 'prefs'). timeZone is deliberately per-device: it describes where the device is.
-const PREF_FIELDS = ['focusMin', 'shortMin', 'longMin', 'longEvery', 'autoStartNext', 'alarm', 'noise', 'accent', 'alarmSound', 'treeSet', 'weapon', 'shield', 'armor', 'costume'] as const
+const PREF_FIELDS = ['focusMin', 'shortMin', 'longMin', 'longEvery', 'autoStartNext', 'alarm', 'noise', 'accent', 'alarmSound', 'treeSet', 'weapon', 'shield', 'armor', 'costume', 'stance'] as const
 
 interface State {
   projects: Project[]

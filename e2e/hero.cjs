@@ -60,12 +60,21 @@ const num = (t) => Number(String(t).replace(/[^\d]/g, ''))
   await page.click('[data-item=weapon-iron] button') // owned: re-equip, no charge
   assert.equal(await gold(), 350); step('owned gear can be swapped freely at no cost')
 
+  // Stances: free, cosmetic, remembered.
+  assert.equal(await page.getAttribute('.hero-avatar', 'data-stance'), 'ready')
+  const before = await page.innerHTML('.hero-avatar')
+  await page.click('.stance-pick button:text("Attack")')
+  assert.equal(await page.getAttribute('.hero-avatar', 'data-stance'), 'attack'); assert.notEqual(await page.innerHTML('.hero-avatar'), before)
+  assert.match(await page.getAttribute('.hero-avatar', 'aria-label'), /attack stance/); assert.equal(await gold(), 350)
+  assert.equal(await page.getAttribute('.stance-pick button:text("Attack")', 'aria-pressed'), 'true')
+  step('the stance picker re-poses the hero for free')
   if (SHOT) { await page.screenshot({ path: `${SHOT}/hero-desktop.png`, fullPage: false }); await page.locator('[data-testid=hero]').screenshot({ path: `${SHOT}/hero-panel.png` }) }
 
   // Everything survives a reload (IndexedDB).
   await page.reload(); await page.waitForSelector('.timer'); await page.click('nav button:text("Forest")'); await page.waitForSelector('[data-testid=hero]')
   assert.match(await page.getAttribute('.hero-avatar', 'aria-label'), /Iron sword.*Leather armor.*Crown/); assert.equal(await gold(), 350)
-  step('purchases and equipped gear survive a reload')
+  assert.equal(await page.getAttribute('.hero-avatar', 'data-stance'), 'attack')
+  step('purchases, equipped gear and the chosen stance survive a reload')
 
   // Phone: no sideways scroll, avatar and stats still fit.
   await page.setViewportSize({ width: 375, height: 800 })

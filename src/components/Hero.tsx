@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { heroPixels } from '../game/pixelHero'
+import { STANCES, heroPixels, stanceOf } from '../game/pixelHero'
 import { slotItem } from '../game/hero'
 import { CATALOG, GEAR_CATEGORIES, balanceFor, isOwned, type Category, type Item } from '../game/unlocks'
 import { useGame } from '../game/useGame'
@@ -12,12 +12,12 @@ const STAT_INFO = [
 ] as const
 
 // The hero drawn from the equipped gear as pixel art (see game/pixelHero.ts): no image files, crisp at any size.
-export function HeroAvatar({ equipped }: { equipped: Record<Category, string> }) {
+export function HeroAvatar({ equipped, stance }: { equipped: Record<Category, string>; stance: string }) {
   const weapon = slotItem('weapon', equipped.weapon), shield = slotItem('shield', equipped.shield)
   const armor = slotItem('armor', equipped.armor), hat = slotItem('costume', equipped.costume)
-  const px = useMemo(() => heroPixels(equipped), [equipped.weapon, equipped.shield, equipped.armor, equipped.costume]) // eslint-disable-line react-hooks/exhaustive-deps
+  const px = useMemo(() => heroPixels(equipped, stance), [equipped.weapon, equipped.shield, equipped.armor, equipped.costume, stance]) // eslint-disable-line react-hooks/exhaustive-deps
   return (
-    <svg viewBox={`0 0 ${px.w} ${px.h}`} role="img" shapeRendering="crispEdges" className="hero-avatar" aria-label={`Hero wearing ${[weapon, shield, armor, hat].filter(Boolean).map((i) => i!.name).join(', ')}`}>
+    <svg viewBox={`0 0 ${px.w} ${px.h}`} role="img" shapeRendering="crispEdges" className="hero-avatar" data-stance={stanceOf(stance)} aria-label={`Hero in ${stanceOf(stance)} stance wearing ${[weapon, shield, armor, hat].filter(Boolean).map((i) => i!.name).join(', ')}`}>
       {px.rects.map((r, i) => <rect key={i} x={r.x} y={r.y} width={r.w} height={r.h} fill={r.fill} />)}
     </svg>
   )
@@ -30,6 +30,8 @@ export function Hero() {
   const unlocks = useStore((s) => s.unlocks)
   const buyUnlock = useStore((s) => s.buyUnlock)
   const equip = useStore((s) => s.equip)
+  const stance = useStore((s) => s.settings.stance)
+  const updateSettings = useStore((s) => s.updateSettings)
   const [tab, setTab] = useState<Category>('weapon')
   const [msg, setMsg] = useState('')
   const balances = { xp: g.spendable, gold: g.gold.spendable }
@@ -46,7 +48,12 @@ export function Hero() {
         <span className="hint gold-balance" title="Gold comes from focused minutes, finished tasks and goal days"><b>🪙 {g.gold.spendable.toLocaleString()}</b> gold</span>
       </div>
       <div className="hero-top">
-        <HeroAvatar equipped={g.equipped} />
+        <div className="hero-stage">
+          <HeroAvatar equipped={g.equipped} stance={stance} />
+          <div className="seg stance-pick" role="group" aria-label="Stance">
+            {STANCES.map((st) => <button key={st.id} className={stanceOf(stance) === st.id ? 'on' : ''} aria-pressed={stanceOf(stance) === st.id} title={st.hint} onClick={() => updateSettings({ stance: st.id })}>{st.label}</button>)}
+          </div>
+        </div>
         <ul className="hero-stats" aria-label="Hero stats">
           {STAT_INFO.map((s) => {
             const total = g.hero.total[s.id], bonus = g.hero.bonus[s.id]
