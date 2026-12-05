@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
+import { heroPixels } from '../game/pixelHero'
 import { slotItem } from '../game/hero'
 import { CATALOG, GEAR_CATEGORIES, balanceFor, isOwned, type Category, type Item } from '../game/unlocks'
 import { useGame } from '../game/useGame'
@@ -10,23 +11,14 @@ const STAT_INFO = [
   { id: 'resolve', label: 'Resolve', icon: '🛡️', how: 'Grows with your longest streak.' },
 ] as const
 
-// The hero drawn from the equipped gear: plain SVG plus emoji, so there are no image files to load or ship.
+// The hero drawn from the equipped gear as pixel art (see game/pixelHero.ts): no image files, crisp at any size.
 export function HeroAvatar({ equipped }: { equipped: Record<Category, string> }) {
   const weapon = slotItem('weapon', equipped.weapon), shield = slotItem('shield', equipped.shield)
   const armor = slotItem('armor', equipped.armor), hat = slotItem('costume', equipped.costume)
+  const px = useMemo(() => heroPixels(equipped), [equipped.weapon, equipped.shield, equipped.armor, equipped.costume]) // eslint-disable-line react-hooks/exhaustive-deps
   return (
-    <svg viewBox="0 0 140 160" role="img" className="hero-avatar" aria-label={`Hero wearing ${[weapon, shield, armor, hat].filter(Boolean).map((i) => i!.name).join(', ')}`}>
-      <ellipse cx="70" cy="152" rx="36" ry="6" className="hero-shadow" />
-      <rect x="52" y="108" width="14" height="40" rx="5" fill="#3b3f4a" /><rect x="74" y="108" width="14" height="40" rx="5" fill="#3b3f4a" />
-      <rect x="44" y="62" width="52" height="54" rx="14" fill={armor?.swatch ?? '#7c8aa5'} stroke="rgba(0,0,0,.25)" strokeWidth="2" />
-      <rect x="36" y="68" width="14" height="40" rx="7" fill={armor?.swatch ?? '#7c8aa5'} stroke="rgba(0,0,0,.25)" strokeWidth="2" />
-      <rect x="90" y="68" width="14" height="40" rx="7" fill={armor?.swatch ?? '#7c8aa5'} stroke="rgba(0,0,0,.25)" strokeWidth="2" />
-      <circle cx="70" cy="42" r="20" fill="#f2c6a0" stroke="rgba(0,0,0,.2)" strokeWidth="2" />
-      <circle cx="63" cy="42" r="2.4" fill="#2b2b33" /><circle cx="77" cy="42" r="2.4" fill="#2b2b33" />
-      <path d="M62 50 Q70 56 78 50" stroke="#2b2b33" strokeWidth="2" fill="none" strokeLinecap="round" />
-      {hat && hat.key !== 'none' && <text x="70" y="30" textAnchor="middle" fontSize="30">{hat.emoji}</text>}
-      {shield && <path d="M8 74 h34 v26 q0 20 -17 28 q-17 -8 -17 -28 z" fill={shield.swatch ?? '#a97c50'} stroke="rgba(0,0,0,.35)" strokeWidth="2.5" />}
-      {weapon && <text x="116" y="108" textAnchor="middle" fontSize="44">{weapon.emoji}</text>}
+    <svg viewBox={`0 0 ${px.w} ${px.h}`} role="img" shapeRendering="crispEdges" className="hero-avatar" aria-label={`Hero wearing ${[weapon, shield, armor, hat].filter(Boolean).map((i) => i!.name).join(', ')}`}>
+      {px.rects.map((r, i) => <rect key={i} x={r.x} y={r.y} width={r.w} height={r.h} fill={r.fill} />)}
     </svg>
   )
 }
