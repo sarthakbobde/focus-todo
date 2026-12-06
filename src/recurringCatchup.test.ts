@@ -20,4 +20,13 @@ describe('ticking an overdue recurring task', () => {
     s().toggleTask(s().tasks[0].id)
     expect(s().tasks.find((t) => !t.completed)!.dueDate).toBe(addDays(today, 1))
   })
+  it('un-ticking takes the next copy back, and ticking again brings it back once', () => {
+    const today = dayKey(Date.now(), s().settings.timeZone)
+    s().addTask({ title: 'Read', projectId: 'inbox', estimate: 1, priority: 0, dueDate: today, repeat: 'daily' })
+    const id = s().tasks[0].id
+    const live = () => s().tasks.filter((t) => !t.deleted)
+    s().toggleTask(id); expect(live()).toHaveLength(2)
+    s().toggleTask(id); expect(live()).toHaveLength(1); expect(live()[0].completed).toBe(false)
+    s().toggleTask(id); expect(live()).toHaveLength(2); expect(live().filter((t) => !t.completed)).toHaveLength(1)
+  })
 })

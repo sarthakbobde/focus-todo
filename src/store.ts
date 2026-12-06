@@ -194,9 +194,20 @@ export const useStore = create<State>()(
           if (completing && cur.repeat && cur.repeat !== 'none' && cur.dueDate) {
             const due = nextDueAfter(cur.dueDate, cur.repeat, dayKey(now, s.settings.timeZone))
             const nid = `${cur.id.split(':next:')[0]}:next:${due}`
-            if (!tasks.some((t) => t.id === nid)) {
-              tasks = [...tasks, { ...cur, id: nid, dueDate: due, completed: false, completedAt: null, createdAt: now, updatedAt: now, ...(cur.subtasks ? { subtasks: reset(cur.subtasks) } : {}) }]
-              dirty[`task:${nid}`] = true
+            const fresh: Task = { ...cur, id: nid, dueDate: due, completed: false, completedAt: null, createdAt: now, updatedAt: now, ...(cur.subtasks ? { subtasks: reset(cur.subtasks) } : {}) }
+            const have = tasks.find((t) => t.id === nid)
+            if (!have) { tasks = [...tasks, fresh]; dirty[`task:${nid}`] = true }
+            else if (have.deleted) { // an earlier tick was undone (which removed it): bring it back instead of losing the recurrence
+              tasks = tasks.map((t) => (t.id === nid ? { ...fresh, updatedAt: bump(t.updatedAt) } : t)); dirty[`task:${nid}`] = true
+            }
+          }
+          // Un-ticking takes back the next occurrence that tick created, as long as nobody has worked on it, so a slip does not leave two copies.
+          if (!completing && cur.repeat && cur.repeat !== 'none' && cur.dueDate) {
+            const nid = `${cur.id.split(':next:')[0]}:next:${nextDueAfter(cur.dueDate, cur.repeat, dayKey(cur.completedAt ?? now, s.settings.timeZone))}`
+            const nxt = tasks.find((t) => t.id === nid)
+            const worked = s.sessions.some((x) => x.taskId === nid && !x.deleted)
+            if (nxt && !nxt.deleted && !nxt.completed && !worked) {
+              tasks = tasks.map((t) => (t.id === nid ? { ...t, deleted: true, updatedAt: bump(t.updatedAt) } : t)); dirty[`task:${nid}`] = true
             }
           }
           return { tasks, dirty }

@@ -6,7 +6,7 @@ import { SEASON_NAMES } from '../time'
 import { petName } from '../game/petTypes'
 import { useGame } from '../game/useGame'
 import { useStore } from '../store'
-import { HeroLook } from './HeroLook'
+import { HeroLookButton } from './HeroLook'
 import { PetArt } from './Pets'
 
 const STAT_INFO = [
@@ -60,6 +60,7 @@ export function Hero() {
         <div className="hero-stage">
           <div className="hero-figure">
             <HeroAvatar equipped={g.equipped} stance={stance} face={face} />
+            <HeroLookButton />
             {(g.companions.mount || g.companions.pet) && (
               <div className="hero-companions" data-testid="companions">
                 {g.companions.mount && <PetArt species={g.companions.mount.species} potion={g.companions.mount.potion} mount size={52} label={`Riding ${petName(g.companions.mount.key)}`} />}
@@ -67,7 +68,6 @@ export function Hero() {
               </div>
             )}
           </div>
-          <HeroLook />
         </div>
         <ul className="hero-stats" aria-label="Hero stats">
           {STAT_INFO.map((s) => {

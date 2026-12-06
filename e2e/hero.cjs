@@ -69,6 +69,7 @@ const num = (t) => Number(String(t).replace(/[^\d]/g, ''))
   // Stances: free, cosmetic, remembered.
   assert.equal(await page.getAttribute('.hero-avatar', 'data-stance'), 'ready')
   const before = await page.innerHTML('.hero-avatar')
+  if (!(await page.isVisible('[data-testid=look-pop]'))) await page.click('[data-testid=look-toggle]')
   await page.click('.stance-pick button:text("Attack")')
   assert.equal(await page.getAttribute('.hero-avatar', 'data-stance'), 'attack'); assert.notEqual(await page.innerHTML('.hero-avatar'), before)
   assert.match(await page.getAttribute('.hero-avatar', 'aria-label'), /attack stance/); assert.equal(await gold(), 350 + extra)
@@ -91,7 +92,7 @@ const num = (t) => Number(String(t).replace(/[^\d]/g, ''))
   step('the hero fits on a phone with no sideways scrolling')
 
   // Faces: free, cosmetic, remembered. The default is a calm one.
-  assert.equal(await page.locator('[data-testid=face-pick] button.on').textContent(), 'Calm')
+  await page.click('[data-testid=look-toggle]'); assert.equal(await page.locator('[data-testid=face-pick] button.on').textContent(), 'Calm')
   const calm = await page.innerHTML('.hero-avatar'); await page.click('[data-testid=face-pick] button:text("Fierce")')
   assert.equal(await page.locator('[data-testid=face-pick] button.on').textContent(), 'Fierce'); assert.notEqual(await page.innerHTML('.hero-avatar'), calm)
   step('the hero starts with a calm face and you can pick another (Fierce changes the drawing)')

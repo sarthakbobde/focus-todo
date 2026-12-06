@@ -28,9 +28,6 @@ const seed = () => {
   assert.equal(await page.getAttribute('.sfx-toggle', 'aria-pressed'), 'true'); await page.click('.sfx-toggle'); assert.equal(await page.getAttribute('.sfx-toggle', 'aria-pressed'), 'false')
   assert.equal(await page.evaluate(() => localStorage.getItem('focus-todo-fight-sound')), '0'); step('the speaker button mutes fight sounds, remembered on this device')
   await page.click('.sfx-toggle'); assert.equal(await page.evaluate(() => localStorage.getItem('focus-todo-fight-sound')), '1')
-  const before = await page.innerHTML('[data-testid=arena-hero]'); await page.click('[data-testid=look-toggle]')
-  await page.click('[data-testid=look-pop] button:text("Fierce")'); assert.notEqual(await page.innerHTML('[data-testid=arena-hero]'), before)
-  await page.click('[data-testid=look-toggle]'); assert.equal(await page.locator('[data-testid=look-pop]').count(), 0); step("the hero's face can be changed right from the arena")
   // phone width: the scene scales down and nothing scrolls sideways
   await page.setViewportSize({ width: 390, height: 800 }); await page.clock.runFor(100)
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)); step('the scene fits a phone screen')
