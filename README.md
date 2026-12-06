@@ -24,6 +24,8 @@ For development with hot reload, run `npm --prefix server run dev` in one termin
 Checks: `npm run typecheck && npm test`, `(cd server && npm test)`, and `npm run e2e` (real browser, production server).
 Run the server suite against Postgres too with `TEST_DATABASE_URL=postgresql://... npm test` in `server/`.
 
+**Tasks list:** finished tasks are hidden by default; tick "Show completed" in the toolbar to see them (remembered per device). Typing `#` in quick-add offers your projects (Inbox included) as clickable completions.
+
 ## Production
 
 ```bash

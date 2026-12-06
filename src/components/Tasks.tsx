@@ -9,6 +9,8 @@ import { progress } from '../taskDetails'
 import { Icon } from './icons'
 import { TaskDetails } from './TaskDetails'
 
+const SHOW_DONE_KEY = 'focus-todo-show-done'
+
 export function Tasks() {
   const { tasks: allTasks, sessions, projects, activeTaskId, addTask, addProject, toggleTask, removeTask, setActiveTask, status, mode, setMode, start, pause } = useStore()
   // One tap to work on a task: pick it and start a focus session (from a break, switch to focus first). While it runs, the same button pauses.
@@ -25,6 +27,9 @@ export function Tasks() {
   const [projectId, setProjectId] = useState('inbox')
   const [filter, setFilter] = useState<string>('all')
   const [list, setList] = useState<SmartList>('all')
+  // Finished tasks are hidden unless you ask for them; the choice is remembered on this device.
+  const [showDone, setShowDone] = useState(() => { try { return localStorage.getItem(SHOW_DONE_KEY) === '1' } catch { return false } })
+  const chooseShowDone = (v: boolean) => { setShowDone(v); try { localStorage.setItem(SHOW_DONE_KEY, v ? '1' : '0') } catch { /* it just will not be remembered */ } }
   const [priority, setPriority] = useState<0 | 1 | 2 | 3>(0)
   const [dueDate, setDueDate] = useState('')
   const [repeat, setRepeat] = useState<Repeat>('none')
@@ -44,6 +49,13 @@ export function Tasks() {
   ]
   const insert = (token: string) => { setText((t) => `${t}${t && !t.endsWith(' ') ? ' ' : ''}${token} `); inputRef.current?.focus() }
 
+  // While you type "#xx", matching projects are offered as clickable completions (Inbox included).
+  const tagMatch = /(^|\s)#(\S*)$/.exec(text)
+  const tagChoices = tagMatch
+    ? projects.filter((p) => p.name.replace(/\s+/g, '').toLowerCase().startsWith(tagMatch[2].toLowerCase())).slice(0, 6)
+    : []
+  const pickProject = (name: string) => { setText((t) => t.replace(/#\S*$/, `#${name.split(' ')[0]} `)); inputRef.current?.focus() }
+
   const today = dayKey(Date.now(), tz)
   const parsed = useMemo(() => parseQuickAdd(text, projects, today), [text, projects, today])
   const byProject = useMemo(() => allTasks.filter((t) => filter === 'all' || t.projectId === filter), [allTasks, filter])
@@ -51,8 +63,9 @@ export function Tasks() {
     () => Object.fromEntries(SMART_LISTS.map((l) => [l.id, byProject.filter((t) => inSmartList(t, l.id, today)).length])),
     [byProject, today],
   )
+  const doneTotal = useMemo(() => byProject.filter((t) => !t.deleted && t.completed).length, [byProject])
   const visible = byProject
-    .filter((t) => inSmartList(t, list, today))
+    .filter((t) => inSmartList(t, list, today) && (showDone || !t.completed))
     // open first, then by due date (undated last), then priority
     .sort((a, b) => +a.completed - +b.completed || (a.dueDate ?? '9999').localeCompare(b.dueDate ?? '9999') || b.priority - a.priority)
 
@@ -89,6 +102,11 @@ export function Tasks() {
           <button className="primary" disabled={!parsed.title}><Icon name="plus" /> Add</button>
           <button type="button" className={opts ? 'on' : ''} aria-expanded={opts} onClick={() => setOpts(!opts)}>Options</button>
         </div>
+        {tagChoices.length > 0 && (
+          <div className="chips-preview" role="listbox" aria-label="Project suggestions">
+            {tagChoices.map((p) => <button key={p.id} type="button" role="option" aria-selected="false" className="hint-chip" onClick={() => pickProject(p.name)}>#{p.name.split(' ')[0]}</button>)}
+          </div>
+        )}
         {parsed.chips.length > 0 && (
           <div className="chips-preview" aria-live="polite">
             {parsed.chips.map((c, i) => <span key={i} className={`pill ${c.kind}`}>{c.label}</span>)}
@@ -135,6 +153,9 @@ export function Tasks() {
           ))}
         </div>
         <div className="project-filter">
+          <label className={`show-done ${showDone ? 'on' : ''}`} title="Finished tasks are hidden by default">
+            <input type="checkbox" checked={showDone} onChange={(e) => chooseShowDone(e.target.checked)} /> Show completed{doneTotal > 0 && <span className="badge">{doneTotal}</span>}
+          </label>
           <select value={filter} onChange={(e) => setFilter(e.target.value)} aria-label="Project">
             <option value="all">All projects</option>
             {projects.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
@@ -180,7 +201,8 @@ export function Tasks() {
       {visible.length === 0 && (
         <div className="empty-state">
           <div className="emoji">{allTasks.some((t) => !t.deleted) ? '🎉' : '🍅'}</div>
-          <p><b>{allTasks.some((t) => !t.deleted) ? 'Nothing in this list.' : 'No tasks yet.'}</b></p>
+          <p><b>{allTasks.some((t) => !t.deleted) ? (doneTotal > 0 && !showDone ? 'All done here. 🎉' : 'Nothing in this list.') : 'No tasks yet.'}</b></p>
+          {doneTotal > 0 && !showDone && <p><button onClick={() => chooseShowDone(true)}>Show {doneTotal} completed task{doneTotal === 1 ? '' : 's'}</button></p>}
           <p>Type a task above and press Enter. Try <code>Write report !high @tomorrow ~3</code>.</p>
         </div>
       )}
