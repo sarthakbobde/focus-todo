@@ -4,6 +4,7 @@ import { setTheme, useTheme, type Theme } from '../theme'
 import { useShallow } from 'zustand/react/shallow'
 import { useStore } from '../store'
 import { Account, PushToggle } from './Account'
+import { BackupPanel } from './BackupPanel'
 
 function Row({ label, hint, children }: { label: string; hint?: string; children: React.ReactNode }) {
   return (
@@ -27,6 +28,8 @@ export function Settings() {
   return (
     <section className="settings">
       <div className="panel"><h3>Account &amp; sync</h3><Account /><PushToggle /></div>
+
+      <BackupPanel />
 
       <div className="panel">
         <h3>Timer</h3>

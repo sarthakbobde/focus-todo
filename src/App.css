@@ -510,3 +510,4 @@ html[data-theme='dark'] .forest3d-canvas { background: #0b1026; }
 .arena-minion.ko { animation: none; }
 .arena.boss .arena-minion { filter: drop-shadow(0 0 1cqw #ff3b2f66); }
 .arena-unit .pet-art { image-rendering: pixelated; }
+.setting-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0; }
