@@ -2,7 +2,7 @@
 // so it does not reshuffle when you reopen the tab, and the layout can be unit tested without WebGL.
 import type { TreeKind } from '../trees'
 
-export interface TreeInfo { id: string; kind: TreeKind; species: string; minutes: number; startedAt: number; day: string; title: string }
+export interface TreeInfo { id: string; kind: TreeKind; species: string; minutes: number; startedAt: number; day: string; title: string; set?: string }
 export interface Placed extends TreeInfo { x: number; z: number; rot: number; scale: number; index: number }
 
 export const SPACING = 2.1

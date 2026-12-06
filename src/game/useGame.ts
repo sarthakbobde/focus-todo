@@ -1,3 +1,4 @@
+import { treeSetAt } from './trees'
 import { useMemo } from 'react'
 import type { Data } from '../reports/compute'
 import { useStore } from '../store'
@@ -34,7 +35,7 @@ export function gameFor(s: Pick<State, 'sessions' | 'tasks' | 'projects' | 'goal
     hero: heroStats(s.sessions, xp, streak.longest, equipped),
     streak,
     achievements: computeAchievements(data, tz, goal, today),
-    forest: forestByDay(data, tz, today, 30, equipped.trees), forestStats: forestStats(data), today, equipped,
+    forest: forestByDay(data, tz, today, 30, (x) => treeSetAt(equipped.trees, s.settings.treeSetLog, x.startedAt)), forestStats: forestStats(data), today, equipped,
   }
 }
 

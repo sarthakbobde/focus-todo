@@ -206,7 +206,6 @@ export function createForestScene(canvas: HTMLCanvasElement, opts: { reducedMoti
 
   function rebuild(s: SceneState) {
     clear()
-    const pal = palette(s.setKey)
     const bySpecies = new Map<Species, Placed[]>()
     for (const t of s.trees) { const sp = ((t.kind === 'sprout' || t.kind === 'withered' ? t.kind : t.species) as Species); (bySpecies.get(sp) ?? bySpecies.set(sp, []).get(sp)!).push(t) }
 
@@ -229,7 +228,8 @@ export function createForestScene(canvas: HTMLCanvasElement, opts: { reducedMoti
           place(mesh, i, t.x, 0, t.z, t.rot, t.scale)
           if (isCanopy) { // each canopy gets its own shade of the set's colours, chosen from its id so it never flickers
             // The set colours the size class; the species nudges the shade. In the default set a few species have their own colours (cherry pink, maple red...).
-            const colours = (s.setKey === 'default' && OWN_COLOURS[species]) || pal[t.kind as 'pine' | 'oak' | 'palm' | 'sprout']
+            const tset = t.set ?? s.setKey // each tree keeps the set it was planted under
+            const colours = (tset === 'default' && OWN_COLOURS[species]) || palette(tset)[t.kind as 'pine' | 'oak' | 'palm' | 'sprout']
             tint.set(colours[Math.floor(hash01(t.id + 'c') * colours.length)]).offsetHSL(0, 0, (hash01(t.id + 'l') - 0.5) * 0.06 + (SHADE[species] ?? 0))
             mesh.setColorAt(i, tint)
           }
@@ -246,8 +246,8 @@ export function createForestScene(canvas: HTMLCanvasElement, opts: { reducedMoti
     sh.instanceMatrix.needsUpdate = true
 
     // orchard: little fruit on every canopy
-    if (s.setKey === 'orchard') {
-      const fruited = s.trees.filter((t) => t.kind === 'pine' || t.kind === 'oak' || t.kind === 'palm')
+    if (s.setKey === 'orchard' || s.trees.some((t) => t.set === 'orchard')) {
+      const fruited = s.trees.filter((t) => (t.set ?? s.setKey) === 'orchard' && (t.kind === 'pine' || t.kind === 'oak' || t.kind === 'palm'))
       const fruit = addMesh(geo.fruit, white, fruited.length * FRUIT_OFFSETS.length)
       let n = 0
       for (const t of fruited) for (const [ox, oy, oz] of FRUIT_OFFSETS) {

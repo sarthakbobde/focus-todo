@@ -6,7 +6,7 @@ import { MAX_TREES, forestRadius, layoutForest, recentTrees, type Placed, type T
 import { floraCount, scatterFlora } from '../game/forest3d/flora'
 import type { ForestScene } from '../game/forest3d/scene'
 import { sessionDay } from '../reports/compute'
-import { treeGlyph } from '../game/trees'
+import { treeGlyph, treeSetAt } from '../game/trees'
 import { useGame } from '../game/useGame'
 import { useStore } from '../store'
 import { useEffectiveTheme } from '../theme'
@@ -17,7 +17,7 @@ export function Forest3D({ onUnsupported }: { onUnsupported: () => void }) {
   const sessions = useStore((s) => s.sessions), tasks = useStore((s) => s.tasks), tz = useStore((s) => s.settings.timeZone)
   const g = useGame()
   const night = useEffectiveTheme() === 'dark'
-  const setKey = g.equipped.trees
+  const setKey = g.equipped.trees, log = useStore((s) => s.settings.treeSetLog)
 
   const wrapRef = useRef<HTMLDivElement>(null), canvasRef = useRef<HTMLCanvasElement>(null), sceneRef = useRef<ForestScene | null>(null)
   const seenIds = useRef<Set<string> | null>(null)
@@ -29,12 +29,12 @@ export function Forest3D({ onUnsupported }: { onUnsupported: () => void }) {
   const { placed, plants, total } = useMemo(() => {
     const titles = new Map(tasks.map((t) => [t.id, t.title]))
     const all: TreeInfo[] = sessions.filter((s) => !s.deleted).map((s) => {
-      const tr = treeFor(s, setKey)
-      return { id: s.id, kind: tr.kind, species: tr.species, minutes: tr.minutes, startedAt: s.startedAt, day: sessionDay(s, tz), title: (s.taskId && titles.get(s.taskId)) || '' }
+      const set = treeSetAt(setKey, log, s.startedAt), tr = treeFor(s, set)
+      return { set, id: s.id, kind: tr.kind, species: tr.species, minutes: tr.minutes, startedAt: s.startedAt, day: sessionDay(s, tz), title: (s.taskId && titles.get(s.taskId)) || '' }
     })
     const shown = layoutForest(recentTrees(all, MAX_TREES))
     return { placed: shown, plants: scatterFlora(shown, forestRadius(shown.length), floraCount(g.level.level)), total: all.length }
-  }, [sessions, tasks, tz, setKey, g.level.level])
+  }, [sessions, tasks, tz, setKey, log, g.level.level])
 
   // create the scene once
   useEffect(() => {
@@ -76,7 +76,8 @@ export function Forest3D({ onUnsupported }: { onUnsupported: () => void }) {
   }, [ready, night, setKey])
 
   const tipBox = tip && wrapRef.current ? wrapRef.current.getBoundingClientRect() : null
-  const glyph = tip ? { emoji: treeGlyph(tip.t.kind, setKey).emoji, label: setKey === 'default' ? (speciesById(tip.t.species)?.name ?? treeGlyph(tip.t.kind, setKey).label) : treeGlyph(tip.t.kind, setKey).label } : null
+  const tipSet = tip?.t.set ?? setKey
+  const glyph = tip ? { emoji: treeGlyph(tip.t.kind, tipSet).emoji, label: tipSet === 'default' ? (speciesById(tip.t.species)?.name ?? treeGlyph(tip.t.kind, tipSet).label) : treeGlyph(tip.t.kind, tipSet).label } : null
 
   return (
     <div className="forest3d" ref={wrapRef}>

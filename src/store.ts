@@ -13,6 +13,7 @@ import { makeDemo } from './demo'
 import { checkSession } from './sessions'
 import { clampNotes, clampSubtasks, reset } from './taskDetails'
 import { feedBlock, feedId, hatchBlock, hatchId, stableOf } from './game/pets'
+import { logTreeSet } from './game/trees'
 import { CATALOG, SETTING_OF, balanceFor, inSeason, isOwned, itemFor, spendableGold, spendableXp, type Category } from './game/unlocks'
 import type { Goal, Kind, Mode, Project, Repeat, Session, Settings, Subtask, Task, Unlock } from './types'
 
@@ -42,7 +43,7 @@ export interface NewTask {
 // Timer fields that travel between devices as one record (kind 'timer', id 'current').
 const TIMER_FIELDS = ['mode', 'status', 'endsAt', 'remainingMs', 'startedAt', 'resumedAt', 'focusCount', 'activeTaskId'] as const
 // Settings that sync (kind 'prefs'). timeZone is deliberately per-device: it describes where the device is.
-const PREF_FIELDS = ['focusMin', 'shortMin', 'longMin', 'longEvery', 'autoStartNext', 'alarm', 'noise', 'accent', 'alarmSound', 'treeSet', 'weapon', 'shield', 'armor', 'costume', 'stance', 'face', 'pet', 'mount'] as const
+const PREF_FIELDS = ['focusMin', 'shortMin', 'longMin', 'longEvery', 'autoStartNext', 'alarm', 'noise', 'accent', 'alarmSound', 'treeSet', 'treeSetLog', 'weapon', 'shield', 'armor', 'costume', 'stance', 'face', 'pet', 'mount'] as const
 
 interface State {
   projects: Project[]
@@ -415,6 +416,7 @@ export const useStore = create<State>()(
       updateSettings: (p) =>
         set((s) => {
           const settings = { ...s.settings, ...p }
+          if (p.treeSet !== undefined && p.treeSet !== s.settings.treeSet) settings.treeSetLog = logTreeSet(s.settings.treeSetLog, s.settings.treeSet, p.treeSet, Date.now())
           const synced = Object.keys(p).some((k) => k !== 'timeZone')
           return {
             settings,
