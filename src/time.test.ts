@@ -20,3 +20,14 @@ describe('time', () => {
     expect(lastDays(5, now, 'America/New_York')).toEqual(['2026-03-06', '2026-03-07', '2026-03-08', '2026-03-09', '2026-03-10'])
   })
 })
+
+describe('nextDueAfter (overdue recurring tasks do not come back once per missed day)', () => {
+  it('skips every occurrence up to and including today', async () => {
+    const { nextDueAfter } = await import('./time')
+    expect(nextDueAfter('2026-12-05', 'daily', '2026-12-10')).toBe('2026-12-11')
+    expect(nextDueAfter('2026-12-10', 'daily', '2026-12-10')).toBe('2026-12-11') // due today: tomorrow
+    expect(nextDueAfter('2026-12-12', 'daily', '2026-12-10')).toBe('2026-12-13') // not yet due: the normal next day
+    expect(nextDueAfter('2026-11-01', 'weekly', '2026-12-10')).toBe('2026-12-13')
+    expect(nextDueAfter('2026-08-31', 'monthly', '2026-12-10')).toBe('2026-12-30')
+  })
+})

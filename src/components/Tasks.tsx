@@ -36,6 +36,15 @@ export function Tasks() {
   const [expanded, setExpanded] = useState<Set<string>>(() => new Set())
   const toggleOpen = (id: string) => setExpanded((s) => { const n = new Set(s); if (!n.delete(id)) n.add(id); return n })
 
+  // A task you just ticked stays visible, struck through, for a moment (so you see it land, and can untick a slip) before it is hidden.
+  const [fading, setFading] = useState<Set<string>>(() => new Set())
+  const tick = (id: string, wasDone: boolean) => {
+    toggleTask(id)
+    if (wasDone) return
+    setFading((f) => new Set(f).add(id))
+    setTimeout(() => setFading((f) => { const n = new Set(f); n.delete(id); return n }), 1400)
+  }
+
   const inputRef = useRef<HTMLInputElement>(null)
   // The command palette can hand over text to start a task with (for example "#Work ").
   const draft = useUi((u) => u.draft)
@@ -65,7 +74,7 @@ export function Tasks() {
   )
   const doneTotal = useMemo(() => byProject.filter((t) => !t.deleted && t.completed).length, [byProject])
   const visible = byProject
-    .filter((t) => inSmartList(t, list, today) && (showDone || !t.completed))
+    .filter((t) => inSmartList(t, list, today) && (showDone || !t.completed || fading.has(t.id)))
     // open first, then by due date (undated last), then priority
     .sort((a, b) => +a.completed - +b.completed || (a.dueDate ?? '9999').localeCompare(b.dueDate ?? '9999') || b.priority - a.priority)
 
@@ -169,7 +178,7 @@ export function Tasks() {
           const done = doneCount.get(t.id) ?? 0, sub = progress(t.subtasks), open = expanded.has(t.id)
           return (
             <li key={t.id} className={`task ${t.completed ? 'completed' : ''} ${t.id === activeTaskId ? 'active' : ''}`}>
-              <input type="checkbox" checked={t.completed} onChange={() => toggleTask(t.id)} aria-label={`Complete ${t.title}`} />
+              <input type="checkbox" checked={t.completed} onChange={() => tick(t.id, t.completed)} aria-label={`Complete ${t.title}`} />
               <div className="task-body">
                 <button type="button" className="title" onClick={() => setActiveTask(t.id === activeTaskId ? null : t.id)} title="Click to focus on this task">{t.title}</button>
                 <div className="meta">
