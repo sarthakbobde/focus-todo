@@ -1,11 +1,13 @@
 import { useEffect, useMemo, useState } from 'react'
 import { BATTLE } from '../game/balance'
-import type { Battle } from '../game/battle'
-import { enemyPixels } from '../game/enemies'
+import { enemyHp, type Battle } from '../game/battle'
+import { enemyForDay, enemyPixels } from '../game/enemies'
+import { nextBossDay } from '../game/pets'
 import { emitHit, onHit, type Hit } from '../game/hitFx'
 import { useGame } from '../game/useGame'
 import { seasonOf } from '../time'
 import { Warband } from './Army'
+import { Arena } from './Arena'
 
 // An enemy drawn as pixel art (game/enemies.ts), like the hero: no image files. `live` enemies react when you finish a
 // session or task (shake, flash, a slash and the damage number), and lie down once they are beaten.
@@ -50,7 +52,7 @@ export function BattleCompact() {
   const need = Math.max(0, b.hp - b.damage)
   return (
     <div className={`panel battle-compact ${b.defeated ? 'won' : ''}`} data-testid="battle-compact">
-      <EnemyArt id={b.enemy.id} size={64} label={b.enemy.name} live defeated={b.defeated} day={b.day} />
+      <Arena b={b} channel="live" dealt={b.damage} />
       <div className="battle-compact-body">
         <div className="battle-name">{b.boss && <span className="boss-tag">BOSS</span>}{b.enemy.name}</div>
         <HpBar b={b} />
@@ -87,7 +89,7 @@ function Replay({ b, onClose }: { b: Battle; onClose: () => void }) {
       <div className="replay panel">
         <div className="forest-head"><h3>Replay · {dayLabel(b.day)}</h3><button onClick={onClose} aria-label="Close replay">✕</button></div>
         <div className="replay-stage">
-          <EnemyArt id={b.enemy.id} size={120} label={b.enemy.name} live="replay" defeated={won} day={b.day} />
+          <Arena b={b} channel="replay" dealt={dealt} />
           <div className="replay-info">
             <div className="battle-name">{b.boss && <span className="boss-tag">BOSS</span>}{b.enemy.name}</div>
             <div className="meter hp-meter" role="progressbar" aria-label="Replay HP" aria-valuenow={left} aria-valuemin={0} aria-valuemax={b.hp}><div style={{ width: `${pct}%` }} /></div>
@@ -107,6 +109,24 @@ function Replay({ b, onClose }: { b: Battle; onClose: () => void }) {
 
 const SEEN_KEY = 'focus-todo-battle-seen' // per-device convenience only: which result you already dismissed
 const readSeen = () => { try { return localStorage.getItem(SEEN_KEY) } catch { return null } }
+
+// Sunday's boss, shown ahead of time with its HP against your power today (it grows as you train, so it is an estimate).
+function BossPreview({ b, today }: { b: Battle; today: string }) {
+  const day = b.boss ? today : nextBossDay(today), boss = enemyForDay(day)
+  const total = { strength: b.power.base.strength + b.power.gear.strength, focus: b.power.base.focus + b.power.gear.focus, resolve: b.power.base.resolve + b.power.gear.resolve }
+  const hp = enemyHp(boss, b.power.base, total), minutes = Math.ceil(hp / b.power.multiplier)
+  const when = b.boss ? 'Today' : new Date(`${day}T12:00:00`).toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'short' })
+  return (
+    <div className="boss-preview" data-testid="boss-preview">
+      <EnemyArt id={boss.id} size={56} label={boss.name} />
+      <div>
+        <div><b>👑 {b.boss ? 'Boss today' : 'Next boss'}: {boss.name}</b> <span className="hint">· {when}</span></div>
+        <div className="hint">{boss.blurb}</div>
+        <div className="hint">About {hp} HP at your power today (roughly {minutes} focus minutes) · 🪙 {boss.gold} loot · 🐉 dragon eggs drop · losing to it never breaks your streak</div>
+      </div>
+    </div>
+  )
+}
 
 export function BattlePanel() {
   const { battle, gold } = useGame()
@@ -170,6 +190,7 @@ export function BattlePanel() {
         </ul>
       )}
       {replay && <Replay b={replay} onClose={() => setReplay(null)} />}
+      {!b.boss && <BossPreview b={b} today={b.day} />}
       <p className="hint">Your focus is damage: minutes × combo, plus a hit for every finished task. You fight in the best gear you own. Every Sunday is a boss: tougher and richer, and losing to it never breaks your streak. Gold now: 🪙 {gold.spendable.toLocaleString()}.</p>
     </div>
   )

@@ -198,7 +198,7 @@ const step = (n) => console.log('✓', n)
   await page.click('nav button:text("Tasks")')
 
   // ---- big screen: use the width instead of one narrow column ----
-  await page.setViewportSize({ width: 1920, height: 1080 })
+  await page.setViewportSize({ width: 1920, height: 1200 })
   assert.ok((await page.locator('.app').boundingBox()).width >= 1500, 'the app uses a wide container on a 1920px screen')
   await page.click('nav button:text("Stats")'); await page.waitForSelector('.rgrid')
   const dist = await page.locator('.rsec:has(h3:text("Distribution"))').boundingBox(), rhythm = await page.locator('.rsec:has(h3:text("Weekly rhythm"))').boundingBox()

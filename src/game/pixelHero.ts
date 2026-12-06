@@ -68,13 +68,49 @@ const light = (hex: string, a = 0.3) => mix(hex, 255, a)
 
 const SKIN = '#f5cfa6', HAIR = '#6b3f2a', HAIR_HI = '#8f5a3b', EYE = '#2a2233', GOLD = '#f4c430', BROWN = '#6b4423'
 
+// A flowing cape behind the hero, billowing to the left (away from the weapon).
+function cape(): Grid {
+  const g = new Grid(), C = '#d6353b', D = '#9c2429', L = '#f0646a'
+  g.rect(10, 22, 21, 37, C); g.rect(10, 22, 11, 36, L); g.rect(19, 24, 21, 37, D)
+  for (let i = 0; i < 16; i++) { const y = 24 + i, x0 = 9 - Math.min(9, Math.floor(i * 0.9)), tail = i > 11 ? 2 : 0; g.rect(x0 - tail, y, 11, y, i % 4 < 2 ? C : D) } // a streaming flap
+  g.set(-2, 38, D); g.set(-3, 39, D) // ragged tip
+  g.rect(12, 22, 19, 22, GOLD) // gold clasp line at the neck
+  g.outline(); return g
+}
+
 // ---- the parts that never change ------------------------------------------------------------------------------------
 function legs(spread = 0): Grid {
   const g = new Grid()
   for (const x0 of [12 - spread, 17 + spread]) { g.rect(x0, 34, x0 + 2, 37, '#3b4a6b'); g.rect(x0, 36, x0, 37, '#2c3650'); g.rect(x0 - 1, 38, x0 + 3, 40, '#5a3b22'); g.rect(x0 - 1, 40, x0 + 3, 40, '#3e2816') }
   g.outline(); return g
 }
-function head(): Grid {
+// ---- faces (free and cosmetic, picked in the Hero tab) ----------------------------------------------------------------
+const BROW = '#3b2418', MOUTH = '#8a3a3a', BLUSH = '#f59a8a'
+const eyes = (g: Grid, glint = '#6fb7ff') => { for (const x of [12, 18]) { g.rect(x, 15, x + 1, 17, EYE); g.set(x, 15, '#ffffff'); g.set(x + 1, 16, glint) } }
+const brows = (g: Grid, inner: number, outer = 13) => { // inner/outer are the rows of the brow end near the nose / the temple
+  for (const [x, y] of [[11, outer], [12, (inner + outer) / 2 | 0], [13, inner], [20, outer], [19, (inner + outer) / 2 | 0], [18, inner]] as const) g.set(x, y, BROW)
+}
+const cheeks = (g: Grid, c = BLUSH) => { for (const x of [10, 11, 20, 21]) g.set(x, 18, c) }
+const FACES: Record<string, (g: Grid) => void> = {
+  happy: (g) => { brows(g, 13); eyes(g); cheeks(g); g.set(13, 19, MOUTH); g.set(18, 19, MOUTH); g.rect(14, 20, 17, 20, MOUTH); g.rect(14, 19, 17, 19, '#ffffff') }, // a big grin
+  calm: (g) => { brows(g, 13); for (const x of [12, 18]) { g.rect(x, 16, x + 1, 17, EYE); g.set(x, 16, '#ffffff') } cheeks(g, '#f2b8a0'); g.set(13, 19, MOUTH); g.set(18, 19, MOUTH); g.rect(14, 20, 17, 20, MOUTH) }, // a gentle smile
+  determined: (g) => { brows(g, 14, 12); for (const x of [12, 18]) { g.rect(x, 16, x + 1, 17, EYE); g.set(x, 16, '#ffffff') } g.rect(14, 20, 17, 20, MOUTH); g.set(18, 19, MOUTH) }, // a focused smirk
+  cool: (g) => { // shades
+    g.rect(10, 15, 14, 17, '#15151c'); g.rect(17, 15, 21, 17, '#15151c'); g.rect(15, 15, 16, 15, '#15151c'); g.set(11, 15, '#6fb7ff'); g.set(18, 15, '#6fb7ff'); g.set(12, 16, '#3a3a52'); g.set(19, 16, '#3a3a52')
+    g.rect(14, 20, 17, 20, MOUTH); g.set(18, 19, MOUTH)
+  },
+  fierce: (g) => { brows(g, 15, 12); for (const x of [12, 18]) { g.rect(x, 16, x + 1, 17, EYE); g.set(x + (x === 12 ? 1 : 0), 16, '#ffffff') } g.rect(14, 19, 17, 21, '#6b1e1e'); g.rect(14, 19, 17, 19, '#ffffff') }, // a battle cry
+  sleepy: (g) => { brows(g, 14, 14); for (const x of [12, 18]) { g.rect(x, 16, x + 1, 16, EYE); g.rect(x, 15, x + 1, 15, '#e3b48a') } g.rect(15, 20, 16, 20, '#a0504a'); g.set(21, 14, '#8ec5ff'); g.set(21, 15, '#8ec5ff') }, // heavy lids, a stray sweat drop
+  wink: (g) => { brows(g, 13); for (const [x, y] of [[18, 16], [19, 17], [20, 16]] as const) g.set(x, y, EYE); g.rect(12, 15, 13, 17, EYE); g.set(12, 15, '#ffffff'); cheeks(g); g.set(13, 19, MOUTH); g.set(18, 19, MOUTH); g.rect(14, 20, 17, 20, MOUTH); g.rect(15, 19, 16, 19, '#ffffff') },
+}
+export const FACE_LIST = [
+  { id: 'calm', label: 'Calm' }, { id: 'determined', label: 'Determined' }, { id: 'happy', label: 'Happy' }, { id: 'cool', label: 'Cool' },
+  { id: 'fierce', label: 'Fierce' }, { id: 'sleepy', label: 'Sleepy' }, { id: 'wink', label: 'Wink' },
+] as const
+export const DEFAULT_FACE = 'calm'
+export const faceOf = (f: string | undefined) => (f && f in FACES ? f : DEFAULT_FACE)
+
+function head(face: string): Grid {
   const g = new Grid()
   g.rect(9, 12, 22, 22, SKIN); g.set(9, 22, null); g.set(22, 22, null)
   // hair: a rounded cap, side locks and a fringe over the forehead
@@ -82,11 +118,10 @@ function head(): Grid {
   g.rect(8, 11, 9, 17, HAIR); g.rect(22, 11, 23, 17, HAIR)
   g.rect(9, 13, 16, 13, HAIR); g.rect(20, 13, 22, 13, HAIR); g.rect(9, 14, 11, 14, HAIR); g.rect(21, 14, 22, 14, HAIR)
   g.rect(11, 10, 15, 10, HAIR_HI)
-  // a focused look: eyebrows angled in toward the nose, narrow eyes, a flat determined mouth, no blush
-  const BROW = '#3b2418'
-  for (const [x, y] of [[11, 14], [12, 14], [13, 15], [20, 14], [19, 14], [18, 15]]) g.set(x, y, BROW)
-  for (const x of [12, 18]) { g.rect(x, 16, x + 1, 17, EYE); g.set(x, 16, '#ffffff') }
-  g.rect(14, 20, 17, 20, '#8a3a3a')
+  FACES[faceOf(face)](g)
+  // a red headband with a tail flying behind: it is always on, so the hero looks ready for action
+  g.rect(8, 12, 23, 12, '#e5484d'); g.rect(8, 11, 23, 11, '#c93a3f'); g.set(14, 11, '#ff8a8a'); g.set(15, 11, '#ff8a8a')
+  g.line(8, 12, 3, 10, '#e5484d'); g.line(8, 11, 2, 13, '#c93a3f'); g.set(2, 14, '#e5484d')
   g.outline(); return g
 }
 
@@ -185,6 +220,25 @@ const POSE: Record<Stance, { weapon: number; shield: [number, number]; spread: n
 }
 export const stanceOf = (s: string): Stance => (s in POSE ? (s as Stance) : DEFAULT_STANCE)
 
+// Glints and glow on the best gear, drawn last and NOT outlined so they read as light, not as parts.
+const spark = (g: Grid, x: number, y: number, c = '#ffffff', big = false) => { g.set(x, y, c); if (big) { g.set(x - 1, y, c); g.set(x + 1, y, c); g.set(x, y - 1, c); g.set(x, y + 1, c) } }
+function shine(g: Grid, eq: Record<Category, string>, stance: Stance) {
+  const sw = stance === 'attack' ? 6 : stance === 'guard' ? 3 : 0 // the weapon tip swings forward in the poses
+  if (eq.weapon === 'iron') { spark(g, 26 + sw, 5, '#ffffff', true); spark(g, 22, 12, '#dbeafe') }
+  if (eq.weapon === 'axe') { spark(g, 20, 9, '#ffb4a8', true); spark(g, 29, 11, '#ffffff') }
+  if (eq.weapon === 'bow') { g.rect(25, 19, 28, 19, '#ffd23f'); g.set(29, 19, '#ffffff'); spark(g, 30, 14, '#fff3b0'); spark(g, 30, 26, '#fff3b0') } // a glowing arrow nocked
+  if (eq.weapon === 'wand') { spark(g, 25 + sw, 4, '#fff3b0', true); spark(g, 20, 8, '#ffe9a3'); spark(g, 30, 13, '#ffd23f'); spark(g, 21, 15, '#ffffff') }
+  if (eq.weapon === 'trident') { spark(g, 25 + sw, 3, '#d9fbff', true); spark(g, 31, 8, '#7be3f2'); spark(g, 19, 12, '#7be3f2'); spark(g, 31, 20, '#b8f3fb') }
+  if (eq.shield === 'crystal') { spark(g, 4, 24, '#ffffff', true); spark(g, 8, 30, '#b8f3fb') }
+  if (eq.shield === 'dragon') for (const [x, y] of [[3, 20], [6, 19], [8, 20]] as const) { g.set(x, y, '#ffd23f'); g.set(x, y - 1, '#ff7a1a') } // little flames
+  if (eq.shield === 'gold') spark(g, 3, 24, '#fff7cf', true)
+  if (eq.armor === 'dragon') { for (const [x, y] of [[8, 19], [23, 19], [10, 16]] as const) { g.set(x, y, '#ff7a1a'); g.set(x, y - 1, '#ffd23f') } }
+  if (eq.armor === 'plate') { spark(g, 10, 24, '#ffffff'); spark(g, 21, 24, '#ffffff') }
+  if (eq.costume === 'crown') { spark(g, 12, 2, '#fff3b0', true); spark(g, 20, 4, '#ffffff') }
+  if (eq.costume === 'helmet') spark(g, 11, 6, '#ffffff')
+  if (eq.armor === 'dragon' && eq.shield === 'dragon') for (const [x, y] of [[-2, 26], [31, 36], [-3, 36], [33, 28], [30, 14]] as const) spark(g, x, y, '#ffb03a') // a full dragon set trails embers
+}
+
 export interface PixelRect { x: number; y: number; w: number; h: number; fill: string }
 
 /** Horizontal runs of one colour: few rectangles, crisp at any size. */
@@ -203,19 +257,21 @@ export function toRects(g: Grid): PixelRect[] {
 }
 
 /** The hero for the given equipped keys, as horizontal runs of one colour (few rectangles, crisp at any size). */
-export function heroPixels(equipped: Record<Category, string>, stance: string = DEFAULT_STANCE): { w: number; h: number; rects: PixelRect[] } {
+export function heroPixels(equipped: Record<Category, string>, stance: string = DEFAULT_STANCE, face: string = DEFAULT_FACE): { w: number; h: number; rects: PixelRect[] } {
   const pose = POSE[stanceOf(stance)]
   const swatch = (slot: Category, fallback: string) => itemFor(slot, equipped[slot])?.swatch ?? fallback
   const main = new Grid()
   for (let x = 8; x <= 23; x++) main.set(x, 41, 'rgba(0,0,0,0.16)'); for (let x = 11; x <= 20; x++) main.set(x, 42, 'rgba(0,0,0,0.16)') // ground shadow
+  main.paste(cape())
   main.paste(legs(pose.spread))
   main.paste(body(equipped.armor, swatch('armor', '#7c8aa5')))
   main.paste(shield(itemFor('shield', equipped.shield) ? equipped.shield : 'wooden', swatch('shield', '#a97c50')).shifted(...pose.shield))
   const w = new Grid(); (WEAPONS[equipped.weapon] ?? WEAPONS.wooden)(w)
   const turned = w.rotated(25, 32, pose.weapon); turned.outline(); main.paste(turned) // pivots on the hand
   const hnd = new Grid(); hand(hnd); hnd.outline(); main.paste(hnd)
-  main.paste(head())
+  main.paste(head(face))
   const h = new Grid(); (HATS[equipped.costume] ?? HATS.none)(h); if (equipped.costume !== 'none') h.outline(); main.paste(h)
 
+  shine(main, equipped, stanceOf(stance))
   return { w: main.w, h: main.h, rects: toRects(main) }
 }

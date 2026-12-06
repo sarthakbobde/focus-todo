@@ -1,0 +1,69 @@
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { RANGED, formation, sfxFor, supporterFor, type Fighter } from '../game/arena'
+import type { Battle } from '../game/battle'
+import { onHit, type Channel } from '../game/hitFx'
+import { heroPixels } from '../game/pixelHero'
+import { useGame } from '../game/useGame'
+import { useStore } from '../store'
+import { playSfx, sfxEnabled, setSfxEnabled } from '../sound'
+import { seasonOf } from '../time'
+import { UnitArt } from './Army'
+import { EnemyArt } from './Battle'
+
+// The fight as a little scene: your hero and army on the left, the day's enemy on the right. Every blow you land
+// (a finished session or task) makes the hero lunge, a supporter from the army joins in (melee units charge, archers and
+// mages shoot), the enemy flinches, and a sound plays. It only DRAWS the derived battle; nothing here is stored.
+export function Arena({ b, channel, dealt }: { b: Battle; channel: Channel; dealt: number }) {
+  const { equipped } = useGame(), face = useStore((s) => s.settings.face)
+  const fighters = useMemo(() => formation(b.power.army.counts), [b.power.army.counts])
+  const [strike, setStrike] = useState<{ id: number; sup: Fighter | null } | null>(null)
+  const [muted, setMuted] = useState(() => !sfxEnabled())
+  const blow = useRef(0)
+  const won = dealt >= b.hp
+  const season = seasonOf(b.day).id
+
+  // Subscribe once per channel; the latest army and HP are read through refs, so a re-render (which a hit itself causes,
+  // because the day's numbers change) never drops the timer that ends the strike pose.
+  const latest = useRef({ fighters, hp: b.hp }); latest.current = { fighters, hp: b.hp }
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  useEffect(() => {
+    const off = onHit((h) => {
+      const sup = supporterFor(latest.current.fighters, blow.current++)
+      setStrike({ id: h.id, sup })
+      sfxFor(h.damage, latest.current.hp, h.defeated, sup).forEach((k) => { if (k === 'victory') setTimeout(() => playSfx(k), 450); else playSfx(k) })
+      clearTimeout(timer.current); timer.current = setTimeout(() => setStrike(null), 900)
+    }, channel)
+    return () => { off(); clearTimeout(timer.current) }
+  }, [channel])
+
+  const hero = useMemo(() => heroPixels(equipped, strike ? 'attack' : 'ready', face), [equipped, strike, face])
+  const toggle = () => { const on = muted; setSfxEnabled(on); setMuted(!on); if (on) playSfx('hit') }
+
+  return (
+    <div className={`arena ${b.boss ? 'boss' : ''} ${won ? 'won' : ''}`} data-season={season} data-testid="arena" role="group" aria-label={`Battle against ${b.enemy.name}`}>
+      <div className="arena-sky" aria-hidden="true"><span className="sun" /><span className="cloud c1" /><span className="cloud c2" />{b.boss && <span className="embers" />}</div>
+      <div className="arena-ground" aria-hidden="true" />
+      {fighters.map((f, i) => {
+        const on = strike?.sup?.key === f.key
+        return (
+          <div key={f.key} className={`arena-unit ${on ? (RANGED.has(f.type) ? 'shoot' : 'charge') : ''} ${won ? 'cheer' : ''}`}
+            style={{ left: `${f.x}%`, bottom: `${9 + f.row * 8}%`, zIndex: 10 - f.row, '--i': i, '--go': `${48 - f.x}cqw` } as React.CSSProperties}>
+            <UnitArt id={f.type} size={34} label={f.type} />
+          </div>
+        )
+      })}
+      <div key={`h${strike?.id ?? 0}`} className={`arena-hero ${strike ? 'lunge' : ''} ${won ? 'cheer' : ''}`} data-testid="arena-hero">
+        <svg viewBox={`0 0 ${hero.w} ${hero.h}`} role="img" shapeRendering="crispEdges" aria-label="Your hero">
+          {hero.rects.map((r, i) => <rect key={i} x={r.x} y={r.y} width={r.w} height={r.h} fill={r.fill} />)}
+        </svg>
+      </div>
+      {strike?.sup && RANGED.has(strike.sup.type) && (
+        <span key={`p${strike.id}`} className={`arena-proj ${strike.sup.type}`} aria-hidden="true"
+          style={{ left: `${strike.sup.x + 5}%`, bottom: `${9 + strike.sup.row * 8 + 9}%`, '--dist': `${58 - strike.sup.x}cqw` } as React.CSSProperties} />
+      )}
+      <div className="arena-enemy"><EnemyArt id={b.enemy.id} size={80} label={b.enemy.name} live={channel === 'replay' ? 'replay' : true} defeated={won} day={b.day} /></div>
+      {won && <div className="arena-victory" role="status" key="v">{b.boss ? '👑 Boss defeated!' : '⚔️ Victory!'}</div>}
+      <button type="button" className="sfx-toggle" onClick={toggle} aria-pressed={!muted} aria-label={muted ? 'Turn fight sounds on' : 'Turn fight sounds off'} title={muted ? 'Fight sounds are off' : 'Fight sounds are on'}>{muted ? '🔇' : '🔊'}</button>
+    </div>
+  )
+}
