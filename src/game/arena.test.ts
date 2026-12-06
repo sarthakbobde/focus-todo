@@ -33,3 +33,20 @@ describe('fight sounds', () => {
     }
   })
 })
+
+import { ENEMIES, enemyForDay, hordeForDay, isBossDay } from './enemies'
+describe('the enemy escort and your pets', () => {
+  it('has 2 minions on a normal day and 4 around a boss, from the date alone, never the leader itself', () => {
+    for (let i = 0; i < 28; i++) {
+      const d = new Date(Date.UTC(2026, 5, 1 + i)).toISOString().slice(0, 10), h = hordeForDay(d)
+      expect(h).toHaveLength(isBossDay(d) ? 4 : 2); expect(h).toEqual(hordeForDay(d))
+      for (const m of h) { expect(m.boss).toBe(false); expect(m.id).not.toBe(enemyForDay(d).id); expect(ENEMIES).toContain(m) }
+    }
+  })
+  it('puts your chosen mount and pet in front of the army and lets them take turns striking', () => {
+    const f = formation({ squire: 1 }, { mount: { species: 'wolf', potion: 'red' }, pet: { species: 'fox', potion: 'base' } })
+    expect(f.map((x) => x.type)).toEqual(['squire', 'mount', 'pet']); expect(f[1].pet?.mount).toBe(true); expect(f[2].pet?.mount).toBe(false); expect(f[1].row).toBe(-1)
+    expect(formation({}, { pet: null, mount: null })).toEqual([])
+    expect([0, 1, 2, 3].map((n) => supporterFor(f, n)!.type)).toEqual(['squire', 'mount', 'pet', 'squire'])
+  })
+})

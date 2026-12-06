@@ -498,3 +498,15 @@ html[data-theme='dark'] .forest3d-canvas { background: #0b1026; }
 .sfx-toggle:hover { background: #00000080; }
 .replay .arena { margin: 6px 0; }
 @media (prefers-reduced-motion: reduce) { .arena *, .arena-hero, .arena-unit { animation: none !important; } .arena-proj { display: none; } }
+/* the enemy's escort: they stand around the leader, flinch when it is hit, and one lunges back at every blow */
+.arena-minion { position: absolute; width: 11cqw; line-height: 0; z-index: 9; animation: bob 1.7s ease-in-out infinite; animation-delay: calc(var(--i) * -.4s); }
+.arena-minion svg { width: 100%; height: auto; display: block; image-rendering: pixelated; filter: drop-shadow(0 1px 0 #0003); }
+.arena-minion.m0 { left: 56%; bottom: 9%; z-index: 12; } .arena-minion.m1 { left: 62%; bottom: 25%; } .arena-minion.m2 { left: 87%; bottom: 25%; width: 10cqw; } .arena-minion.m3 { left: 50%; bottom: 24%; width: 9.5cqw; }
+.arena-minion.counter { animation: counter .7s ease-out .2s; }
+@keyframes counter { 0% { transform: translateX(0); } 35% { transform: translateX(-9cqw); } 55% { transform: translateX(-9cqw); } 100% { transform: translateX(0); } }
+.arena-minion.flinch { animation: flinch .35s ease-out; }
+@keyframes flinch { 25% { transform: translateX(1.2cqw); } 60% { transform: translateX(-.6cqw); } }
+.arena-minion.ko svg { filter: grayscale(.8) brightness(.9); transform: rotate(-14deg) translateY(8%); opacity: .7; transition: transform .5s, opacity .5s, filter .5s; animation: none; }
+.arena-minion.ko { animation: none; }
+.arena.boss .arena-minion { filter: drop-shadow(0 0 1cqw #ff3b2f66); }
+.arena-unit .pet-art { image-rendering: pixelated; }

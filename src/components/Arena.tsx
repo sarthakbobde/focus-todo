@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { RANGED, formation, sfxFor, supporterFor, type Fighter } from '../game/arena'
 import type { Battle } from '../game/battle'
 import { onHit, type Channel } from '../game/hitFx'
+import { hordeForDay, enemyPixels } from '../game/enemies'
 import { heroPixels } from '../game/pixelHero'
 import { useGame } from '../game/useGame'
 import { useStore } from '../store'
@@ -9,14 +10,22 @@ import { playSfx, sfxEnabled, setSfxEnabled } from '../sound'
 import { seasonOf } from '../time'
 import { UnitArt } from './Army'
 import { EnemyArt } from './Battle'
+import { PetArt } from './Pets'
 
 // The fight as a little scene: your hero and army on the left, the day's enemy on the right. Every blow you land
 // (a finished session or task) makes the hero lunge, a supporter from the army joins in (melee units charge, archers and
 // mages shoot), the enemy flinches, and a sound plays. It only DRAWS the derived battle; nothing here is stored.
+function MinionArt({ id, season, name }: { id: string; season: ReturnType<typeof seasonOf>['id']; name: string }) {
+  const px = useMemo(() => enemyPixels(id, season), [id, season])
+  return <svg viewBox={`0 0 ${px.w} ${px.h}`} role="img" shapeRendering="crispEdges" aria-label={`${name} (escort)`}>{px.rects.map((r, i) => <rect key={i} x={r.x} y={r.y} width={r.w} height={r.h} fill={r.fill} />)}</svg>
+}
+
 export function Arena({ b, channel, dealt }: { b: Battle; channel: Channel; dealt: number }) {
-  const { equipped } = useGame(), face = useStore((s) => s.settings.face)
-  const fighters = useMemo(() => formation(b.power.army.counts), [b.power.army.counts])
-  const [strike, setStrike] = useState<{ id: number; sup: Fighter | null } | null>(null)
+  const { equipped, companions } = useGame(), face = useStore((s) => s.settings.face)
+  const fighters = useMemo(() => formation(b.power.army.counts, companions), [b.power.army.counts, companions.pet?.key, companions.mount?.key]) // eslint-disable-line react-hooks/exhaustive-deps
+  const horde = useMemo(() => hordeForDay(b.day), [b.day])
+  const season0 = seasonOf(b.day).id
+  const [strike, setStrike] = useState<{ id: number; sup: Fighter | null; minion: number } | null>(null)
   const [muted, setMuted] = useState(() => !sfxEnabled())
   const blow = useRef(0)
   const won = dealt >= b.hp
@@ -24,12 +33,12 @@ export function Arena({ b, channel, dealt }: { b: Battle; channel: Channel; deal
 
   // Subscribe once per channel; the latest army and HP are read through refs, so a re-render (which a hit itself causes,
   // because the day's numbers change) never drops the timer that ends the strike pose.
-  const latest = useRef({ fighters, hp: b.hp }); latest.current = { fighters, hp: b.hp }
+  const latest = useRef({ fighters, hp: b.hp, horde: horde.length }); latest.current = { fighters, hp: b.hp, horde: horde.length }
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   useEffect(() => {
     const off = onHit((h) => {
       const sup = supporterFor(latest.current.fighters, blow.current++)
-      setStrike({ id: h.id, sup })
+      setStrike({ id: h.id, sup, minion: blow.current % Math.max(1, latest.current.horde) })
       sfxFor(h.damage, latest.current.hp, h.defeated, sup).forEach((k) => { if (k === 'victory') setTimeout(() => playSfx(k), 450); else playSfx(k) })
       clearTimeout(timer.current); timer.current = setTimeout(() => setStrike(null), 900)
     }, channel)
@@ -48,7 +57,7 @@ export function Arena({ b, channel, dealt }: { b: Battle; channel: Channel; deal
         return (
           <div key={f.key} className={`arena-unit ${on ? (RANGED.has(f.type) ? 'shoot' : 'charge') : ''} ${won ? 'cheer' : ''}`}
             style={{ left: `${f.x}%`, bottom: `${9 + f.row * 8}%`, zIndex: 10 - f.row, '--i': i, '--go': `${48 - f.x}cqw` } as React.CSSProperties}>
-            <UnitArt id={f.type} size={34} label={f.type} />
+            {f.pet ? <PetArt species={f.pet.species} potion={f.pet.potion} mount={f.pet.mount} size={f.pet.mount ? 44 : 34} /> : <UnitArt id={f.type} size={34} label={f.type} />}
           </div>
         )
       })}
@@ -61,6 +70,11 @@ export function Arena({ b, channel, dealt }: { b: Battle; channel: Channel; deal
         <span key={`p${strike.id}`} className={`arena-proj ${strike.sup.type}`} aria-hidden="true"
           style={{ left: `${strike.sup.x + 5}%`, bottom: `${9 + strike.sup.row * 8 + 9}%`, '--dist': `${58 - strike.sup.x}cqw` } as React.CSSProperties} />
       )}
+      {horde.map((m, i) => (
+        <div key={`m${i}`} className={`arena-minion m${i} ${won ? 'ko' : ''} ${strike ? (strike.minion === i ? 'counter' : 'flinch') : ''}`} style={{ '--i': i } as React.CSSProperties} data-testid="minion">
+          <MinionArt id={m.id} season={season0} name={m.name} />
+        </div>
+      ))}
       <div className="arena-enemy"><EnemyArt id={b.enemy.id} size={80} label={b.enemy.name} live={channel === 'replay' ? 'replay' : true} defeated={won} day={b.day} /></div>
       {won && <div className="arena-victory" role="status" key="v">{b.boss ? '👑 Boss defeated!' : '⚔️ Victory!'}</div>}
       <button type="button" className="sfx-toggle" onClick={toggle} aria-pressed={!muted} aria-label={muted ? 'Turn fight sounds on' : 'Turn fight sounds off'} title={muted ? 'Fight sounds are off' : 'Fight sounds are on'}>{muted ? '🔇' : '🔊'}</button>
