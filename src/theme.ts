@@ -48,3 +48,12 @@ export function applyAccent(key: string) {
 export function applyStoredAccent() {
   try { const k = localStorage.getItem(ACCENT_KEY); if (k) document.documentElement.setAttribute('data-accent', k) } catch { /* ignore */ }
 }
+
+// ---- browser / installed-app title bar. It follows the timer's colour (accent for focus, green for a break, ...). ----
+export function applyBarColour(mode: string) {
+  const css = getComputedStyle(document.documentElement)
+  const colour = mode === 'short' ? css.getPropertyValue('--break') : mode === 'long' ? css.getPropertyValue('--long') : mode === 'stopwatch' ? '#7c5cdb' : css.getPropertyValue('--focus')
+  let m = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]')
+  if (!m) { m = document.createElement('meta'); m.name = 'theme-color'; document.head.appendChild(m) }
+  m.content = colour.trim() || '#e5484d'
+}

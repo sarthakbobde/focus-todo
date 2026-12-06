@@ -47,6 +47,13 @@ const score = (b: Bonus) => (b.strength ?? 0) * BATTLE.strengthPower + (b.focus 
 interface Day { dmg: number; minutes: number; long: number; sessions: number; tasks: number; blows: { at: number; raw: number; kind: Hit['kind'] }[] }
 const blank = (): Day => ({ dmg: 0, minutes: 0, long: 0, sessions: 0, tasks: 0, blows: [] })
 
+/** An enemy's HP against a hero with these stats (also used to preview the next boss). */
+export function enemyHp(enemy: Enemy, base: Stats, total: Stats): number {
+  const scale = 1 + BATTLE.strengthPower * base.strength + BATTLE.focusPower * base.focus
+  const shrink = 1 - Math.min(BATTLE.resolveCap, BATTLE.resolveShrink * total.resolve)
+  return Math.max(1, Math.round(BATTLE.baseHp * enemy.hp * scale * shrink))
+}
+
 export function battleReport(data: Data, tz: string, goal: Goal | undefined, unlocks: Unlock[], today: string): BattleReport {
   // ---- one pass over the history, grouped by day ----
   const days = new Map<string, Day>()
@@ -95,9 +102,7 @@ export function battleReport(data: Data, tz: string, goal: Goal | undefined, unl
     const total = { strength: base.strength + gear.strength, focus: base.focus + gear.focus, resolve: base.resolve + gear.resolve }
     const enemy = enemyForDay(day), boss = isBossDay(day)
     // Enemies grow as you do (by your BASE stats), so training alone never makes a day trivial; gear, resolve and combos are your edge.
-    const scale = 1 + BATTLE.strengthPower * base.strength + BATTLE.focusPower * base.focus
-    const shrink = 1 - Math.min(BATTLE.resolveCap, BATTLE.resolveShrink * total.resolve)
-    const hp = Math.max(1, Math.round(BATTLE.baseHp * enemy.hp * scale * shrink))
+    const hp = enemyHp(enemy, base, total)
     const army = armySummary(armyOn(allUnits, day, tz))
     const pets = petBonusOn(collection, day, tz)
     const multiplier = 1 + BATTLE.strengthPower * total.strength + BATTLE.focusPower * total.focus + army.bonus + pets.bonus

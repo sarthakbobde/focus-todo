@@ -18,7 +18,7 @@ import { startPushScheduling } from './push'
 import { useStore } from './store'
 import { startSync } from './sync'
 import { equippedKeys } from './game/unlocks'
-import { applyAccent } from './theme'
+import { applyAccent, applyBarColour } from './theme'
 import { dayKey } from './time'
 import './App.css'
 
@@ -101,6 +101,8 @@ export default function App() {
   const hydrated = useHydrated()
   const accent = useStore((s) => equippedKeys(s.settings, s.unlocks).theme)
   useEffect(() => { if (hydrated) applyAccent(accent) }, [hydrated, accent])
+  const mode = useStore((s) => s.mode)
+  useEffect(() => { if (hydrated) applyBarColour(mode) }, [hydrated, accent, mode]) // after applyAccent (declared above) has set the colour
   const [tab, setTab] = useState<Tab>('tasks')
   const [paletteOpen, setPaletteOpen] = useState(false)
   useShortcuts(() => setTab('tasks'))
