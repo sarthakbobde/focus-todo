@@ -49,3 +49,13 @@ describe('pixel hero', () => {
     }
   })
 })
+
+describe('faces', () => {
+  const eq = { weapon: 'wooden', shield: 'wooden', armor: 'cloth', costume: 'none' } as Record<Category, string>
+  it('every face draws something different, unknown faces fall back to the default, and the default is calm', async () => {
+    const { FACE_LIST, DEFAULT_FACE, faceOf, heroPixels } = await import('./pixelHero')
+    const sig = (f?: string) => JSON.stringify(heroPixels(eq, 'ready', f).rects)
+    expect(DEFAULT_FACE).toBe('calm'); expect(faceOf('nope')).toBe('calm'); expect(faceOf(undefined)).toBe('calm'); expect(sig('nope')).toBe(sig('calm')); expect(sig()).toBe(sig('calm'))
+    expect(new Set(FACE_LIST.map((f) => sig(f.id))).size).toBe(FACE_LIST.length)
+  })
+})

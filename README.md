@@ -24,6 +24,8 @@ For development with hot reload, run `npm --prefix server run dev` in one termin
 Checks: `npm run typecheck && npm test`, `(cd server && npm test)`, and `npm run e2e` (real browser, production server).
 Run the server suite against Postgres too with `TEST_DATABASE_URL=postgresql://... npm test` in `server/`.
 
+**Battle arena:** under the timer, your hero, army and the day's enemy share a little scene. Each finished session or task makes the hero lunge, one army unit joins in (knights and squires charge, archers and mages shoot), and fight sounds play (speaker button mutes them, per device). Past days replay in the same scene. In the Hero tab you can pick the hero's face (Calm, Determined, Happy, Cool, Fierce, Sleepy, Wink); every hero wears a headband and a cape, and top gear glows.
+
 **Boss preview and title bar:** the Hero tab shows next Sunday's boss and its estimated HP; the installed app's title bar takes the timer's colour (accent for focus, green for breaks).
 
 **Tasks list:** finished tasks are hidden by default; tick "Show completed" in the toolbar to see them (remembered per device). Typing `#` in quick-add offers your projects (Inbox included) as clickable completions.

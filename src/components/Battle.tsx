@@ -7,6 +7,7 @@ import { emitHit, onHit, type Hit } from '../game/hitFx'
 import { useGame } from '../game/useGame'
 import { seasonOf } from '../time'
 import { Warband } from './Army'
+import { Arena } from './Arena'
 
 // An enemy drawn as pixel art (game/enemies.ts), like the hero: no image files. `live` enemies react when you finish a
 // session or task (shake, flash, a slash and the damage number), and lie down once they are beaten.
@@ -51,7 +52,7 @@ export function BattleCompact() {
   const need = Math.max(0, b.hp - b.damage)
   return (
     <div className={`panel battle-compact ${b.defeated ? 'won' : ''}`} data-testid="battle-compact">
-      <EnemyArt id={b.enemy.id} size={64} label={b.enemy.name} live defeated={b.defeated} day={b.day} />
+      <Arena b={b} channel="live" dealt={b.damage} />
       <div className="battle-compact-body">
         <div className="battle-name">{b.boss && <span className="boss-tag">BOSS</span>}{b.enemy.name}</div>
         <HpBar b={b} />
@@ -88,7 +89,7 @@ function Replay({ b, onClose }: { b: Battle; onClose: () => void }) {
       <div className="replay panel">
         <div className="forest-head"><h3>Replay · {dayLabel(b.day)}</h3><button onClick={onClose} aria-label="Close replay">✕</button></div>
         <div className="replay-stage">
-          <EnemyArt id={b.enemy.id} size={120} label={b.enemy.name} live="replay" defeated={won} day={b.day} />
+          <Arena b={b} channel="replay" dealt={dealt} />
           <div className="replay-info">
             <div className="battle-name">{b.boss && <span className="boss-tag">BOSS</span>}{b.enemy.name}</div>
             <div className="meter hp-meter" role="progressbar" aria-label="Replay HP" aria-valuenow={left} aria-valuemin={0} aria-valuemax={b.hp}><div style={{ width: `${pct}%` }} /></div>

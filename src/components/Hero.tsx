@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { STANCES, heroPixels, stanceOf } from '../game/pixelHero'
+import { FACE_LIST, STANCES, faceOf, heroPixels, stanceOf } from '../game/pixelHero'
 import { slotItem } from '../game/hero'
 import { CATALOG, GEAR_CATEGORIES, balanceFor, inSeason, isOwned, type Category, type Item } from '../game/unlocks'
 import { SEASON_NAMES } from '../time'
@@ -15,10 +15,10 @@ const STAT_INFO = [
 ] as const
 
 // The hero drawn from the equipped gear as pixel art (see game/pixelHero.ts): no image files, crisp at any size.
-export function HeroAvatar({ equipped, stance }: { equipped: Record<Category, string>; stance: string }) {
+export function HeroAvatar({ equipped, stance, face }: { equipped: Record<Category, string>; stance: string; face?: string }) {
   const weapon = slotItem('weapon', equipped.weapon), shield = slotItem('shield', equipped.shield)
   const armor = slotItem('armor', equipped.armor), hat = slotItem('costume', equipped.costume)
-  const px = useMemo(() => heroPixels(equipped, stance), [equipped.weapon, equipped.shield, equipped.armor, equipped.costume, stance]) // eslint-disable-line react-hooks/exhaustive-deps
+  const px = useMemo(() => heroPixels(equipped, stance, face), [equipped.weapon, equipped.shield, equipped.armor, equipped.costume, stance, face]) // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <svg viewBox={`0 0 ${px.w} ${px.h}`} role="img" shapeRendering="crispEdges" className="hero-avatar" data-stance={stanceOf(stance)} aria-label={`Hero in ${stanceOf(stance)} stance wearing ${[weapon, shield, armor, hat].filter(Boolean).map((i) => i!.name).join(', ')}`}>
       {px.rects.map((r, i) => <rect key={i} x={r.x} y={r.y} width={r.w} height={r.h} fill={r.fill} />)}
@@ -33,7 +33,7 @@ export function Hero() {
   const unlocks = useStore((s) => s.unlocks)
   const buyUnlock = useStore((s) => s.buyUnlock), refundGold = useStore((s) => s.refundGold)
   const equip = useStore((s) => s.equip)
-  const stance = useStore((s) => s.settings.stance)
+  const stance = useStore((s) => s.settings.stance), face = useStore((s) => s.settings.face)
   const updateSettings = useStore((s) => s.updateSettings)
   const [tab, setTab] = useState<Category>('weapon')
   const [msg, setMsg] = useState('')
@@ -59,7 +59,7 @@ export function Hero() {
       <div className="hero-top">
         <div className="hero-stage">
           <div className="hero-figure">
-            <HeroAvatar equipped={g.equipped} stance={stance} />
+            <HeroAvatar equipped={g.equipped} stance={stance} face={face} />
             {(g.companions.mount || g.companions.pet) && (
               <div className="hero-companions" data-testid="companions">
                 {g.companions.mount && <PetArt species={g.companions.mount.species} potion={g.companions.mount.potion} mount size={52} label={`Riding ${petName(g.companions.mount.key)}`} />}
@@ -69,6 +69,9 @@ export function Hero() {
           </div>
           <div className="seg stance-pick" role="group" aria-label="Stance">
             {STANCES.map((st) => <button key={st.id} className={stanceOf(stance) === st.id ? 'on' : ''} aria-pressed={stanceOf(stance) === st.id} title={st.hint} onClick={() => updateSettings({ stance: st.id })}>{st.label}</button>)}
+          </div>
+          <div className="seg stance-pick face-pick" role="group" aria-label="Face" data-testid="face-pick">
+            {FACE_LIST.map((f) => <button key={f.id} className={faceOf(face) === f.id ? 'on' : ''} aria-pressed={faceOf(face) === f.id} onClick={() => updateSettings({ face: f.id })}>{f.label}</button>)}
           </div>
         </div>
         <ul className="hero-stats" aria-label="Hero stats">

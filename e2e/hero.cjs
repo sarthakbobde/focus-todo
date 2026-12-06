@@ -90,6 +90,11 @@ const num = (t) => Number(String(t).replace(/[^\d]/g, ''))
   if (SHOT) await page.locator('[data-testid=hero]').screenshot({ path: `${SHOT}/hero-phone.png` })
   step('the hero fits on a phone with no sideways scrolling')
 
+  // Faces: free, cosmetic, remembered. The default is a calm one.
+  assert.equal(await page.locator('[data-testid=face-pick] button.on').textContent(), 'Calm')
+  const calm = await page.innerHTML('.hero-avatar'); await page.click('[data-testid=face-pick] button:text("Fierce")')
+  assert.equal(await page.locator('[data-testid=face-pick] button.on').textContent(), 'Fierce'); assert.notEqual(await page.innerHTML('.hero-avatar'), calm)
+  step('the hero starts with a calm face and you can pick another (Fierce changes the drawing)')
   assert.deepEqual(errors, [], 'no console errors')
   await browser.close(); console.log('\nHERO E2E PASSED')
 })().catch((e) => { console.error(e); process.exit(1) })
