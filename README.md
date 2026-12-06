@@ -89,7 +89,7 @@ cannot conflict between devices, and the rules can be tuned later. The code is i
   them and is bought with **gold**, a second currency earned from plain focused minutes (no combo), finished tasks and goal days. XP and gold
   are separate wallets. Gear purchases are the same `unlock` records; the equipped pieces sync as preferences. All numbers live in
   `src/game/balance.ts` and `src/game/gear.ts`. 
-- **Daily battle (RPG, phase 7.2):** every day has an enemy picked from the date (every 7th day is a boss). Your focus is damage (minutes x
+- **Daily battle (RPG, phase 7.2):** every day has an enemy picked from the date (every Sunday is a boss). Your focus is damage (minutes x
   combo, plus a hit per finished task) times your hero's multiplier, and the enemy's HP drops live under the timer. At midnight the day
   resolves: a win pays gold loot, a loss pays nothing and breaks your win streak (never gear or levels), a streak-freeze day is a rest day,
   and losing to a boss never breaks the streak. Nothing is stored: past days are recomputed with the stats and gear you had then, so a

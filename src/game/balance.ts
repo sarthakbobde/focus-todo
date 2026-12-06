@@ -24,7 +24,7 @@ export const BATTLE = {
   resolveShrink: 0.005, // -0.5% enemy HP per Resolve...
   resolveCap: 0.4, // ...at most -40%
   taskDamage: 20, // a finished task hits too
-  bossEvery: 7, // every 7th day is a boss: tougher, richer, and losing to it never breaks your win streak
+  bossEvery: 7, // every Sunday is a boss: tougher, richer, and losing to it never breaks your win streak
   maxHistoryShown: 14,
 }
 

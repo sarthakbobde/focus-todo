@@ -1,5 +1,5 @@
 // The daily enemies. One per day, picked from the date alone, so every device shows the same one with no stored state.
-// Every ordinary enemy is a fair fight for a normal day; every 7th day is a boss.
+// Every ordinary enemy is a fair fight for a normal day; every Sunday is a boss.
 import { BATTLE } from './balance'
 import type { SeasonId } from '../time'
 import { Grid, toRects, type PixelRect } from './pixelHero'
@@ -22,7 +22,8 @@ const ORDINARY = ENEMIES.filter((e) => !e.boss), BOSSES = ENEMIES.filter((e) => 
 
 /** Days since 1970-01-01 for a 'YYYY-MM-DD' key (a calendar count, so no time zone is involved). */
 export const dayNumber = (day: string) => Math.floor(Date.parse(`${day}T00:00:00Z`) / 86_400_000)
-export const isBossDay = (day: string) => dayNumber(day) % BATTLE.bossEvery === 0
+// 1970-01-01 was a Thursday, so day number 3 was a Sunday: the boss always arrives on Sunday.
+export const isBossDay = (day: string) => dayNumber(day) % BATTLE.bossEvery === 3
 
 // A small integer hash so neighbouring days do not pick neighbouring enemies.
 const hash = (n: number) => { let x = (n * 2654435761) >>> 0; x ^= x >>> 15; x = Math.imul(x, 2246822519) >>> 0; x ^= x >>> 13; return x >>> 0 }

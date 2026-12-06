@@ -170,7 +170,7 @@ export function BattlePanel() {
         </ul>
       )}
       {replay && <Replay b={replay} onClose={() => setReplay(null)} />}
-      <p className="hint">Your focus is damage: minutes × combo, plus a hit for every finished task. You fight in the best gear you own. Every {BATTLE.bossEvery}th day is a boss: tougher and richer, and losing to it never breaks your streak. Gold now: 🪙 {gold.spendable.toLocaleString()}.</p>
+      <p className="hint">Your focus is damage: minutes × combo, plus a hit for every finished task. You fight in the best gear you own. Every Sunday is a boss: tougher and richer, and losing to it never breaks your streak. Gold now: 🪙 {gold.spendable.toLocaleString()}.</p>
     </div>
   )
 }
