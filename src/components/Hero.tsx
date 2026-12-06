@@ -1,11 +1,12 @@
 import { useMemo, useState } from 'react'
-import { FACE_LIST, STANCES, faceOf, heroPixels, stanceOf } from '../game/pixelHero'
+import { heroPixels, stanceOf } from '../game/pixelHero'
 import { slotItem } from '../game/hero'
 import { CATALOG, GEAR_CATEGORIES, balanceFor, inSeason, isOwned, type Category, type Item } from '../game/unlocks'
 import { SEASON_NAMES } from '../time'
 import { petName } from '../game/petTypes'
 import { useGame } from '../game/useGame'
 import { useStore } from '../store'
+import { HeroLook } from './HeroLook'
 import { PetArt } from './Pets'
 
 const STAT_INFO = [
@@ -34,7 +35,6 @@ export function Hero() {
   const buyUnlock = useStore((s) => s.buyUnlock), refundGold = useStore((s) => s.refundGold)
   const equip = useStore((s) => s.equip)
   const stance = useStore((s) => s.settings.stance), face = useStore((s) => s.settings.face)
-  const updateSettings = useStore((s) => s.updateSettings)
   const [tab, setTab] = useState<Category>('weapon')
   const [msg, setMsg] = useState('')
   const balances = { xp: g.spendable, gold: g.gold.spendable }
@@ -67,12 +67,7 @@ export function Hero() {
               </div>
             )}
           </div>
-          <div className="seg stance-pick" role="group" aria-label="Stance">
-            {STANCES.map((st) => <button key={st.id} className={stanceOf(stance) === st.id ? 'on' : ''} aria-pressed={stanceOf(stance) === st.id} title={st.hint} onClick={() => updateSettings({ stance: st.id })}>{st.label}</button>)}
-          </div>
-          <div className="seg stance-pick face-pick" role="group" aria-label="Face" data-testid="face-pick">
-            {FACE_LIST.map((f) => <button key={f.id} className={faceOf(face) === f.id ? 'on' : ''} aria-pressed={faceOf(face) === f.id} onClick={() => updateSettings({ face: f.id })}>{f.label}</button>)}
-          </div>
+          <HeroLook />
         </div>
         <ul className="hero-stats" aria-label="Hero stats">
           {STAT_INFO.map((s) => {

@@ -5,6 +5,7 @@ import { useShallow } from 'zustand/react/shallow'
 import { useStore } from '../store'
 import { Account, PushToggle } from './Account'
 import { BackupPanel } from './BackupPanel'
+import { HeroLook } from './HeroLook'
 
 function Row({ label, hint, children }: { label: string; hint?: string; children: React.ReactNode }) {
   return (
@@ -28,6 +29,8 @@ export function Settings() {
   return (
     <section className="settings">
       <div className="panel"><h3>Account &amp; sync</h3><Account /><PushToggle /></div>
+
+      <div className="panel"><h3>Hero look</h3><p className="hint">Free and cosmetic. Gear is bought in the Hero tab.</p><HeroLook /></div>
 
       <BackupPanel />
 

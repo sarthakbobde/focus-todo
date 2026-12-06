@@ -10,6 +10,7 @@ import { playSfx, sfxEnabled, setSfxEnabled } from '../sound'
 import { seasonOf } from '../time'
 import { UnitArt } from './Army'
 import { EnemyArt } from './Battle'
+import { HeroLook } from './HeroLook'
 import { PetArt } from './Pets'
 
 // The fight as a little scene: your hero and army on the left, the day's enemy on the right. Every blow you land
@@ -32,6 +33,7 @@ export function Arena({ b, channel, dealt }: { b: Battle; channel: Channel; deal
   }, [b.day, b.helpers])
   const season0 = seasonOf(b.day).id
   const [strike, setStrike] = useState<{ id: number; sup: Fighter | null; minion: number } | null>(null)
+  const [look, setLook] = useState(false)
   const [muted, setMuted] = useState(() => !sfxEnabled())
   const blow = useRef(0)
   const won = dealt >= b.hp
@@ -84,6 +86,8 @@ export function Arena({ b, channel, dealt }: { b: Battle; channel: Channel; deal
       ))}
       <div className="arena-enemy"><EnemyArt id={b.enemy.id} size={80} label={b.enemy.name} live={channel === 'replay' ? 'replay' : true} defeated={won} day={b.day} /></div>
       {won && <div className="arena-victory" role="status" key="v">{b.boss ? '👑 Boss defeated!' : '⚔️ Victory!'}</div>}
+      <button type="button" className="look-toggle" onClick={() => setLook((v) => !v)} aria-expanded={look} aria-label="Change your hero's look" title="Change your hero's look" data-testid="look-toggle">🎭</button>
+      {look && <div className="look-pop" role="dialog" aria-label="Hero look" data-testid="look-pop"><HeroLook stance={false} /></div>}
       <button type="button" className="sfx-toggle" onClick={toggle} aria-pressed={!muted} aria-label={muted ? 'Turn fight sounds on' : 'Turn fight sounds off'} title={muted ? 'Fight sounds are off' : 'Fight sounds are on'}>{muted ? '🔇' : '🔊'}</button>
     </div>
   )
