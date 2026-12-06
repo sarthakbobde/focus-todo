@@ -32,6 +32,13 @@ export function enemyForDay(day: string): Enemy {
   return pool[hash(n) % pool.length]
 }
 
+/** The enemy's escort for a day, picked from the date alone like the enemy itself: 2 minions, or 4 around a boss.
+ *  They are scenery for the arena (the fight's HP and damage are unchanged), and never repeat the leader. */
+export function hordeForDay(day: string): Enemy[] {
+  const n = dayNumber(day), leader = enemyForDay(day).id, pool = ORDINARY.filter((e) => e.id !== leader), count = isBossDay(day) ? 4 : 2
+  return Array.from({ length: count }, (_, i) => pool[hash(n * 7 + i + 11) % pool.length])
+}
+
 // ---- pixel art (28 x 28, drawn with primitives and outlined automatically) ---------------------------------------------
 const disc = (g: Grid, cx: number, cy: number, r: number, c: string) => { for (let y = -r; y <= r; y++) for (let x = -r; x <= r; x++) if (x * x + y * y <= r * r + r * 0.6) g.set(cx + x, cy + y, c) }
 const ellipse = (g: Grid, cx: number, cy: number, rx: number, ry: number, c: string) => { for (let y = -ry; y <= ry; y++) for (let x = -rx; x <= rx; x++) if ((x * x) / (rx * rx) + (y * y) / (ry * ry) <= 1.05) g.set(cx + x, cy + y, c) }

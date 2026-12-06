@@ -19,6 +19,7 @@ import { useStore } from './store'
 import { startSync } from './sync'
 import { equippedKeys } from './game/unlocks'
 import { applyAccent, applyBarColour } from './theme'
+import { protectStorage } from './storage'
 import { dayKey } from './time'
 import './App.css'
 
@@ -101,6 +102,7 @@ export default function App() {
   const hydrated = useHydrated()
   const accent = useStore((s) => equippedKeys(s.settings, s.unlocks).theme)
   useEffect(() => { if (hydrated) applyAccent(accent) }, [hydrated, accent])
+  useEffect(() => { if (hydrated) void protectStorage() }, [hydrated]) // ask the browser not to evict our data; harmless if it says no
   const mode = useStore((s) => s.mode)
   useEffect(() => { if (hydrated) applyBarColour(mode) }, [hydrated, accent, mode]) // after applyAccent (declared above) has set the colour
   const [tab, setTab] = useState<Tab>('tasks')

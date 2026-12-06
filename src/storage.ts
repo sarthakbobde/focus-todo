@@ -33,3 +33,13 @@ export const appStorage: StateStorage = {
     else await del(name)
   },
 }
+
+// Browsers may delete a site's data when the disk runs low, unless the site was granted "persistent" storage.
+/** true / false, or null when the browser cannot say. */
+export async function storageProtected(): Promise<boolean | null> {
+  try { return typeof navigator !== 'undefined' && navigator.storage?.persisted ? await navigator.storage.persisted() : null } catch { return null }
+}
+/** Asks the browser to keep this site's data. Chrome grants it silently to installed or frequently used apps. */
+export async function protectStorage(): Promise<boolean> {
+  try { return typeof navigator !== 'undefined' && navigator.storage?.persist ? await navigator.storage.persist() : false } catch { return false }
+}

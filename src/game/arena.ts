@@ -3,15 +3,20 @@
 import { UNITS } from './unitTypes'
 import type { Sfx } from '../sound'
 
-export interface Fighter { key: string; type: string; x: number; row: number } // x in % of the stage width, row 0 = front
+export interface Fighter { key: string; type: string; x: number; row: number; pet?: { species: string; potion: string; mount: boolean } } // x in % of the stage width, row 0 = front, row -1 = in front of everyone
 export const RANGED = new Set(['archer', 'mage'])
 
 /** The army as a formation behind the hero: up to 4 columns of 3, in the fixed unit order (knights and squires in front). */
-export function formation(counts: Record<string, number>): Fighter[] {
+export function formation(counts: Record<string, number>, companions?: { pet?: { species: string; potion: string } | null; mount?: { species: string; potion: string } | null }): Fighter[] {
   const order = ['knight', 'squire', 'archer', 'mage'].filter((t) => UNITS.some((u) => u.id === t))
   const list: string[] = []
   for (const t of order) for (let i = 0; i < (counts[t] ?? 0); i++) list.push(t)
-  return list.map((type, i) => ({ key: `${type}${i}`, type, x: 20 - Math.floor(i / 3) * 6.5, row: i % 3 }))
+  const army: Fighter[] = list.map((type, i) => ({ key: `${type}${i}`, type, x: 20 - Math.floor(i / 3) * 6.5, row: i % 3 }))
+  // your chosen mount and pet stand in front of the army and fight too
+  const pets: Fighter[] = []
+  if (companions?.mount) pets.push({ key: 'mount', type: 'mount', x: 3, row: -1, pet: { ...companions.mount, mount: true } })
+  if (companions?.pet) pets.push({ key: 'pet', type: 'pet', x: 15, row: -1, pet: { ...companions.pet, mount: false } })
+  return [...army, ...pets]
 }
 
 /** Who joins the hero's strike on blow number n: round robin through the army (none when there is no army). */

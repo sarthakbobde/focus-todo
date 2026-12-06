@@ -1,3 +1,4 @@
+import type { MergeResult } from './backup'
 import { prepareAlerts } from './sound'
 import { overtimeCandidate } from './overtime'
 import { create } from 'zustand'
@@ -19,7 +20,7 @@ export interface RemoteChange { kind: Kind; id: string; data: Record<string, unk
 
 const uid = () => crypto.randomUUID()
 
-const DEFAULTS: Settings = {
+export const DEFAULTS: Settings = {
   focusMin: 25, shortMin: 5, longMin: 15, longEvery: 4, autoStartNext: false, alarm: true, noise: 'off',
   accent: 'default', alarmSound: 'beep', treeSet: 'default',
   weapon: 'wooden', shield: 'wooden', armor: 'cloth', costume: 'none', stance: 'ready', face: 'calm', pet: '', mount: '',
@@ -75,6 +76,7 @@ interface State {
   markSynced: (sent: { key: string; updatedAt: number }[]) => void
   markAllDirty: () => void
   resetData: () => void
+  applyRestore: (m: MergeResult) => void // merge a parsed backup (see backup.ts); the changed records sync like any edit
   loadDemo: () => boolean // false when sample data is already loaded
   clearDemo: () => void
 
@@ -383,6 +385,15 @@ export const useStore = create<State>()(
           return { dirty, cursor: 0 }
         }),
       // Called on logout so the next account never inherits this account's data.
+      applyRestore: (m) =>
+        set((s) => {
+          const settings = m.prefs ? { ...s.settings, ...pick(m.prefs, PREF_FIELDS) } : s.settings
+          return {
+            projects: m.projects, tasks: m.tasks, sessions: m.sessions, unlocks: m.unlocks, goals: m.goals, settings,
+            dirty: { ...s.dirty, ...m.dirty, ...(m.prefs ? { 'prefs:main': true as const } : {}) },
+            ...(m.prefs ? { prefsUpdatedAt: Date.now() } : {}),
+          }
+        }),
       resetData: () =>
         set({
           tasks: [], sessions: [], goals: [], unlocks: [], projects: [INBOX], dirty: {}, cursor: 0, activeTaskId: null,
