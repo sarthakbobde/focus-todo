@@ -26,6 +26,12 @@ export const BATTLE = {
   taskDamage: 20, // a finished task hits too
   bossEvery: 7, // every Sunday is a boss: tougher, richer, and losing to it never breaks your win streak
   maxHistoryShown: 14,
+  // The weekly campaign (from this Monday on; earlier days keep the old one-fight-a-day rules, so history never changes).
+  campaignStart: '2026-12-14',
+  reinforceShare: 0.25, // each surviving enemy helps today's fight: it adds this share of its remaining HP
+  armyClear: 1.5, // each day your army wears survivors down by (army bonus x this x the day's enemy HP)
+  clearGoldShare: 0.5, // a survivor that finally falls pays this share of its usual gold
+  carryCap: 3, // survivors that carry into the next week
 }
 
 // The army: units you recruit with gold. Each adds a flat share of damage in the daily battle.

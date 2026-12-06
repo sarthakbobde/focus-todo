@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { BATTLE } from '../game/balance'
-import { enemyHp, type Battle } from '../game/battle'
+import { enemyHp, type Battle, type WeekSlot } from '../game/battle'
 import { enemyForDay, enemyPixels } from '../game/enemies'
 import { nextBossDay } from '../game/pets'
 import { emitHit, onHit, type Hit } from '../game/hitFx'
@@ -40,7 +40,7 @@ function HpBar({ b }: { b: Battle }) {
   return (
     <div className="hp" data-testid="enemy-hp">
       <div className="meter hp-meter" role="progressbar" aria-label={`${b.enemy.name} HP`} aria-valuenow={left} aria-valuemin={0} aria-valuemax={b.hp}><div style={{ width: `${pct}%` }} /></div>
-      <div className="hint"><b>{left}</b> / {b.hp} HP{b.defeated ? ' · defeated!' : ''}</div>
+      <div className="hint"><b>{left}</b> / {b.hp} HP{b.defeated ? ' · defeated!' : ''}{b.reinforce > 0 && <span title="Enemies you did not finish earlier are still on the field and help this one"> · includes +{b.reinforce} from the backlog</span>}</div>
     </div>
   )
 }
@@ -56,6 +56,7 @@ export function BattleCompact() {
       <div className="battle-compact-body">
         <div className="battle-name">{b.boss && <span className="boss-tag">BOSS</span>}{b.enemy.name}</div>
         <HpBar b={b} />
+        {b.helpers.length > 0 && <div className="hint" data-testid="backlog-hint">🩹 {b.helpers.length} wounded {b.helpers.length === 1 ? 'enemy is' : 'enemies are'} still on the field{b.power.army.bonus > 0 ? ' · your army is wearing them down' : ' · a bigger army would clear them'}</div>}
         <div className="hint">{b.defeated ? 'Won! Loot arrives at midnight.' : `About ${Math.ceil(need / b.power.multiplier)} more focus minutes to win.`}</div>
       </div>
     </div>
@@ -128,6 +129,23 @@ function BossPreview({ b, today }: { b: Battle; today: string }) {
   )
 }
 
+const slotNote = (w: WeekSlot) => w.state === 'won' ? 'Defeated' : w.state === 'lost' ? (w.survivor ? `On the field · ${Math.round((w.survivor.hpLeft / w.survivor.hpMax) * 100)}% HP` : 'Cleared ✓') : w.state === 'frozen' ? 'Rest day' : w.state === 'live' ? 'Fighting now' : w.enemy.boss ? 'Boss · last' : 'Waiting'
+// The week's whole line-up: defeated enemies fade out behind the boss, survivors stay wounded on the field.
+function WeekStrip({ week }: { week: WeekSlot[] }) {
+  return (
+    <ol className="week-strip" data-testid="week-strip" aria-label="This week's enemies">
+      {week.map((w) => (
+        <li key={w.day} className={`wk ${w.state} ${w.survivor ? 'survivor' : ''} ${w.enemy.boss ? 'boss' : ''}`} data-day={w.day} data-state={w.survivor ? 'survivor' : w.state} title={`${w.enemy.name} · ${slotNote(w)}`}>
+          <span className="wk-art"><EnemyArt id={w.enemy.id} size={44} label={w.enemy.name} day={w.day} /></span>
+          <b>{dayLabel(w.day).split(',')[0]}</b>
+          {w.survivor && <span className="wk-hp" aria-hidden="true"><i style={{ width: `${Math.round((w.survivor.hpLeft / w.survivor.hpMax) * 100)}%` }} /></span>}
+          <small>{slotNote(w)}</small>
+        </li>
+      ))}
+    </ol>
+  )
+}
+
 export function BattlePanel() {
   const { battle, gold } = useGame()
   const b = battle.today, y = battle.yesterday
@@ -140,7 +158,7 @@ export function BattlePanel() {
   return (
     <div className="panel battle" data-testid="battle">
       <div className="forest-head">
-        <h3>Daily battle</h3>
+        <h3>{battle.campaign ? 'Weekly campaign' : 'Daily battle'}</h3>
         <span className="hint" title="Wins in a row. A boss you lose to does not break it, and a rest day (streak freeze) just waits.">🔥 <b>{battle.winStreak}</b> win{battle.winStreak === 1 ? '' : 's'} in a row</span>
       </div>
 
@@ -154,6 +172,15 @@ export function BattlePanel() {
           <button onClick={dismiss} aria-label="Dismiss yesterday's result">OK</button>
         </div>
       )}
+
+      {battle.campaign
+        ? (
+          <div className="campaign" data-testid="campaign">
+            <WeekStrip week={battle.week} />
+            <p className="hint">This week's enemies are all on the field. <b>Win</b> and the day's enemy retreats behind the boss. <b>Lose</b> and it stays, wounded, and helps the next fights. Your <b>army</b> wears survivors down every day, and <b>extra damage</b> after a win spills onto them. Beating the Sunday boss routs everyone.{battle.backlog.length > 0 && <> <b>On the field now: {battle.backlog.length}</b> (at most {BATTLE.carryCap} carry into next week).</>}</p>
+          </div>
+        )
+        : <p className="hint" data-testid="campaign-soon">⚔️ From Monday {new Date(`${BATTLE.campaignStart}T12:00:00`).toLocaleDateString(undefined, { day: 'numeric', month: 'long' })} the daily fight becomes a weekly campaign: the whole week's enemies stand on the field, enemies you do not finish stay and help the next ones, and a strong army clears the backlog.</p>}
 
       <div className="battle-today">
         <EnemyArt id={b.enemy.id} size={120} label={b.enemy.name} live defeated={b.defeated} day={b.day} />

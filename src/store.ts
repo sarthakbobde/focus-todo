@@ -4,7 +4,7 @@ import { overtimeCandidate } from './overtime'
 import { create } from 'zustand'
 import { createJSONStorage, persist } from 'zustand/middleware'
 import { appStorage } from './storage'
-import { dayKey, defaultTimeZone, nextDue } from './time'
+import { dayKey, defaultTimeZone, nextDueAfter } from './time'
 import { computeProgress } from './game/quests'
 import { recruitBlock } from './game/army'
 import { battleReport } from './game/battle'
@@ -192,7 +192,7 @@ export const useStore = create<State>()(
           // Recurring: completing creates the next occurrence. Its id is derived from (task, due date), so two
           // devices completing the same task offline produce the same record instead of two duplicates.
           if (completing && cur.repeat && cur.repeat !== 'none' && cur.dueDate) {
-            const due = nextDue(cur.dueDate, cur.repeat)
+            const due = nextDueAfter(cur.dueDate, cur.repeat, dayKey(now, s.settings.timeZone))
             const nid = `${cur.id.split(':next:')[0]}:next:${due}`
             if (!tasks.some((t) => t.id === nid)) {
               tasks = [...tasks, { ...cur, id: nid, dueDate: due, completed: false, completedAt: null, createdAt: now, updatedAt: now, ...(cur.subtasks ? { subtasks: reset(cur.subtasks) } : {}) }]

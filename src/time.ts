@@ -40,6 +40,14 @@ export function nextDue(due: string, repeat: 'daily' | 'weekly' | 'monthly'): st
   return `${ny}-${String(nm).padStart(2, '0')}-${String(Math.min(d, last)).padStart(2, '0')}`
 }
 
+/** The next occurrence AFTER `after` (usually today). Missed occurrences are skipped, so an overdue daily task you finally tick
+ *  comes back tomorrow instead of once per missed day (which let you complete the same chore many times in one sitting). */
+export function nextDueAfter(due: string, repeat: 'daily' | 'weekly' | 'monthly', after: string): string {
+  let d = nextDue(due, repeat)
+  for (let i = 0; i < 2000 && d <= after; i++) d = nextDue(d, repeat)
+  return d
+}
+
 // ---- <input type="datetime-local"> in a chosen time zone ------------------------------------------------------------
 // The browser's input has no zone, so we convert in the user's chosen zone (Settings), the same one the reports use.
 const partFormatters = new Map<string, Intl.DateTimeFormat>()

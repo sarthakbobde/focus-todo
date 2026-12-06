@@ -27,6 +27,7 @@ node e2e/army.cjs || { echo "--- server log ---"; tail -20 "$TMP/server.log"; ex
 node e2e/hit.cjs || { echo "--- server log ---"; tail -20 "$TMP/server.log"; exit 1; }
 node e2e/backup.cjs || { echo "--- server log ---"; tail -20 "$TMP/server.log"; exit 1; }
 node e2e/arena.cjs || { echo "--- server log ---"; tail -20 "$TMP/server.log"; exit 1; }
+node e2e/campaign.cjs || { echo "--- server log ---"; tail -20 "$TMP/server.log"; exit 1; }
 node e2e/quests.cjs || { echo "--- server log ---"; tail -20 "$TMP/server.log"; exit 1; }
 node e2e/replay.cjs || { echo "--- server log ---"; tail -20 "$TMP/server.log"; exit 1; }
 node e2e/nudge.cjs || { echo "--- server log ---"; tail -20 "$TMP/server.log"; exit 1; }

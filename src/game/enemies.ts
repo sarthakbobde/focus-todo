@@ -27,7 +27,20 @@ export const isBossDay = (day: string) => dayNumber(day) % BATTLE.bossEvery === 
 
 // A small integer hash so neighbouring days do not pick neighbouring enemies.
 const hash = (n: number) => { let x = (n * 2654435761) >>> 0; x ^= x >>> 15; x = Math.imul(x, 2246822519) >>> 0; x ^= x >>> 13; return x >>> 0 }
+/** 0 = Monday ... 6 = Sunday (1970-01-01 was a Thursday). */
+export const weekdayIndex = (day: string) => (dayNumber(day) + 3) % 7
+export const weekStartOf = (day: string) => new Date((dayNumber(day) - weekdayIndex(day)) * 86_400_000).toISOString().slice(0, 10)
+export const inCampaign = (day: string) => day >= BATTLE.campaignStart
+
+/** The week's line-up, fixed from Monday: six different ordinary enemies for Monday to Saturday and a boss for Sunday. */
+export function weekQueue(weekStart: string): Enemy[] {
+  const n = dayNumber(weekStart)
+  const six = ORDINARY.map((e, i) => ({ e, k: hash(n * 13 + i + 1) })).sort((a, b) => a.k - b.k).slice(0, 6).map((x) => x.e)
+  return [...six, BOSSES[hash(n * 5 + 2) % BOSSES.length]]
+}
+
 export function enemyForDay(day: string): Enemy {
+  if (inCampaign(day)) return weekQueue(weekStartOf(day))[weekdayIndex(day)]
   const n = dayNumber(day), pool = isBossDay(day) ? BOSSES : ORDINARY
   return pool[hash(n) % pool.length]
 }
