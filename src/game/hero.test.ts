@@ -12,7 +12,7 @@ const s = () => useStore.getState()
 const ses = (id: string, startedAt: number, minutes: number, status: Session['status'] = 'completed'): Session => ({ id, taskId: null, startedAt, durationMs: minutes * MIN, status, updatedAt: 1 })
 const xpOf = (sessions: Session[], tasks: Task[] = []) => computeXp({ sessions, tasks, projects: [] }, 'UTC', undefined, '2026-06-01')
 const give = (n: number, minutes = 25) => {
-  const base = Date.now() - 100 * DAY
+  const base = new Date(Date.now() - 100 * DAY).setHours(12, 30, 0, 0) // midday: no "before 9" / "after 18" quests fire
   useStore.setState({ sessions: Array.from({ length: n }, (_, i) => ses(`x${i}`, base + i * DAY, minutes)) })
 }
 const u = (id: string, cost: number) => ({ id, cost, updatedAt: 1 })

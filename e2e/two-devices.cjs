@@ -60,7 +60,7 @@ const step = (n) => console.log('✓', n)
   await B.ctx.setOffline(true)
   await B.p.click('li:has-text("Write report") input[type=checkbox]'); await B.p.click('li:has-text("Buy milk") button[aria-label=Delete]')
   await B.ctx.setOffline(false); await syncNow(B.p); await syncNow(A.p)
-  assert.ok(!(await titles(A.p)).includes('Buy milk')); assert.ok(await A.p.$eval('li:has-text("Write report") input', (e) => e.checked))
+  assert.ok(!(await titles(A.p)).includes('Buy milk')); await A.p.check('.show-done input'); await A.p.waitForSelector('li:has-text("Write report")'); assert.ok(await A.p.$eval('li:has-text("Write report") input', (e) => e.checked))
   step('B\'s offline edits (complete + delete) reached A after reconnecting')
 
   // --- logout really ends the session server-side ---

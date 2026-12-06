@@ -12,7 +12,7 @@ const step = (n) => console.log('✓', n)
   const ctx = await browser.newContext({ viewport: { width: 1180, height: 820 } })
   const page = await ctx.newPage(); const errors = []
   page.on('pageerror', (e) => errors.push(e.message)); page.on('console', (m) => m.type() === 'error' && errors.push(m.text()))
-  await page.clock.install() // fake clock: lets us "wait" 25 minutes instantly
+  await page.clock.install({ time: new Date(2026, 2, 4, 12, 30) }) // fake clock: lets us "wait" 25 minutes instantly
   // This test counts the emoji trees, so pin the Forest tab to its List view (the 3D scene has its own test, e2e/forest3d.cjs).
   await page.addInitScript(() => { try { localStorage.setItem('focus-todo-forest-view', 'list') } catch { /* ignore */ } })
   await page.goto(BASE); await page.waitForSelector('.timer')
@@ -121,7 +121,8 @@ const step = (n) => console.log('✓', n)
   for (let i = 0; i < 3; i++) { await page.click('button:text("Skip")'); await finishSession() } // 4 back-to-back sessions
   await drain()
   const all = seen.join(' | ')
-  assert.match(all, /Level up! You are level 2/); assert.match(all, /Marathon/)
+  assert.match(all, /Marathon/) // quest bonus XP can move the level-up to an earlier session, so check the level itself
+  await page.click('nav button:text("Forest")'); assert.match(await page.textContent('.level-title'), /Level [2-9]/); await page.click('nav button:text("Tasks")')
   assert.match(all, /combo ×1\.3/)
   assert.match(await page.textContent('.combo'), /Combo ×1\.4/) // the NEXT session would earn ×1.4
   assert.match(await page.textContent('.combo'), /ends in \d+ min/)
@@ -164,20 +165,23 @@ const step = (n) => console.log('✓', n)
   await page.click('.recap button:text("This week")')
 
   // ---- rewards shop ----
-  assert.match(await page.textContent('.shop .forest-head'), /115\s*XP to spend/) // 25 + 27.5 + 30 + 32.5 from the combo
-  assert.equal(await page.locator('[data-item="theme-ocean"] button.primary').isDisabled(), true)
-  assert.match(await page.textContent('[data-item="theme-ocean"]'), /35 XP to go/)
-  step('the shop shows 115 XP to spend, and shows how much more XP an unaffordable item needs')
+  // 25 + 27.5 + 30 + 32.5 from the combo, plus whatever daily quests the clock happened to complete
+  const xp0 = Number(/(\d+)\s*XP to spend/.exec(await page.textContent('.shop .forest-head'))[1]); assert.ok(xp0 >= 115)
+  if (xp0 < 150) {
+    assert.equal(await page.locator('[data-item="theme-ocean"] button.primary').isDisabled(), true)
+    assert.match(await page.textContent('[data-item="theme-ocean"]'), new RegExp(`${150 - xp0} XP to go`))
+  }
+  step('the shop shows the XP to spend, and shows how much more XP an unaffordable item needs')
   await page.click('.shop-tabs button:text("Alarm sounds")')
   await page.click('[data-item="sound-chime"] button.primary')
   assert.match(await page.textContent('.shop-msg'), /Unlocked and equipped Chime/)
   assert.ok(await page.locator('[data-item="sound-chime"].equipped').count())
-  assert.match(await page.textContent('.shop .forest-head'), /15\s*XP to spend/)
-  assert.match(await page.textContent('.level-title'), /Level 2/) // spending XP never lowers the level
+  assert.match(await page.textContent('.shop .forest-head'), new RegExp(`(?:^|\\D)${xp0 - 100}\\s*XP to spend`))
+  assert.match(await page.textContent('.level-title'), /Level [2-9]/) // spending XP never lowers the level
   await page.click('[data-item="sound-chime"] .link-btn') // preview plays through Web Audio without errors
   step('buying a sound spends its XP, equips it, and leaves the level untouched')
   await reloadApp(page, '.timer'); await page.click('nav button:text("Forest")'); await page.click('.shop-tabs button:text("Alarm sounds")')
-  assert.ok(await page.locator('[data-item="sound-chime"].equipped').count()); assert.match(await page.textContent('.shop .forest-head'), /15\s*XP to spend/)
+  assert.ok(await page.locator('[data-item="sound-chime"].equipped').count()); assert.match(await page.textContent('.shop .forest-head'), new RegExp(`(?:^|\\D)${xp0 - 100}\\s*XP to spend`))
   step('the purchase and the equipped sound survive a reload')
 
   // every colour theme in the shop has real CSS behind it

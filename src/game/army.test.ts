@@ -13,7 +13,7 @@ const MIN = 60_000, DAY = 86_400_000
 const s = () => useStore.getState()
 const u = (id: string, at = 1): Unlock => ({ id, cost: CATALOG.find((i) => i.id === id)?.cost ?? 0, updatedAt: at })
 const give = (n: number) => { // n 25-minute sessions on different days: 25 gold each (and no battles are won, so no loot)
-  const base = Date.now() - 100 * DAY
+  const base = new Date(Date.now() - 100 * DAY).setHours(12, 30, 0, 0) // midday: no "before 9" / "after 18" quests fire
   useStore.setState({ sessions: Array.from({ length: n }, (_, i): Session => ({ id: `x${i}`, taskId: null, startedAt: base + i * DAY, durationMs: 25 * MIN, status: 'completed', updatedAt: 1 })) })
 }
 const gold = () => gameFor(s()).gold.spendable

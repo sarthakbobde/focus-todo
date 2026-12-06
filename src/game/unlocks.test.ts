@@ -13,7 +13,7 @@ const u = (id: string, cost: number, o: Partial<Unlock> = {}): Unlock => ({ id, 
 
 // N finished 25-minute sessions, a day apart (so no combo bonus): exactly 25 XP each.
 const give = (n: number) => {
-  const base = Date.now() - 100 * DAY
+  const base = new Date(Date.now() - 100 * DAY).setHours(12, 30, 0, 0) // midday: no "before 9" / "after 18" quests fire
   const sessions: Session[] = Array.from({ length: n }, (_, i) => ({ id: `x${i}`, taskId: null, startedAt: base + i * DAY, durationMs: 25 * MIN, status: 'completed', updatedAt: 1 }))
   useStore.setState({ sessions })
 }

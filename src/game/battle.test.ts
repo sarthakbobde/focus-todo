@@ -21,9 +21,10 @@ const BOSS = bossOnOrAfter('2026-06-01')
 const FIRST = addDays(BOSS, 1) // FIRST..FIRST+5 contain no boss day
 
 describe('enemies', () => {
-  it('are picked from the date alone, every 7th day is a boss, and every enemy has a sprite', () => {
+  it('are picked from the date alone, every Sunday is a boss, and every enemy has a sprite', () => {
     expect(enemyForDay('2026-06-10')).toBe(enemyForDay('2026-06-10'))
-    expect(isBossDay(BOSS) && enemyForDay(BOSS).boss).toBe(true)
+    expect(isBossDay(BOSS) && enemyForDay(BOSS).boss).toBe(true); expect(new Date(`${BOSS}T12:00:00Z`).getUTCDay()).toBe(0) // a Sunday
+    expect(isBossDay('2026-12-06')).toBe(true); expect(isBossDay('2026-12-07')).toBe(false) // Sun 6 Dec 2026, Mon 7 Dec
     expect(isBossDay(addDays(BOSS, 7))).toBe(true); expect(isBossDay(addDays(BOSS, 3))).toBe(false)
     for (let i = 0; i < 28; i++) { const d = addDays('2026-06-01', i); expect(enemyForDay(d).boss, d).toBe(isBossDay(d)) }
     expect(dayNumber('1970-01-02')).toBe(1)
@@ -94,7 +95,7 @@ describe('balance: an ordinary day is a fair fight with the starter hero', () =>
 
 describe('win streak and loot', () => {
   it('a missed day in a NEW week gets that week\'s own freeze too', () => {
-    const d = (n: number) => addDays(FIRST, n) // FIRST is a Friday: Fri Sat | Sun Mon Tue are in different weeks only from Monday on
+    const d = (n: number) => addDays(FIRST, 4 + n) // FIRST is a Monday, so d(0) is a Friday: Fri Sat Sun are one week, Mon Tue the next
     const r = report(play({ [d(0)]: 5, [d(1)]: 5, [d(3)]: 5 }), d(5))
     expect(r.history.map((b) => b.outcome).reverse()).toEqual(['won', 'won', 'frozen', 'won', 'frozen'])
     expect(r.winStreak).toBe(3)

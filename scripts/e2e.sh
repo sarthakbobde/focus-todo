@@ -29,6 +29,7 @@ node e2e/quests.cjs || { echo "--- server log ---"; tail -20 "$TMP/server.log"; 
 node e2e/replay.cjs || { echo "--- server log ---"; tail -20 "$TMP/server.log"; exit 1; }
 node e2e/nudge.cjs || { echo "--- server log ---"; tail -20 "$TMP/server.log"; exit 1; }
 node e2e/taskplay.cjs || { echo "--- server log ---"; tail -20 "$TMP/server.log"; exit 1; }
+node e2e/hidedone.cjs || { echo "--- server log ---"; tail -20 "$TMP/server.log"; exit 1; }
 node e2e/overtime.cjs || { echo "--- server log ---"; tail -20 "$TMP/server.log"; exit 1; }
 node e2e/pets.cjs || { echo "--- server log ---"; tail -20 "$TMP/server.log"; exit 1; }
 node e2e/sessions.cjs || { echo "--- server log ---"; tail -20 "$TMP/server.log"; exit 1; }
