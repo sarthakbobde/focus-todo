@@ -57,6 +57,7 @@ export interface Settings {
   accent: string // equipped colour theme key ('default' until you unlock another)
   alarmSound: string // equipped alarm sound key
   treeSet: string // equipped tree set key
+  treeSetLog?: string // 'ms:set,ms:set' - when each tree set was equipped, so trees already grown keep the look they had
   weapon: string // equipped hero gear keys (see game/gear.ts)
   shield: string
   armor: string

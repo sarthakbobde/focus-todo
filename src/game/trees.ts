@@ -11,3 +11,20 @@ export const TREE_SETS: Record<string, Record<Grown, { emoji: string; label: str
 export const WITHERED = { emoji: '🥀', label: 'Withered' }
 
 export const treeGlyph = (kind: TreeKind, set = 'default') => (kind === 'withered' ? WITHERED : (TREE_SETS[set] ?? TREE_SETS.default)[kind])
+
+/** Which tree set a tree planted at `ts` wears: the one equipped at that moment. Without a log (never switched) it is the current set. */
+export function treeSetAt(current: string, log: string | undefined, ts: number): string {
+  if (!log) return current
+  let set = current
+  for (const part of log.split(',')) {
+    const i = part.indexOf(':'), at = +part.slice(0, i)
+    if (i > 0 && Number.isFinite(at) && at <= ts) set = part.slice(i + 1)
+    else if (i > 0 && Number.isFinite(at)) break
+  }
+  return set
+}
+/** The log after switching from `prev` to `next` at `now`. The first switch records that everything before it wore `prev`. */
+export function logTreeSet(log: string | undefined, prev: string, next: string, now: number): string {
+  const base = log || `0:${prev}`
+  return `${base},${now}:${next}`.split(',').slice(-200).join(',')
+}

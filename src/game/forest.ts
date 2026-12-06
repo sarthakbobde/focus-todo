@@ -24,7 +24,7 @@ export function treeFor(s: Session, set = 'default'): Tree {
 export interface ForestDay { day: string; trees: Tree[] }
 
 // Newest day first; only days that have trees; at most `days` calendar days back so a huge history stays cheap to draw.
-export function forestByDay(data: Data, tz: string, today: string, days = 30, set = 'default'): ForestDay[] {
+export function forestByDay(data: Data, tz: string, today: string, days = 30, set: string | ((s: Session) => string) = 'default'): ForestDay[] {
   const from = addDays(today, -(days - 1))
   const byDay = new Map<string, Session[]>()
   for (const s of data.sessions) {
@@ -33,7 +33,7 @@ export function forestByDay(data: Data, tz: string, today: string, days = 30, se
     if (k >= from && k <= today) (byDay.get(k) ?? byDay.set(k, []).get(k)!).push(s)
   }
   return [...byDay.entries()].sort((a, b) => (a[0] < b[0] ? 1 : -1))
-    .map(([day, ss]) => ({ day, trees: ss.sort((a, b) => a.startedAt - b.startedAt).map((x) => treeFor(x, set)) }))
+    .map(([day, ss]) => ({ day, trees: ss.sort((a, b) => a.startedAt - b.startedAt).map((x) => treeFor(x, typeof set === 'function' ? set(x) : set)) }))
 }
 
 export function forestStats(data: Data) {

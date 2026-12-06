@@ -67,6 +67,7 @@ export function Pets() {
       {eggsHeld.length + potionsHeld.length === 0 && <p className="hint">Nothing to hatch yet. Finish a focus session and something may drop.</p>}
       <div className="pet-hatch">
         <button className="primary" disabled={!!block} onClick={hatch} title={block ?? 'Hatch it'}>🥚 Hatch{egg && pot ? ` ${petName(petKey(egg, pot))}` : ''}</button>
+        {!(egg && pot) && block && <span className="hint" data-testid="hatch-need">{eggsHeld.length > 0 && potionsHeld.length === 0 ? "You have eggs but no hatching potion yet. A potion drops from finished sessions (longer ones drop more); then pick an egg and a potion." : eggsHeld.length === 0 && potionsHeld.length > 0 ? 'You have a potion but no egg yet. Eggs drop from finished sessions.' : egg || pot ? `Now pick ${egg ? 'a potion' : 'an egg'} too.` : block}</span>}
         {egg && pot && block && <span className="hint">{block}</span>}
       </div>
       {msg && <p className="shop-msg" role="status">{msg}</p>}

@@ -13,6 +13,7 @@ import { makeDemo } from './demo'
 import { checkSession } from './sessions'
 import { clampNotes, clampSubtasks, reset } from './taskDetails'
 import { feedBlock, feedId, hatchBlock, hatchId, stableOf } from './game/pets'
+import { logTreeSet } from './game/trees'
 import { CATALOG, SETTING_OF, balanceFor, inSeason, isOwned, itemFor, spendableGold, spendableXp, type Category } from './game/unlocks'
 import type { Goal, Kind, Mode, Project, Repeat, Session, Settings, Subtask, Task, Unlock } from './types'
 
@@ -42,7 +43,7 @@ export interface NewTask {
 // Timer fields that travel between devices as one record (kind 'timer', id 'current').
 const TIMER_FIELDS = ['mode', 'status', 'endsAt', 'remainingMs', 'startedAt', 'resumedAt', 'focusCount', 'activeTaskId'] as const
 // Settings that sync (kind 'prefs'). timeZone is deliberately per-device: it describes where the device is.
-const PREF_FIELDS = ['focusMin', 'shortMin', 'longMin', 'longEvery', 'autoStartNext', 'alarm', 'noise', 'accent', 'alarmSound', 'treeSet', 'weapon', 'shield', 'armor', 'costume', 'stance', 'face', 'pet', 'mount'] as const
+const PREF_FIELDS = ['focusMin', 'shortMin', 'longMin', 'longEvery', 'autoStartNext', 'alarm', 'noise', 'accent', 'alarmSound', 'treeSet', 'treeSetLog', 'weapon', 'shield', 'armor', 'costume', 'stance', 'face', 'pet', 'mount'] as const
 
 interface State {
   projects: Project[]
@@ -194,9 +195,20 @@ export const useStore = create<State>()(
           if (completing && cur.repeat && cur.repeat !== 'none' && cur.dueDate) {
             const due = nextDueAfter(cur.dueDate, cur.repeat, dayKey(now, s.settings.timeZone))
             const nid = `${cur.id.split(':next:')[0]}:next:${due}`
-            if (!tasks.some((t) => t.id === nid)) {
-              tasks = [...tasks, { ...cur, id: nid, dueDate: due, completed: false, completedAt: null, createdAt: now, updatedAt: now, ...(cur.subtasks ? { subtasks: reset(cur.subtasks) } : {}) }]
-              dirty[`task:${nid}`] = true
+            const fresh: Task = { ...cur, id: nid, dueDate: due, completed: false, completedAt: null, createdAt: now, updatedAt: now, ...(cur.subtasks ? { subtasks: reset(cur.subtasks) } : {}) }
+            const have = tasks.find((t) => t.id === nid)
+            if (!have) { tasks = [...tasks, fresh]; dirty[`task:${nid}`] = true }
+            else if (have.deleted) { // an earlier tick was undone (which removed it): bring it back instead of losing the recurrence
+              tasks = tasks.map((t) => (t.id === nid ? { ...fresh, updatedAt: bump(t.updatedAt) } : t)); dirty[`task:${nid}`] = true
+            }
+          }
+          // Un-ticking takes back the next occurrence that tick created, as long as nobody has worked on it, so a slip does not leave two copies.
+          if (!completing && cur.repeat && cur.repeat !== 'none' && cur.dueDate) {
+            const nid = `${cur.id.split(':next:')[0]}:next:${nextDueAfter(cur.dueDate, cur.repeat, dayKey(cur.completedAt ?? now, s.settings.timeZone))}`
+            const nxt = tasks.find((t) => t.id === nid)
+            const worked = s.sessions.some((x) => x.taskId === nid && !x.deleted)
+            if (nxt && !nxt.deleted && !nxt.completed && !worked) {
+              tasks = tasks.map((t) => (t.id === nid ? { ...t, deleted: true, updatedAt: bump(t.updatedAt) } : t)); dirty[`task:${nid}`] = true
             }
           }
           return { tasks, dirty }
@@ -404,6 +416,7 @@ export const useStore = create<State>()(
       updateSettings: (p) =>
         set((s) => {
           const settings = { ...s.settings, ...p }
+          if (p.treeSet !== undefined && p.treeSet !== s.settings.treeSet) settings.treeSetLog = logTreeSet(s.settings.treeSetLog, s.settings.treeSet, p.treeSet, Date.now())
           const synced = Object.keys(p).some((k) => k !== 'timeZone')
           return {
             settings,
