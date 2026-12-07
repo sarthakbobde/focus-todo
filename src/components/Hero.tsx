@@ -31,6 +31,9 @@ const bonusText = (i: Item) => Object.entries(i.bonus ?? {}).filter(([, v]) => v
 
 export function Hero() {
   const g = useGame()
+  const hasCompanion = !!(g.companions.mount || g.companions.pet)
+  const picked = useStore((s) => s.settings.heroView) ?? 'both'
+  const view = picked !== 'both' && !hasCompanion ? 'hero' : picked // with no pet or mount there is nothing else to show
   const unlocks = useStore((s) => s.unlocks)
   const buyUnlock = useStore((s) => s.buyUnlock), refundGold = useStore((s) => s.refundGold)
   const equip = useStore((s) => s.equip)
@@ -58,13 +61,13 @@ export function Hero() {
       )}
       <div className="hero-top">
         <div className="hero-stage">
-          <div className="hero-figure">
-            <HeroAvatar equipped={g.equipped} stance={stance} face={face} />
-            <HeroLookButton />
-            {(g.companions.mount || g.companions.pet) && (
-              <div className="hero-companions" data-testid="companions">
-                {g.companions.mount && <PetArt species={g.companions.mount.species} potion={g.companions.mount.potion} mount size={52} label={`Riding ${petName(g.companions.mount.key)}`} />}
-                {g.companions.pet && <PetArt species={g.companions.pet.species} potion={g.companions.pet.potion} size={44} label={`${petName(g.companions.pet.key)} beside you`} />}
+          <div className={`hero-figure view-${view}`} data-view={view}>
+            {view !== 'pet' && <HeroAvatar equipped={g.equipped} stance={stance} face={face} />}
+            <HeroLookButton hasCompanion={hasCompanion} />
+            {view !== 'hero' && hasCompanion && (
+              <div className="hero-companions" data-testid="companions" data-has={g.companions.mount && g.companions.pet ? 'both' : g.companions.mount ? 'mount' : 'pet'}>
+                {g.companions.mount && <span className="companion-mount"><PetArt species={g.companions.mount.species} potion={g.companions.mount.potion} mount size={view === 'pet' ? 240 : 150} label={`Riding ${petName(g.companions.mount.key)}`} /></span>}
+                {g.companions.pet && <span className="companion-pet"><PetArt species={g.companions.pet.species} potion={g.companions.pet.potion} size={view === 'pet' ? 220 : 120} label={`${petName(g.companions.pet.key)} beside you`} /></span>}
               </div>
             )}
           </div>

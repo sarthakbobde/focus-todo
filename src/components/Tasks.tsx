@@ -4,7 +4,7 @@ import { SMART_LISTS, inSmartList, type SmartList } from '../smartLists'
 import { useStore } from '../store'
 import { useUi } from '../ui'
 import { addDays, dayKey } from '../time'
-import type { Repeat } from '../types'
+import type { Repeat, Task } from '../types'
 import { progress } from '../taskDetails'
 import { Icon } from './icons'
 import { TaskDetails } from './TaskDetails'
@@ -73,8 +73,11 @@ export function Tasks() {
     [byProject, today],
   )
   const doneTotal = useMemo(() => byProject.filter((t) => !t.deleted && t.completed).length, [byProject])
+  // Ticking a repeating task creates its next copy for a later day. That copy waits out of "All" until its day (Tomorrow and Upcoming still list it); a brand-new repeating task is never hidden.
+  const resting = (t: Task) => list === 'all' && !t.completed && t.id.includes(':next:') && !!t.dueDate && t.dueDate > today
+  const restingCount = useMemo(() => byProject.filter((t) => !t.deleted && resting(t)).length, [byProject, list, today]) // eslint-disable-line react-hooks/exhaustive-deps
   const visible = byProject
-    .filter((t) => inSmartList(t, list, today) && (showDone || !t.completed || fading.has(t.id)))
+    .filter((t) => inSmartList(t, list, today) && !resting(t) && (showDone || !t.completed || fading.has(t.id)))
     // open first, then by due date (undated last), then priority
     .sort((a, b) => +a.completed - +b.completed || (a.dueDate ?? '9999').localeCompare(b.dueDate ?? '9999') || b.priority - a.priority)
 
@@ -207,6 +210,7 @@ export function Tasks() {
           )
         })}
       </ul>
+      {restingCount > 0 && <p className="hint resting-note" data-testid="resting-note">{restingCount} repeating task{restingCount === 1 ? ' is' : 's are'} done for today and come back on {restingCount === 1 ? 'its' : 'their'} day (see Tomorrow or Upcoming).</p>}
       {visible.length === 0 && (
         <div className="empty-state">
           <div className="emoji">{allTasks.some((t) => !t.deleted) ? '🎉' : '🍅'}</div>

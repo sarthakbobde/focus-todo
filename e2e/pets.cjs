@@ -60,6 +60,12 @@ const seed = () => {
   assert.equal(await page.locator('.hero-companions .pet-art').count(), 0)
   await page.click(`[data-card="${key}"] button:has-text("Take along")`); assert.equal(await page.locator('.hero-companions .pet-art').count(), 1)
   await page.click(`[data-card="${key}"] button:has-text("Ride")`); assert.equal(await page.locator('.hero-companions .pet-art').count(), 2); step('the pet and the mount appear beside the hero')
+  const gear = () => page.click('[data-testid=look-toggle]'), shot = async (n) => { if (SHOT) { await gear(); await page.locator('.hero-figure').screenshot({ path: `${SHOT}/${n}.png` }); await gear() } }
+  await gear()
+  await page.click('[data-testid=view-pick] button:text("Hero")'); assert.equal(await page.locator('.hero-companions').count(), 0); assert.ok(await page.isVisible('.hero-avatar'))
+  await page.click('[data-testid=view-pick] button:text("Pet")'); assert.equal(await page.locator('.hero-avatar').count(), 0); assert.equal(await page.locator('.hero-companions .pet-art').count(), 2); await shot('view-pet')
+  await page.click('[data-testid=view-pick] button:text("Together")'); assert.ok(await page.isVisible('.hero-avatar')); assert.equal(await page.locator('.hero-companions .pet-art').count(), 2); await shot('view-both')
+  await gear(); step('the gear menu shows just the hero, just the pet, or both together')
   if (SHOT) { await page.locator('[data-testid=pets]').screenshot({ path: `${SHOT}/pets-panel.png` }); await page.locator('.hero').first().screenshot({ path: `${SHOT}/pets-hero.png` }) }
 
   await reloadApp(page, '.timer'); await page.click('nav button:text("Hero")'); await page.waitForSelector('[data-testid=pets]')

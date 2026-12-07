@@ -531,3 +531,28 @@ html[data-theme='dark'] .forest3d-canvas { background: #0b1026; }
 .hero-figure { position: relative; }
 .look-gear { position: absolute; top: 0; right: -4px; width: 28px; height: 28px; padding: 0; display: grid; place-items: center; border-radius: 50%; font-size: 15px; background: var(--surface); border: 1px solid var(--border); color: var(--text-muted, inherit); }
 .look-pop { position: absolute; top: 32px; right: -4px; z-index: 40; width: max-content; max-width: min(320px, 90vw); padding: 10px; border-radius: 12px; background: var(--surface); border: 1px solid var(--border); box-shadow: var(--shadow); }
+
+/* Hero tab: the pet is big and stands behind the hero. */
+.hero-figure { position: relative; display: grid; justify-items: center; align-items: end; width: 100%; min-height: 190px; }
+.hero-figure .hero-avatar { position: relative; z-index: 2; }
+.hero-figure .pet-art { max-width: none; height: auto; }
+.hero-figure.view-both .hero-companions { position: absolute; left: -14px; right: -14px; bottom: 0; z-index: 1; display: flex; align-items: flex-end; pointer-events: none; opacity: 0.95; }
+.hero-companions .companion-mount { margin-right: auto; } .hero-companions .companion-pet { margin-left: auto; }
+.hero-figure.view-pet .hero-companions { display: flex; align-items: flex-end; justify-content: center; gap: 6px; }
+.hero-figure.view-pet .pet-art { max-width: 100%; }
+.view-pick { margin-top: 2px; }
+.hero-figure .look-wrap { position: absolute; top: 0; right: 0; z-index: 5; width: 0; height: 0; }
+.hero-figure .look-gear { top: 0; right: 0; } .hero-figure .look-pop { top: 32px; right: 0; z-index: 6; }
+.hero-figure .look-wrap { position: static; width: auto; height: auto; }
+.hero-figure .look-gear { position: absolute; top: 0; right: 0; z-index: 5; }
+.hero-figure .look-pop { position: absolute; top: 34px; left: 50%; right: auto; transform: translateX(-50%); width: min(330px, calc(100vw - 32px)); z-index: 6; }
+.hero-figure.view-both .hero-companions { left: 0; right: 0; overflow: hidden; }
+.hero-figure.view-both .companion-mount, .hero-figure.view-both .companion-pet { flex: 0 1 58%; min-width: 0; }
+.hero-figure.view-both .pet-art { width: 100%; height: auto; }
+.hero-figure.view-pet .pet-art { width: min(100%, 240px); }
+
+.hero-figure.view-both .hero-companions { position: absolute; inset: 0; overflow: visible; display: block; }
+.hero-figure.view-both .companion-mount, .hero-figure.view-both .companion-pet { position: absolute; bottom: 0; min-width: 0; flex: none; }
+.hero-figure.view-both .companion-mount { left: -4%; width: 82%; } .hero-figure.view-both .companion-pet { right: -4%; width: 72%; bottom: 6px; }
+.hero-figure.view-both [data-has=mount] .companion-mount { left: 50%; transform: translateX(-50%); width: 100%; }
+.hero-figure.view-both [data-has=pet] .companion-pet { width: 82%; }
