@@ -22,6 +22,7 @@ function MinionArt({ id, season, name }: { id: string; season: ReturnType<typeof
 
 export function Arena({ b, channel, dealt }: { b: Battle; channel: Channel; dealt: number }) {
   const { equipped, companions } = useGame(), face = useStore((s) => s.settings.face)
+  const hasPets = !!(companions.pet || companions.mount) // with a pet or mount in front, the army stands further back so nobody is hidden
   const fighters = useMemo(() => formation(b.power.army.counts, companions), [b.power.army.counts, companions.pet?.key, companions.mount?.key]) // eslint-disable-line react-hooks/exhaustive-deps
   // Survivors of earlier fights stand beside the leader (wounded, with an HP bar); the rest of the escort fills the other places.
   const escort = useMemo(() => {
@@ -62,7 +63,7 @@ export function Arena({ b, channel, dealt }: { b: Battle; channel: Channel; deal
         const on = strike?.sup?.key === f.key
         return (
           <div key={f.key} className={`arena-unit ${f.pet ? (f.pet.mount ? 'is-mount' : 'is-pet') : ''} ${on ? (RANGED.has(f.type) ? 'shoot' : 'charge') : ''} ${won ? 'cheer' : ''}`}
-            style={{ left: `${f.x}%`, bottom: `${9 + f.row * 8}%`, zIndex: 10 - f.row, '--i': i, '--go': `${48 - f.x}cqw` } as React.CSSProperties}>
+            style={{ left: `${f.x}%`, bottom: `${f.pet ? 1 : hasPets ? 25 + f.row * 5.5 : 9 + f.row * 8}%`, zIndex: 10 - f.row, '--i': i, '--go': `${48 - f.x}cqw` } as React.CSSProperties}>
             {f.pet ? <PetArt species={f.pet.species} potion={f.pet.potion} mount={f.pet.mount} size={f.pet.mount ? 90 : 70} /> : <UnitArt id={f.type} size={34} label={f.type} />}
           </div>
         )
