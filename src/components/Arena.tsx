@@ -61,9 +61,9 @@ export function Arena({ b, channel, dealt }: { b: Battle; channel: Channel; deal
       {fighters.map((f, i) => {
         const on = strike?.sup?.key === f.key
         return (
-          <div key={f.key} className={`arena-unit ${on ? (RANGED.has(f.type) ? 'shoot' : 'charge') : ''} ${won ? 'cheer' : ''}`}
+          <div key={f.key} className={`arena-unit ${f.pet ? (f.pet.mount ? 'is-mount' : 'is-pet') : ''} ${on ? (RANGED.has(f.type) ? 'shoot' : 'charge') : ''} ${won ? 'cheer' : ''}`}
             style={{ left: `${f.x}%`, bottom: `${9 + f.row * 8}%`, zIndex: 10 - f.row, '--i': i, '--go': `${48 - f.x}cqw` } as React.CSSProperties}>
-            {f.pet ? <PetArt species={f.pet.species} potion={f.pet.potion} mount={f.pet.mount} size={f.pet.mount ? 44 : 34} /> : <UnitArt id={f.type} size={34} label={f.type} />}
+            {f.pet ? <PetArt species={f.pet.species} potion={f.pet.potion} mount={f.pet.mount} size={f.pet.mount ? 90 : 70} /> : <UnitArt id={f.type} size={34} label={f.type} />}
           </div>
         )
       })}

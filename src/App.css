@@ -556,3 +556,15 @@ html[data-theme='dark'] .forest3d-canvas { background: #0b1026; }
 .hero-figure.view-both .companion-mount { left: -4%; width: 82%; } .hero-figure.view-both .companion-pet { right: -4%; width: 72%; bottom: 6px; }
 .hero-figure.view-both [data-has=mount] .companion-mount { left: 50%; transform: translateX(-50%); width: 100%; }
 .hero-figure.view-both [data-has=pet] .companion-pet { width: 82%; }
+
+/* Hero tab, final layout: the pet (and mount) stand in FRONT of the hero at its feet, smaller and always fully visible. */
+.hero-figure.view-both .hero-companions { z-index: 4; pointer-events: none; opacity: 1; }
+.hero-figure.view-both .companion-mount, .hero-figure.view-both .companion-pet { bottom: 0; transform: none; }
+.hero-figure.view-both .companion-pet { left: -6%; right: auto; width: 56%; }
+.hero-figure.view-both .companion-mount { left: -6%; right: auto; width: 62%; }
+.hero-figure.view-both [data-has=both] .companion-mount { left: -8%; width: 54%; } .hero-figure.view-both [data-has=both] .companion-pet { left: auto; right: -8%; width: 44%; }
+.hero-figure.view-both [data-has=mount] .companion-mount { left: -6%; width: 62%; transform: none; } .hero-figure.view-both [data-has=pet] .companion-pet { left: -6%; width: 56%; }
+.hero-figure .hero-avatar { z-index: 2; }
+
+/* Companions in the arena: much larger than army units (which are 11cqw), standing in front of the hero. */
+.arena-unit.is-pet { width: 19cqw; } .arena-unit.is-mount { width: 23cqw; }

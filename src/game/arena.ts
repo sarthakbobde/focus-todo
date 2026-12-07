@@ -14,8 +14,10 @@ export function formation(counts: Record<string, number>, companions?: { pet?: {
   const army: Fighter[] = list.map((type, i) => ({ key: `${type}${i}`, type, x: 20 - Math.floor(i / 3) * 6.5, row: i % 3 }))
   // your chosen mount and pet stand in front of the army and fight too
   const pets: Fighter[] = []
-  if (companions?.mount) pets.push({ key: 'mount', type: 'mount', x: 3, row: -1, pet: { ...companions.mount, mount: true } })
-  if (companions?.pet) pets.push({ key: 'pet', type: 'pet', x: 15, row: -1, pet: { ...companions.pet, mount: false } })
+  // they stand in front of the hero at its feet and are drawn larger than army units, so they read clearly
+  const both = !!(companions?.mount && companions?.pet)
+  if (companions?.mount) pets.push({ key: 'mount', type: 'mount', x: both ? 1 : 4, row: -1, pet: { ...companions.mount, mount: true } })
+  if (companions?.pet) pets.push({ key: 'pet', type: 'pet', x: both ? 21 : 12, row: -1, pet: { ...companions.pet, mount: false } })
   return [...army, ...pets]
 }
 
