@@ -13,8 +13,8 @@ export const WITHERED = { emoji: '🥀', label: 'Withered' }
 export const treeGlyph = (kind: TreeKind, set = 'default') => (kind === 'withered' ? WITHERED : (TREE_SETS[set] ?? TREE_SETS.default)[kind])
 
 /** Which tree set a tree planted at `ts` wears: the one equipped at that moment. Without a log (never switched) it is the current set. */
-export function treeSetAt(current: string, log: string | undefined, ts: number): string {
-  if (!log) return current
+export function treeSetAt(current: string, log: string | undefined, ts: number, since?: number): string {
+  if (!log) return since && current !== 'default' && ts < since ? 'default' : current // no history yet: trees older than the set's purchase kept the default look
   let set = current
   for (const part of log.split(',')) {
     const i = part.indexOf(':'), at = +part.slice(0, i)
@@ -27,4 +27,12 @@ export function treeSetAt(current: string, log: string | undefined, ts: number):
 export function logTreeSet(log: string | undefined, prev: string, next: string, now: number): string {
   const base = log || `0:${prev}`
   return `${base},${now}:${next}`.split(',').slice(-200).join(',')
+}
+
+/** The set's purchase time, used as the start of its look when no history was kept yet. */
+export const treeSetSince = (set: string, unlocks: { id: string; updatedAt: number; deleted?: boolean }[]) => unlocks.find((u) => u.id === `trees-${set}` && !u.deleted)?.updatedAt
+/** A history to start from for someone who bought a set before histories existed: default before the purchase, the set after. */
+export const seedTreeLog = (set: string, unlocks: { id: string; updatedAt: number; deleted?: boolean }[]) => {
+  const since = set === 'default' ? undefined : treeSetSince(set, unlocks)
+  return since ? `0:default,${since}:${set}` : undefined
 }

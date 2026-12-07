@@ -6,7 +6,7 @@ import { MAX_TREES, forestRadius, layoutForest, recentTrees, type Placed, type T
 import { floraCount, scatterFlora } from '../game/forest3d/flora'
 import type { ForestScene } from '../game/forest3d/scene'
 import { sessionDay } from '../reports/compute'
-import { treeGlyph, treeSetAt } from '../game/trees'
+import { treeGlyph, treeSetAt, treeSetSince } from '../game/trees'
 import { useGame } from '../game/useGame'
 import { useStore } from '../store'
 import { useEffectiveTheme } from '../theme'
@@ -18,6 +18,7 @@ export function Forest3D({ onUnsupported }: { onUnsupported: () => void }) {
   const g = useGame()
   const night = useEffectiveTheme() === 'dark'
   const setKey = g.equipped.trees, log = useStore((s) => s.settings.treeSetLog)
+  const since = useStore((s) => treeSetSince(setKey, s.unlocks))
 
   const wrapRef = useRef<HTMLDivElement>(null), canvasRef = useRef<HTMLCanvasElement>(null), sceneRef = useRef<ForestScene | null>(null)
   const seenIds = useRef<Set<string> | null>(null)
@@ -29,12 +30,12 @@ export function Forest3D({ onUnsupported }: { onUnsupported: () => void }) {
   const { placed, plants, total } = useMemo(() => {
     const titles = new Map(tasks.map((t) => [t.id, t.title]))
     const all: TreeInfo[] = sessions.filter((s) => !s.deleted).map((s) => {
-      const set = treeSetAt(setKey, log, s.startedAt), tr = treeFor(s, set)
+      const set = treeSetAt(setKey, log, s.startedAt, since), tr = treeFor(s, set)
       return { set, id: s.id, kind: tr.kind, species: tr.species, minutes: tr.minutes, startedAt: s.startedAt, day: sessionDay(s, tz), title: (s.taskId && titles.get(s.taskId)) || '' }
     })
     const shown = layoutForest(recentTrees(all, MAX_TREES))
     return { placed: shown, plants: scatterFlora(shown, forestRadius(shown.length), floraCount(g.level.level)), total: all.length }
-  }, [sessions, tasks, tz, setKey, log, g.level.level])
+  }, [sessions, tasks, tz, setKey, log, since, g.level.level])
 
   // create the scene once
   useEffect(() => {

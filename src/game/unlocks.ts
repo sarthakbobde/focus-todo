@@ -21,7 +21,7 @@ export interface Item {
 export const CATEGORIES: { id: Category; title: string; blurb: string }[] = [
   { id: 'theme', title: 'Colour themes', blurb: 'Changes the accent colour of the timer, charts and buttons.' },
   { id: 'sound', title: 'Alarm sounds', blurb: 'Plays when a session ends.' },
-  { id: 'trees', title: 'Tree sets', blurb: 'Redraws your forest.' },
+  { id: 'trees', title: 'Tree sets', blurb: 'New trees grow in this style; trees you already grew keep theirs.' },
   { id: 'weapon', title: 'Weapons', blurb: 'Raises Strength or Focus.' },
   { id: 'shield', title: 'Shields', blurb: 'Raises Resolve.' },
   { id: 'armor', title: 'Armor', blurb: 'Raises Resolve and Strength.' },
