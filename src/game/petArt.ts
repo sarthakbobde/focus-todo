@@ -56,23 +56,42 @@ const SPRITES: Record<string, (g: Grid, c: Pal) => void> = {
     g.set(15, 12, c.belly); g.set(4, 13, c.belly)
   },
   dragon: (g, c) => {
-    const BONE = '#f4e6c0'
-    // wing first (behind the body): a membrane stretched between three bones
-    for (const [y, x0, x1] of [[1, 2, 9], [2, 2, 9], [3, 3, 10], [4, 3, 10], [5, 4, 10], [6, 5, 10], [7, 5, 10]] as const) g.rect(x0, y, x1, y, c.shade)
-    g.rect(3, 2, 8, 3, dark(c.shade, 0.15)); g.line(4, 8, 2, 1, c.light); g.line(6, 8, 6, 1, c.light); g.line(8, 8, 9, 1, c.light)
-    // tail curling up behind, with a spade tip and spikes
-    g.rect(0, 11, 4, 12, c.body); g.rect(0, 9, 1, 10, c.body); g.rect(0, 12, 3, 13, c.shade); g.rect(0, 7, 1, 8, c.light); g.set(2, 8, BONE); g.set(3, 10, BONE)
-    // body, belly scales, legs with claws
-    for (const [y, x0, x1] of [[8, 5, 11], [9, 4, 12], [10, 3, 13], [11, 3, 13], [12, 3, 13], [13, 4, 12], [14, 5, 11]] as const) g.rect(x0, y, x1, y, c.body)
-    g.rect(5, 8, 11, 9, c.light); g.rect(5, 12, 12, 14, c.belly); for (let x = 6; x <= 12; x += 2) g.rect(x, 12, x, 14, light(c.belly, 0.4))
-    g.rect(4, 14, 6, 16, c.shade); g.rect(10, 14, 12, 16, c.body); g.rect(4, 16, 6, 16, BONE); g.rect(10, 16, 13, 16, BONE)
-    for (const x of [5, 7, 9]) g.set(x, 7, BONE) // back spikes
-    // neck and head
-    g.rect(11, 4, 14, 10, c.body); g.rect(11, 4, 12, 8, c.light); g.rect(12, 3, 18, 7, c.body); g.rect(12, 3, 18, 4, c.light)
-    g.rect(17, 4, 21, 7, c.body); g.rect(17, 7, 20, 8, c.belly); g.rect(21, 4, 21, 5, c.light); g.set(20, 4, NOSE)
-    g.rect(15, 3, 16, 4, '#ffd23f'); g.set(16, 4, EYE); g.rect(11, 9, 13, 10, c.belly)
-    g.rect(13, 0, 13, 2, BONE); g.rect(15, 0, 15, 1, BONE); g.set(12, 0, BONE)
-    g.rect(22, 5, 23, 6, '#ff9f1c'); g.set(24, 4, '#ffd166'); g.set(24, 6, '#ff7a1c') // a puff of flame
+    const BONE = '#f4e6c0', HORN = '#e8d9b0', EMBER = '#ff6a1a', FLAME = '#ffb02e', CORE = '#fff1a8', EYEG = '#ffe14a'
+    const blend = (a: string, b: string, t: number) => { const A = parseInt(a.slice(1), 16), B = parseInt(b.slice(1), 16), ch = (n: number, k: number) => Math.round(((n >> k) & 255) * (1 - t) + ((B >> k) & 255) * t); return `#${[16, 8, 0].map((k) => ch(A, k).toString(16).padStart(2, '0')).join('')}` }
+    const mem = blend(c.body, '#a3243f', 0.6), memDark = dark(mem, 0.3) // the wing membrane is always a deep crimson, so it stands out against any body colour
+    const inside = (x: number, y: number, poly: [number, number][]) => { // is the pixel inside the polygon (even-odd)?
+      let hit = false
+      for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+        const [xi, yi] = poly[i], [xj, yj] = poly[j]
+        if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) hit = !hit
+      }
+      return hit
+    }
+    // a big raised wing behind everything: a membrane stretched over bones, with scalloped edges
+    const wing: [number, number][] = [[9, 10], [8, 1], [1, 0], [3, 4], [0, 7], [4, 9], [3, 12], [9, 12]]
+    for (let y = 0; y < 14; y++) for (let x = 0; x < 12; x++) if (inside(x + 0.5, y + 0.5, wing)) g.set(x, y, y > 6 ? memDark : mem)
+    const finger = blend(BONE, mem, 0.5); g.line(9, 10, 8, 1, BONE); g.line(8, 1, 1, 0, BONE); g.line(8, 2, 3, 4, finger); g.line(8, 3, 0, 7, finger); g.line(8, 5, 4, 9, finger); g.set(8, 0, BONE); g.set(9, 0, BONE)
+    // tail sweeping back, ending in a bony spade
+    g.rect(2, 13, 5, 14, c.body); g.rect(0, 12, 2, 13, c.body); g.rect(0, 10, 1, 12, c.shade); g.rect(0, 8, 1, 9, BONE); g.set(1, 7, BONE); g.rect(2, 14, 4, 14, c.shade)
+    // far legs, then body, belly scales and haunch
+    g.rect(7, 14, 8, 17, dark(c.shade, 0.25)); g.rect(12, 14, 13, 17, dark(c.shade, 0.25)); g.rect(6, 17, 9, 17, BONE); g.rect(11, 17, 14, 17, BONE)
+    for (const [y, x0, x1] of [[9, 5, 11], [10, 4, 12], [11, 3, 13], [12, 3, 13], [13, 4, 12], [14, 5, 11]] as const) g.rect(x0, y, x1, y, c.body)
+    g.rect(5, 9, 11, 9, c.light); g.rect(5, 12, 12, 13, c.belly); for (let x = 6; x <= 12; x += 2) g.line(x, 12, x, 13, light(c.belly, 0.45))
+    g.rect(3, 11, 6, 14, c.shade); g.rect(4, 11, 5, 12, c.body)
+    g.rect(4, 14, 6, 17, c.body); g.rect(10, 14, 12, 17, c.body); g.rect(3, 17, 7, 17, BONE); g.rect(9, 17, 13, 17, BONE); g.set(5, 15, c.shade); g.set(11, 15, c.shade)
+    for (const x of [5, 7, 9]) g.set(x, 8, BONE) // spikes along the back
+    // neck rising to the head
+    g.rect(10, 5, 14, 10, c.body); g.rect(10, 5, 11, 9, c.light); g.rect(13, 8, 14, 10, c.belly)
+    // head: angry brow, glowing eye, open jaws with fangs, swept-back horns
+    g.rect(12, 2, 18, 6, c.body); g.rect(12, 2, 18, 3, c.light); g.rect(17, 3, 22, 5, c.body); g.rect(17, 3, 22, 3, c.light)
+    g.rect(16, 7, 21, 8, c.shade); g.rect(15, 6, 21, 6, '#8a1c2a')
+    g.set(20, 6, '#ffffff'); g.set(18, 6, '#ffffff'); g.set(21, 7, '#ffffff'); g.set(19, 5, '#ffffff')
+    g.rect(14, 3, 16, 4, EYEG); g.set(15, 4, EYE); g.rect(13, 2, 16, 2, dark(c.body, 0.45))
+    g.set(22, 3, NOSE); g.rect(12, 3, 12, 5, c.shade)
+    g.line(12, 2, 9, 0, HORN); g.line(14, 2, 12, 0, HORN)
+    // a roar of fire joined to the jaws
+    for (const [y, x0, x1] of [[3, 25, 26], [4, 23, 26], [5, 23, 26], [6, 22, 26], [7, 23, 26], [8, 25, 26]] as const) g.rect(x0, y, x1, y, EMBER)
+    g.rect(24, 4, 26, 7, FLAME); g.rect(23, 5, 24, 6, CORE); g.set(26, 2, FLAME); g.set(26, 9, FLAME)
   },
 }
 // Where a saddle sits on each animal (x, y of its top-left corner).
@@ -85,7 +104,8 @@ export function petPixels(speciesId: string, potionId: string, mount = false): {
     const [x, y] = SADDLE[speciesId] ?? SADDLE.slime
     drawn.rect(x, y, x + 3, y + 1, '#c0392b'); drawn.rect(x, y + 2, x + 3, y + 2, GOLD); drawn.rect(x + 1, y, x + 2, y, '#e5675e')
   }
-  const g = drawn.shifted(3, 3); g.outline()
+  const pad = speciesId === 'dragon' ? 2 : 3 // the dragon is drawn a little larger, so it gets less margin
+  const g = drawn.shifted(pad, pad); g.outline()
   if (mount) for (const [x, y] of [[4, 2], [22, 2], [13, 1]]) g.set(x + 3, y, GOLD) // a few stars mark a grown mount
   return { w: g.w, h: g.h, rects: toRects(g) }
 }

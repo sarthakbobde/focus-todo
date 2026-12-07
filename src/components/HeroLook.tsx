@@ -20,12 +20,23 @@ export function HeroLook({ stance = true }: { stance?: boolean }) {
 }
 
 /** A small gear that opens the look pickers in a popover (the Hero tab). */
-export function HeroLookButton() {
+export function HeroLookButton({ hasCompanion = false }: { hasCompanion?: boolean }) {
   const [open, setOpen] = useState(false)
   return (
     <div className="look-wrap">
       <button type="button" className="look-gear" onClick={() => setOpen((v) => !v)} aria-expanded={open} aria-label="Customize hero look" title="Customize look" data-testid="look-toggle">⚙</button>
-      {open && <div className="look-pop" role="dialog" aria-label="Hero look" data-testid="look-pop"><HeroLook /></div>}
+      {open && <div className="look-pop" role="dialog" aria-label="Hero look" data-testid="look-pop"><HeroLook />{hasCompanion && <HeroView />}</div>}
+    </div>
+  )
+}
+
+const VIEWS: { id: 'hero' | 'pet' | 'both'; label: string }[] = [{ id: 'hero', label: 'Hero' }, { id: 'pet', label: 'Pet' }, { id: 'both', label: 'Together' }]
+/** Show just the hero, just the pet or mount, or both together. */
+export function HeroView() {
+  const cur = useStore((s) => s.settings.heroView) ?? 'both', update = useStore((s) => s.updateSettings)
+  return (
+    <div className="seg stance-pick view-pick" role="group" aria-label="Show" data-testid="view-pick">
+      {VIEWS.map((v) => <button key={v.id} className={cur === v.id ? 'on' : ''} aria-pressed={cur === v.id} onClick={() => update({ heroView: v.id })}>{v.label}</button>)}
     </div>
   )
 }
