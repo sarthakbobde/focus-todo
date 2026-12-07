@@ -229,7 +229,7 @@ export function createForestScene(canvas: HTMLCanvasElement, opts: { reducedMoti
           if (isCanopy) { // each canopy gets its own shade of the set's colours, chosen from its id so it never flickers
             // The set colours the size class; the species nudges the shade. In the default set a few species have their own colours (cherry pink, maple red...).
             const tset = t.set ?? s.setKey // each tree keeps the set it was planted under
-            const colours = (tset === 'default' && OWN_COLOURS[species]) || palette(tset)[t.kind as 'pine' | 'oak' | 'palm' | 'sprout']
+            const colours = OWN_COLOURS[species] || palette(tset)[t.kind as 'pine' | 'oak' | 'palm' | 'sprout']
             tint.set(colours[Math.floor(hash01(t.id + 'c') * colours.length)]).offsetHSL(0, 0, (hash01(t.id + 'l') - 0.5) * 0.06 + (SHADE[species] ?? 0))
             mesh.setColorAt(i, tint)
           }

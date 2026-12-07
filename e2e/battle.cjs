@@ -77,7 +77,7 @@ const seed = () => {
 
   // Sunday's boss is previewed unless today already is Sunday; the title bar colour follows the timer mode
   const isSunday = new Date().getDay() === 0
-  if (!isSunday) { const txt = await page.textContent('[data-testid=boss-preview]'); assert.match(txt, /Next boss: .*Sunday/); assert.match(txt, /About \d+ HP/); step('the Hero tab previews the next Sunday boss with its HP') }
+  if (!isSunday) { await page.click('nav button:text("Hero")'); await page.waitForSelector('[data-testid=boss-preview]'); const txt = await page.textContent('[data-testid=boss-preview]'); assert.match(txt, /Next boss: .*Sunday/); assert.match(txt, /About \d+ HP/); step('the Hero tab previews the next Sunday boss with its HP') }
   const bar = () => page.getAttribute('meta[name=theme-color]', 'content')
   await page.click('nav button:text("Tasks")'); const focusBar = await bar(); assert.ok(/^#|^rgb/.test(focusBar))
   await page.click('button:text("Skip")'); assert.notEqual(await bar(), focusBar); step('the title-bar colour changes with the timer mode')

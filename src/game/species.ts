@@ -26,6 +26,20 @@ export const SPECIES: Species[] = [
 export const speciesById = (id: string) => SPECIES.find((s) => s.id === id)
 export const speciesOfTier = (tier: Grown) => SPECIES.filter((s) => s.tier === tier)
 
+/** Each themed pack grows its own kinds of trees (the first of each list is the common one, as with the default set). */
+const SET_SPECIES: Record<string, Record<Grown, string[]>> = {
+  blossom: { pine: ['bamboo', 'cypress'], oak: ['cherry', 'willow', 'birch'], palm: ['cherry', 'willow'] },
+  autumn: { pine: ['spruce', 'maple'], oak: ['maple', 'birch', 'oak'], palm: ['maple', 'redwood', 'birch'] },
+  orchard: { pine: ['cypress', 'birch'], oak: ['oak', 'acacia'], palm: ['oak', 'coconut'] },
+}
+export function speciesInSet(tier: Grown, sessionId: string, set = 'default'): Species {
+  const ids = SET_SPECIES[set]?.[tier]
+  if (!ids) return speciesFor(tier, sessionId)
+  const r = hash01(`${sessionId}:species`)
+  const pick = r < 0.5 ? ids[0] : ids[1 + Math.min(ids.length - 2, Math.floor(((r - 0.5) / 0.5) * (ids.length - 1)))]
+  return speciesById(pick) ?? speciesFor(tier, sessionId)
+}
+
 /** The classic tree of each size class is the most common (half of them); the others share the rest. */
 export function speciesFor(tier: Grown, sessionId: string): Species {
   const list = speciesOfTier(tier), r = hash01(`${sessionId}:species`)

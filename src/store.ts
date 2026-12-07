@@ -13,7 +13,7 @@ import { makeDemo } from './demo'
 import { checkSession } from './sessions'
 import { clampNotes, clampSubtasks, reset } from './taskDetails'
 import { feedBlock, feedId, hatchBlock, hatchId, stableOf } from './game/pets'
-import { logTreeSet } from './game/trees'
+import { logTreeSet, seedTreeLog } from './game/trees'
 import { CATALOG, SETTING_OF, balanceFor, inSeason, isOwned, itemFor, spendableGold, spendableXp, type Category } from './game/unlocks'
 import type { Goal, Kind, Mode, Project, Repeat, Session, Settings, Subtask, Task, Unlock } from './types'
 
@@ -416,7 +416,7 @@ export const useStore = create<State>()(
       updateSettings: (p) =>
         set((s) => {
           const settings = { ...s.settings, ...p }
-          if (p.treeSet !== undefined && p.treeSet !== s.settings.treeSet) settings.treeSetLog = logTreeSet(s.settings.treeSetLog, s.settings.treeSet, p.treeSet, Date.now())
+          if (p.treeSet !== undefined && p.treeSet !== s.settings.treeSet) settings.treeSetLog = logTreeSet(s.settings.treeSetLog ?? seedTreeLog(s.settings.treeSet, s.unlocks), s.settings.treeSet, p.treeSet, Date.now())
           const synced = Object.keys(p).some((k) => k !== 'timeZone')
           return {
             settings,

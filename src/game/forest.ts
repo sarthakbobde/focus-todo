@@ -4,7 +4,7 @@ import { sessionDay, type Data } from '../reports/compute'
 import { addDays } from '../time'
 import type { Session } from '../types'
 
-import { speciesFor } from './species'
+import { speciesInSet } from './species'
 import type { TreeKind } from './trees'
 import { treeGlyph } from './trees'
 export type { TreeKind }
@@ -17,7 +17,7 @@ export function treeFor(s: Session, set = 'default'): Tree {
   const glyph = treeGlyph(kind, set)
   if (kind === 'sprout' || kind === 'withered') return { id: s.id, kind, species: kind, minutes, ...glyph }
   // The default set shows the real species; the themed sets (blossom, autumn, orchard) keep their own glyphs and names, but the 3D shape is still the species.
-  const sp = speciesFor(kind, s.id)
+  const sp = speciesInSet(kind, s.id, set)
   return { id: s.id, kind, species: sp.id, minutes, ...(set === 'default' ? { emoji: sp.emoji, label: sp.name } : glyph) }
 }
 
