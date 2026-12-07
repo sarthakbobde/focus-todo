@@ -143,6 +143,42 @@ How it fits here, with no server change and no new sync kind:
 
 ---
 
+## Phase 12: Ideas from the 7 December review
+
+Picked after the arena, pets, campaign and backup work. Ordered by value, and the first group matters most because browser-only data was lost once.
+
+### 12.1 Keep your data safe
+- [ ] **Backup reminder:** a banner when the last backup is more than 7 days old (the date is already stored; see `BackupPanel`).
+- [ ] **Automatic backups:** save a backup file to a chosen folder on a schedule (File System Access API where available, otherwise a one-tap reminder).
+- [ ] **Deploy sync:** Phase 9 above. This is the real fix: the data lives on a server as well as in the browser, and phone push works with the tab closed.
+
+### 12.2 Planning and focus
+- [ ] **My Day:** pick today's 3-5 tasks and see the total ("7 pomodoros, about 3 h"). Tasks not picked wait for another day.
+- [ ] **Weekly review:** a Sunday screen with what you finished, what slipped and what carries over; it can feed the weekly campaign.
+- [ ] **Estimate vs actual:** a chart of estimated against real pomodoros per project, so estimates improve.
+- [ ] **Focus lock-in:** a "stay on this tab" nudge, or a short quiet mode while the timer runs.
+
+### 12.3 Game and fun
+- [ ] **Pet care:** name your pets, feed from the Hero tab, a small reaction when a session ends.
+- [ ] **Potion drops:** raise the chance from 1 in 8 (`PETS.potionChance` in `balance.ts`) if hatching feels slow. Drops are derived from session ids, so a change affects every session, past and future.
+- [ ] **New packs:** more tree sets, costumes and enemy types, plus winter and summer seasons.
+- [ ] **Boss reward:** a rare drop or a title for beating the Sunday boss.
+- [ ] **Streak shield:** spend gold to protect one missed day.
+
+### 12.4 Polish and quality
+- [ ] **Smaller first load:** the 3D forest makes the app large; split it further for phones.
+- [ ] **Phone check:** look at the Hero tab and the arena on small screens (only a few sizes have been tested).
+- [ ] **Date-proof e2e:** two e2e checks only failed once the calendar date changed (battle preview); run the suite on several weekdays.
+
+### Done in this review
+- Hero look (face and stance) behind a small gear on the Hero tab; hero / pet / together view.
+- Trees keep the tree set they were planted under; each pack grows its own species.
+- Pets stand in front of the hero at its feet, on the Hero tab and in the arena; the army stands back when a pet or mount is present.
+- A cooler dragon.
+- Repeating tasks done for today rest out of the All list; un-ticking a repeating task takes back its next copy.
+
+---
+
 ## Definition of done (every phase)
 1. `npx tsc -b` clean, `npm test` green, server tests green (SQLite, plus Postgres when available).
 2. `scripts/e2e.sh` green, with a new case for the feature where it touches sync or UI.
