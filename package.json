@@ -13,7 +13,9 @@
     "e2e": "scripts/e2e.sh",
     "ext:build": "tsc -p extension/tsconfig.json && node extension/build.mjs",
     "ext:e2e": "scripts/ext-e2e.sh",
-    "app": "npm run build && npm --prefix server run dev"
+    "app": "npm run build && npm --prefix server run dev",
+    "serve": "node scripts/serve.mjs",
+    "serve:build": "node scripts/serve.mjs --build"
   },
   "dependencies": {
     "exceljs": "^4.4.0",

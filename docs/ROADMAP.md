@@ -148,9 +148,10 @@ How it fits here, with no server change and no new sync kind:
 Picked after the arena, pets, campaign and backup work. Ordered by value, and the first group matters most because browser-only data was lost once.
 
 ### 12.1 Keep your data safe
-- [ ] **Backup reminder:** a banner when the last backup is more than 7 days old (the date is already stored; see `BackupPanel`).
+- [x] **Backup reminder:** a banner when the last backup is more than 7 days old or missing (`src/backupReminder.ts`, `BackupReminder.tsx`); "Tomorrow" snoozes it.
 - [ ] **Automatic backups:** save a backup file to a chosen folder on a schedule (File System Access API where available, otherwise a one-tap reminder).
-- [ ] **Deploy sync:** Phase 9 above. This is the real fix: the data lives on a server as well as in the browser, and phone push works with the tab closed.
+- [x] **Own-PC server (done, see [DEPLOY-PC.md](DEPLOY-PC.md)):** `npm run serve`, Windows autostart, private phone address via Tailscale, daily database copies. A hosted server (Phase 9) stays an option if push while the PC is off matters.
+- [ ] **Hosted sync:** Phase 9 above. This is the real fix: the data lives on a server as well as in the browser, and phone push works with the tab closed.
 
 ### 12.2 Planning and focus
 - [ ] **My Day:** pick today's 3-5 tasks and see the total ("7 pomodoros, about 3 h"). Tasks not picked wait for another day.

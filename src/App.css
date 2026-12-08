@@ -568,3 +568,8 @@ html[data-theme='dark'] .forest3d-canvas { background: #0b1026; }
 
 /* Companions in the arena: much larger than army units (which are 11cqw), standing in front of the hero. */
 .arena-unit.is-pet { width: 19cqw; } .arena-unit.is-mount { width: 23cqw; }
+
+/* Backup reminder: a slim notice under the header. */
+.backup-reminder { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin: 8px 12px 0; padding: 8px 12px; border-radius: 10px; background: var(--surface-2, var(--surface)); border: 1px solid var(--border); font-size: 13.5px; }
+.backup-reminder span { flex: 1 1 260px; min-width: 0; }
+.backup-reminder button { padding: 5px 12px; }

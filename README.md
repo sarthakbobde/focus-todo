@@ -19,6 +19,8 @@ npm run app
 Open **http://localhost:8787**. That one process serves the app and the API, and your data is stored in `server/focus.db`.
 Chrome and Edge offer to *install* it from the address bar (a PWA with its own window), which also works offline.
 
+**Use it on your phone:** run the app as a small server on your PC and open it on Android over a private Tailscale address; the phone works offline and syncs when the PC is on. See [docs/DEPLOY-PC.md](docs/DEPLOY-PC.md) (`npm run serve`).
+
 For development with hot reload, run `npm --prefix server run dev` in one terminal and `npm run dev` in another, and open http://localhost:5173.
 
 Checks: `npm run typecheck && npm test`, `(cd server && npm test)`, and `npm run e2e` (real browser, production server).
