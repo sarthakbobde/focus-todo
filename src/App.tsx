@@ -20,6 +20,7 @@ import { startSync } from './sync'
 import { equippedKeys } from './game/unlocks'
 import { applyAccent, applyBarColour } from './theme'
 import { protectStorage } from './storage'
+import { BackupReminder } from './components/BackupReminder'
 import { dayKey } from './time'
 import './App.css'
 
@@ -118,6 +119,7 @@ export default function App() {
   return (
     <div className="app">
       <Header onOpenForest={() => setTab('forest')} onOpenPalette={() => setPaletteOpen(true)} />
+      <BackupReminder />
       <div className="layout">
         <aside className="side"><Timer /><BattleCompact /><TodayCard /></aside>
         <main className="content">

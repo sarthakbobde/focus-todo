@@ -34,5 +34,15 @@ const titles = (p) => p.$$eval('li.task .task-title, li.task [data-testid=task-t
   assert.match(await B.textContent('[data-testid=restore-preview]'), /add 0 and update 0/); await B.click('[data-testid=restore-confirm]')
   await B.click('nav button:text("Tasks")'); assert.equal(await B.locator('li.task').count(), 2); step('restoring the same file again changes nothing (no duplicates)')
   await B.waitForTimeout(600); await B.reload(); await B.waitForSelector('#quick-add'); assert.equal(await B.locator('li.task').count(), 2); step('the restored data survives a reload')
+  // The reminder: quiet for a new user, asks once there is real data and no backup, goes away after one, and "Tomorrow" snoozes it.
+  const R = await open(); await R.waitForSelector('#quick-add'); assert.equal(await R.locator('[data-testid=backup-reminder]').count(), 0); step('a brand-new app does not nag about backups')
+  for (const t of ['a', 'b', 'c', 'd', 'e', 'f']) { await R.fill('#quick-add', `Task ${t}`); await R.press('#quick-add', 'Enter') }
+  await R.waitForSelector('[data-testid=backup-reminder]'); assert.match(await R.textContent('[data-testid=backup-reminder]'), /never made a backup/)
+  await R.click('[data-testid=backup-reminder] button:text("Tomorrow")'); await R.waitForFunction(() => !document.querySelector('[data-testid=backup-reminder]')); step('"Tomorrow" hides the reminder')
+  await R.evaluate(() => localStorage.removeItem('focus-todo-backup-snooze')); await R.reload(); await R.waitForSelector('[data-testid=backup-reminder]')
+  const [dl2] = await Promise.all([R.waitForEvent('download'), R.click('[data-testid=backup-reminder] button:text("Download backup")')]); assert.match(dl2.suggestedFilename(), /^focus-todo-backup-/)
+  await R.waitForFunction(() => !document.querySelector('[data-testid=backup-reminder]')); step('downloading from the reminder saves the file and the reminder goes away')
+  await R.evaluate(() => localStorage.setItem('focus-todo-last-backup', String(Date.now() - 8 * 86400000))); await R.reload(); await R.waitForSelector('[data-testid=backup-reminder]')
+  assert.match(await R.textContent('[data-testid=backup-reminder]'), /8 days ago/); step('a week later it asks again')
   assert.deepEqual(errors, [], 'no console errors'); await browser.close(); console.log('\nBACKUP E2E PASSED')
 })().catch((e) => { console.error(e); process.exit(1) })

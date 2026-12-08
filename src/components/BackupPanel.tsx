@@ -1,11 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
-import { backupFilename, describeBackup, makeBackup, mergeBackup, parseBackup, type Backup } from '../backup'
+import { describeBackup, mergeBackup, parseBackup, type Backup } from '../backup'
 import { protectStorage, storageProtected } from '../storage'
 import { useStore } from '../store'
 
-const SCHEMA = 5 // keep in step with `version` in store.ts persist()
-const LAST_KEY = 'focus-todo-last-backup' // per device: when you last downloaded a backup
-const readLast = () => { try { return Number(localStorage.getItem(LAST_KEY)) || 0 } catch { return 0 } }
+import { BACKUP_SCHEMA as SCHEMA, downloadBackup } from '../backupFile'
+import { readLastBackup as readLast } from '../backupReminder'
 
 const ago = (t: number) => {
   const days = Math.floor((Date.now() - t) / 86_400_000)
@@ -22,12 +21,8 @@ export function BackupPanel() {
   useEffect(() => { void storageProtected().then(setProt) }, [])
 
   const download = () => {
-    const s = useStore.getState()
-    const b = makeBackup({ projects: s.projects, tasks: s.tasks, sessions: s.sessions, unlocks: s.unlocks, goals: s.goals, settings: s.settings, prefsUpdatedAt: s.prefsUpdatedAt }, SCHEMA)
-    const url = URL.createObjectURL(new Blob([JSON.stringify(b, null, 1)], { type: 'application/json' }))
-    const a = document.createElement('a'); a.href = url; a.download = backupFilename(); a.click(); setTimeout(() => URL.revokeObjectURL(url), 2000)
-    try { localStorage.setItem(LAST_KEY, String(Date.now())) } catch { /* ignore */ }
-    setLast(Date.now()); setMsg(`Saved ${backupFilename()}. Keep it somewhere outside this browser (cloud drive, USB stick).`)
+    const name = downloadBackup()
+    setLast(Date.now()); setMsg(`Saved ${name}. Keep it somewhere outside this browser (cloud drive, USB stick).`)
   }
 
   const choose = async (f: File | undefined) => {

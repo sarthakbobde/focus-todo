@@ -29,3 +29,4 @@ dist-ssr
 *.db-*
 dist
 extension/dist
+server/backups/
