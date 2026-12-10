@@ -43,3 +43,4 @@ node e2e/palette.cjs || { echo "--- server log ---"; tail -20 "$TMP/server.log";
 node e2e/push-sw.cjs || { echo '--- server log ---'; tail -20 "$TMP/server.log"; exit 1; }
 node e2e/series.cjs || { echo "--- server log ---"; tail -20 "$TMP/server.log"; exit 1; }
 node e2e/surprise.cjs || { echo "--- server log ---"; tail -20 "$TMP/server.log"; exit 1; }
+node e2e/journey.cjs || { echo "--- server log ---"; tail -20 "$TMP/server.log"; exit 1; }
