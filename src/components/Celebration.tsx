@@ -5,6 +5,7 @@ import { snapshot } from '../game/useGame'
 import { DEFINITIONS } from '../game/achievements'
 import { QUESTS } from '../game/balance'
 import { QUEST_DEFS } from '../game/quests'
+import { rewardedTasks } from '../game/taskSeries'
 import { XP, analyzeSessions, comboMultiplier, levelInfo, xpAtLevel } from '../game/xp'
 import { useStore } from '../store'
 
@@ -43,7 +44,8 @@ export function Celebration() {
           out.push({ id: ++seq, title: 'Your tree withered 🥀', body: 'Interrupted this time. The next one will grow.', confetti: false })
         }
       }
-      const justDone = s.tasks.find((t) => t.completed && !t.deleted && t.completedAt && fresh(t.completedAt) && !p.tasks.some((x) => x.id === t.id && x.completed))
+      const paid = new Set(rewardedTasks(s.tasks, s.settings.timeZone).map((t) => t.id)) // a repeat tick of the same chain today earns nothing, so no "+XP" toast
+      const justDone = s.tasks.find((t) => paid.has(t.id) && t.completedAt && fresh(t.completedAt) && !p.tasks.some((x) => x.id === t.id && x.completed))
       if (justDone) { trigger = true; out.push({ id: ++seq, title: 'Task done ✅', body: `${justDone.title} · +${XP.taskDone} XP`, confetti: false }) }
 
       if (trigger) {

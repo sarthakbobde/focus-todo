@@ -5,6 +5,7 @@ import type { Goal, Session } from '../types'
 import { treeFor, type TreeKind } from './forest'
 import { streakStats } from './streak'
 import { XP, analyzeSessions } from './xp'
+import { rewardedTasks } from './taskSeries'
 
 const MIN = 60_000
 const done = (s: Session) => !s.deleted && (s.status ?? 'completed') === 'completed'
@@ -53,7 +54,7 @@ export function personalRecords(data: Data, tz: string, goal: Goal | undefined, 
     longestStreak: streakStats(data, tz, today, goal).longest,
     bestCombo: analyzeSessions(data.sessions).longestChain,
     totalMinutes: Math.round(totalMinutes), totalSessions,
-    tasksDone: data.tasks.filter((t) => !t.deleted && t.completed).length,
+    tasksDone: rewardedTasks(data.tasks, tz).length,
     activeDays: days.size,
   }
 }
@@ -105,7 +106,7 @@ export function weeklyRecap(data: Data, tz: string, goal: Goal | undefined, toda
     return { day, minutes: v?.minutes ?? 0, sessions: v?.sessions ?? 0, future: day > today }
   })
 
-  const tasksDone = data.tasks.filter((t) => !t.deleted && t.completed && t.completedAt != null && inWeek(dayKey(t.completedAt, tz))).length
+  const tasksDone = rewardedTasks(data.tasks, tz).filter((t) => t.completedAt != null && inWeek(dayKey(t.completedAt, tz))).length
   // XP earned this week, by the same rules as the total (combos need the whole history to be right).
   let xp = analyzeSessions(data.sessions).rows.filter((r) => inWeek(sessionDay(r.session, tz))).reduce((a, r) => a + r.xp, 0) + tasksDone * XP.taskDone
   if (goal && !goal.deleted && goal.target > 0) {

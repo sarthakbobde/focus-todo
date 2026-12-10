@@ -5,6 +5,7 @@ import { addDays } from '../time'
 import type { Goal } from '../types'
 import { analyzeSessions, levelForXp } from './xp'
 import { computeProgress } from './quests'
+import { rewardedTasks } from './taskSeries'
 import { streakStats } from './streak'
 
 export interface Achievement { id: string; emoji: string; title: string; description: string; target: number; value: number; earned: boolean }
@@ -35,7 +36,7 @@ export function features(data: Data, tz: string, goal: Goal | undefined, today: 
 
   const actual = new Map<string, number>()
   for (const { session: s } of rows) if (s.taskId) actual.set(s.taskId, (actual.get(s.taskId) ?? 0) + 1)
-  const done = data.tasks.filter((t) => !t.deleted && t.completed)
+  const done = rewardedTasks(data.tasks, tz)
   const goodEstimates = done.filter((t) => t.estimate > 0 && actual.has(t.id) && Math.abs((actual.get(t.id) ?? 0) - t.estimate) <= 1).length
 
   let goalDays = 0

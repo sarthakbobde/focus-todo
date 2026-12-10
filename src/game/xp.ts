@@ -3,6 +3,7 @@
 // tuned later without migrating any data.
 import { dailyValues, type Data } from '../reports/compute'
 import type { Goal, Session } from '../types'
+import { rewardedTasks } from './taskSeries'
 
 export const XP = {
   perMinute: 1,
@@ -64,8 +65,8 @@ export interface XpBreakdown { total: number; focus: number; tasks: number; goal
 export function computeXp(data: Data, tz: string, goal: Goal | undefined, today: string): XpBreakdown {
   const { rows, longestChain, longestRun } = analyzeSessions(data.sessions)
   const focus = rows.reduce((a, r) => a + r.xp, 0)
-  const tasks = data.tasks.filter((t) => !t.deleted && t.completed).length * XP.taskDone
-  const tasksDone = data.tasks.filter((t) => !t.deleted && t.completed).length
+  const tasksDone = rewardedTasks(data.tasks, tz).length // a repeating task pays once per day, however many copies you tick
+  const tasks = tasksDone * XP.taskDone
   const focusMinutes = rows.reduce((a, r) => a + Math.min(r.session.durationMs / 60_000, XP.maxMinutesPerSession), 0) // no combo: gold and stats use plain minutes
   let goalDays = 0
   if (goal && !goal.deleted && goal.target > 0) {
