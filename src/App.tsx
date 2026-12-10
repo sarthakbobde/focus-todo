@@ -1,3 +1,4 @@
+import { Journey } from './components/Journey'
 import { useEffect, useMemo, useState } from 'react'
 import { Celebration } from './components/Celebration'
 import { Forest } from './components/Forest'
@@ -32,9 +33,9 @@ function useHydrated() {
   return ok
 }
 
-type Tab = 'tasks' | 'stats' | 'forest' | 'hero' | 'settings'
-const TABS: { id: Tab; label: string; icon: 'tasks' | 'chart' | 'tree' | 'sword' | 'settings' }[] = [
-  { id: 'tasks', label: 'Tasks', icon: 'tasks' }, { id: 'stats', label: 'Stats', icon: 'chart' }, { id: 'forest', label: 'Forest', icon: 'tree' }, { id: 'hero', label: 'Hero', icon: 'sword' }, { id: 'settings', label: 'Settings', icon: 'settings' },
+type Tab = 'tasks' | 'stats' | 'forest' | 'journey' | 'hero' | 'settings'
+const TABS: { id: Tab; label: string; icon: 'tasks' | 'chart' | 'tree' | 'map' | 'sword' | 'settings' }[] = [
+  { id: 'tasks', label: 'Tasks', icon: 'tasks' }, { id: 'stats', label: 'Stats', icon: 'chart' }, { id: 'forest', label: 'Forest', icon: 'tree' }, { id: 'journey', label: 'Journey', icon: 'map' }, { id: 'hero', label: 'Hero', icon: 'sword' }, { id: 'settings', label: 'Settings', icon: 'settings' },
 ]
 
 // Level, today's progress and the streak, always visible: the cheapest motivation there is.
@@ -133,6 +134,7 @@ export default function App() {
           {tab === 'tasks' && <Tasks />}
           {tab === 'stats' && <Reports />}
           {tab === 'forest' && <Forest />}
+          {tab === 'journey' && <Journey />}
           {tab === 'hero' && <HeroTab />}
           {tab === 'settings' && <Settings />}
         </main>

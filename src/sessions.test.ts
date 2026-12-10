@@ -28,7 +28,7 @@ describe('logging, editing and removing sessions', () => {
     const x = s().sessions[0]
     expect(x).toMatchObject({ taskId: null, durationMs: 40 * MIN, status: 'completed' }); expect(x.id).toMatch(/^manual-/)
     expect(s().dirty[`session:${x.id}`]).toBe(true)
-    expect(s().logSession({ taskId: null, startedAt: NOW - 2 * 60 * MIN, minutes: 40 })).toBeNull(); expect(s().sessions[0].id).not.toBe(s().sessions[1].id) // two logs are two sessions
+    expect(s().logSession({ taskId: null, startedAt: NOW - 4 * 60 * MIN, minutes: 40 })).toBeNull(); expect(s().sessions[0].id).not.toBe(s().sessions[1].id) // two logs are two sessions (at different times: the same time twice is refused)
   })
   it('rejects invalid input without touching anything', () => {
     expect(s().logSession({ taskId: null, startedAt: NOW + MIN, minutes: 25 })).toMatch(/future/); expect(s().sessions).toHaveLength(0)

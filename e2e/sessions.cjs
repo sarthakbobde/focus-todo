@@ -43,6 +43,11 @@ const num = (t) => Number(String(t).replace(/[^\d]/g, ''))
   await page.click('.log-row button:text("Edit")'); await page.fill('.log-row.editing input[type=number]', '55'); await page.click('.log-row.editing button:text("Save")')
   assert.match(await page.textContent('.log-row'), /55 min/); step('edited the length to 55 minutes')
 
+  // The same time again is refused: you cannot focus twice at once, and a duplicate would pay twice.
+  await page.click('button:text("Log time manually")'); await page.fill('[data-testid=log-form] input[type=datetime-local]', stamp(2 * 3600_000 - 10 * 60_000)); await page.fill('[data-testid=log-form] input[type=number]', '30'); await page.click('button:text("Add session")')
+  assert.match(await page.textContent('[data-testid=log-form] .form-err'), /overlaps a session you already logged/); assert.equal(await page.locator('.log-row').count(), 1)
+  await page.click('button:text("Cancel")'); step('logging time that overlaps an existing session is refused with a message')
+
   // Another one, then delete it (two-step).
   await log(25, stamp(5 * 3600_000)); assert.equal(await page.locator('.log-row').count(), 2); assert.equal(await sessionsCard(), 2)
   await page.locator('.log-row').first().locator('button:text("Delete")').click(); await page.locator('.log-row button:text("No")').click(); assert.equal(await page.locator('.log-row').count(), 2)

@@ -191,7 +191,7 @@ describe('achievements', () => {
     expect(earned(data([], [...ten.slice(0, 9), task('x', { completed: true, deleted: true }), task('y')]), 'tasks10')).toBe(false)
   })
   it('good estimator: within one pomodoro of the estimate', () => {
-    const mk = (actual: number, est: number, i: number) => ({ t: task(`e${i}`, { estimate: est, completed: true }), s: Array.from({ length: actual }, (_, k) => ses(`2026-0${1 + (i % 6)}-${10 + k}T10:00:00Z`, { taskId: `e${i}` })) })
+    const mk = (actual: number, est: number, i: number) => ({ t: task(`e${i}`, { estimate: est, completed: true }), s: Array.from({ length: actual }, (_, k) => ses(`2026-0${1 + (i % 6)}-${10 + k}T${10 + Math.floor(i / 6)}:00:00Z`, { taskId: `e${i}` })) })
     const good = Array.from({ length: 10 }, (_, i) => mk([3, 2, 4][i % 3], 3, i))
     expect(earned(data(good.flatMap((x) => x.s), good.map((x) => x.t)), 'estimator')).toBe(true)
     const off = Array.from({ length: 10 }, (_, i) => mk(6, 3, i)) // far over every time

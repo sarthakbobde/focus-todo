@@ -35,7 +35,7 @@ export function rank(items: PaletteItem[], query: string, limit = 10): PaletteIt
   return scored.sort((x, y) => y.score - x.score || GROUP_ORDER.indexOf(x.item.group) - GROUP_ORDER.indexOf(y.item.group) || x.i - y.i).slice(0, limit).map((x) => x.item)
 }
 
-export type TabId = 'tasks' | 'stats' | 'forest' | 'hero' | 'settings'
+export type TabId = 'tasks' | 'stats' | 'forest' | 'journey' | 'hero' | 'settings'
 export interface PaletteContext {
   tasks: Task[]; projects: Project[]
   timer: { status: 'idle' | 'running' | 'paused'; mode: string }
@@ -57,6 +57,7 @@ export function buildItems(c: PaletteContext): PaletteItem[] {
   add('Go to', 'go-tasks', 'Go to Tasks', () => c.go('tasks'), 'todo list')
   add('Go to', 'go-stats', 'Go to Stats', () => c.go('stats'), 'reports charts analytics')
   add('Go to', 'go-forest', 'Go to Forest', () => c.go('forest'), 'trees achievements records shop')
+  add('Go to', 'go-journey', 'Go to Journey', () => c.go('journey'), 'map road story chapters adventure travel')
   add('Go to', 'go-hero', 'Go to Hero', () => c.go('hero'), 'battle army pets gear weapon enemy rpg')
   add('Go to', 'go-settings', 'Go to Settings', () => c.go('settings'), 'preferences account sync sample data')
   for (const t of c.tasks) if (!t.deleted && !t.completed) add('Tasks', `task:${t.id}`, `Focus on: ${t.title}`, () => c.act.focusTask(t.id), t.title)

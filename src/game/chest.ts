@@ -4,6 +4,7 @@
 import { sessionDay } from '../reports/compute'
 import type { Session } from '../types'
 import { roll } from './pets'
+import { analyzeSessions } from './xp'
 
 export const CHEST = { sessions: 2 } as const
 export type Rarity = 'common' | 'rare' | 'epic' | 'legendary'
@@ -25,12 +26,10 @@ export function chestLoot(day: string): Loot {
   return { rarity, gold: lo + Math.floor(r2 * (hi - lo + 1)), line: lines[Math.floor(roll(`chest-line:${day}`) * lines.length)] }
 }
 
-const done = (s: Session) => !s.deleted && (s.status ?? 'completed') === 'completed'
-
 /** Every chest you have earned (gold included in your total), and where today's stands. */
 export function chestReport(sessions: Session[], tz: string, today: string) {
   const perDay = new Map<string, number>()
-  for (const s of sessions) if (done(s)) { const d = sessionDay(s, tz); perDay.set(d, (perDay.get(d) ?? 0) + 1) }
+  for (const { session: s } of analyzeSessions(sessions).rows) { const d = sessionDay(s, tz); perDay.set(d, (perDay.get(d) ?? 0) + 1) } // same sessions that earn XP: duplicates do not count
   let gold = 0, count = 0
   for (const [d, n] of perDay) if (n >= CHEST.sessions && d <= today) { gold += chestLoot(d).gold; count++ }
   const todayN = perDay.get(today) ?? 0

@@ -10,7 +10,7 @@ import { recruitBlock } from './game/army'
 import { battleReport } from './game/battle'
 import { goldEarned } from './game/hero'
 import { makeDemo } from './demo'
-import { checkSession } from './sessions'
+import { checkSession, overlapMessage, overlapping } from './sessions'
 import { clampNotes, clampSubtasks, reset } from './taskDetails'
 import { feedBlock, feedId, hatchBlock, hatchId, stableOf } from './game/pets'
 import { logTreeSet, seedTreeLog } from './game/trees'
@@ -160,7 +160,7 @@ export const useStore = create<State>()(
             l.filter((r) => seen.has(`${kind}:${r.id}`) || s.dirty[`${kind}:${r.id}`] || protectedIds.includes(r.id))
           return {
             tasks: keep('task', s.tasks), projects: keep('project', s.projects, ['inbox']), sessions: keep('session', s.sessions),
-            goals: keep('goal', s.goals), resync: false,
+            goals: keep('goal', s.goals), unlocks: keep('unlock', s.unlocks), resync: false,
           }
         })
       },
@@ -238,6 +238,8 @@ export const useStore = create<State>()(
       logSession: ({ taskId, startedAt, minutes }) => {
         const bad = checkSession(startedAt, minutes, Date.now())
         if (bad) return bad
+        const clash = overlapping(get().sessions, startedAt!, minutes)
+        if (clash) return overlapMessage(clash, get().settings.timeZone)
         const id = `manual-${uid()}`, now = Date.now()
         const session: Session = { id, taskId, startedAt, durationMs: minutes * 60_000, status: 'completed', updatedAt: now }
         set((s) => ({ sessions: [...s.sessions, session], dirty: { ...s.dirty, [`session:${id}`]: true } }))
@@ -249,6 +251,8 @@ export const useStore = create<State>()(
         const startedAt = o.startedAt ?? cur.startedAt, minutes = o.minutes ?? Math.round(cur.durationMs / 60_000)
         const bad = checkSession(startedAt, minutes, Date.now())
         if (bad) return bad
+        const clash = overlapping(get().sessions, startedAt, minutes, id)
+        if (clash) return overlapMessage(clash, get().settings.timeZone)
         set((s) => ({
           sessions: s.sessions.map((x) => (x.id === id ? { ...x, startedAt, durationMs: minutes * 60_000, taskId: o.taskId === undefined ? x.taskId : o.taskId, updatedAt: bump(x.updatedAt) } : x)),
           dirty: { ...s.dirty, [`session:${id}`]: true },
@@ -566,7 +570,8 @@ function advance(set: Set, get: () => State, record: boolean) {
     const started = s.startedAt ?? now
     // Deterministic id: if two devices both see the shared timer run out, they write the SAME session, not two.
     const session: Session = {
-      id: `focus-${started}`, taskId: s.activeTaskId, startedAt: started, durationMs: modeMs('focus', s.settings),
+      // Never more than the wall time from start to the end of the countdown: changing "Focus length" mid-session must not add focus you did not do.
+      id: `focus-${started}`, taskId: s.activeTaskId, startedAt: started, durationMs: Math.max(MIN_SESSION_MS, Math.min(modeMs('focus', s.settings), (s.endsAt ?? now) - started)),
       status: 'completed', updatedAt: started,
     }
     patch = { sessions: [...s.sessions.filter((x) => x.id !== session.id), session], dirty: { ...s.dirty, [`session:${session.id}`]: true } }

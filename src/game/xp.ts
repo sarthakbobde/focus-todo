@@ -17,20 +17,25 @@ export const XP = {
 
 const isDone = (s: Session) => (s.status ?? 'completed') === 'completed'
 
-export interface Analyzed { session: Session; chain: number; xp: number }
+/** `minutes`: the focus this session adds, after any overlap with earlier sessions (you cannot focus twice at once), capped per session. */
+export interface Analyzed { session: Session; chain: number; xp: number; minutes: number }
 
 // One chronological pass. An interrupted (abandoned) session breaks the combo and the unbroken run, and earns nothing.
 export function analyzeSessions(sessions: Session[]) {
   const live = sessions.filter((s) => !s.deleted).sort((a, b) => a.startedAt - b.startedAt)
   const rows: Analyzed[] = []
-  let chain = 0, run = 0, prevEnd = -Infinity, longestChain = 0, longestRun = 0
+  let chain = 0, run = 0, prevEnd = -Infinity, longestChain = 0, longestRun = 0, covered = -Infinity
   for (const s of live) {
     if (!isDone(s)) { chain = 0; run = 0; continue }
+    // Time already covered by an earlier session counts once: logging the same hour twice must not pay twice.
+    const end = s.startedAt + s.durationMs, fresh = end - Math.max(s.startedAt, covered)
+    covered = Math.max(covered, end)
+    if (fresh < 60_000) continue // entirely inside another session: a duplicate, not a session
     chain = chain > 0 && s.startedAt - prevEnd <= XP.chainGapMs ? chain + 1 : 1
     run += 1
-    prevEnd = s.startedAt + s.durationMs
-    const minutes = Math.min(s.durationMs / 60_000, XP.maxMinutesPerSession)
-    rows.push({ session: s, chain, xp: minutes * XP.perMinute * comboMultiplier(chain) })
+    prevEnd = Math.max(prevEnd, end)
+    const minutes = Math.min(fresh / 60_000, XP.maxMinutesPerSession)
+    rows.push({ session: s, chain, xp: minutes * XP.perMinute * comboMultiplier(chain), minutes })
     longestChain = Math.max(longestChain, chain)
     longestRun = Math.max(longestRun, run)
   }
@@ -67,7 +72,7 @@ export function computeXp(data: Data, tz: string, goal: Goal | undefined, today:
   const focus = rows.reduce((a, r) => a + r.xp, 0)
   const tasksDone = rewardedTasks(data.tasks, tz).length // a repeating task pays once per day, however many copies you tick
   const tasks = tasksDone * XP.taskDone
-  const focusMinutes = rows.reduce((a, r) => a + Math.min(r.session.durationMs / 60_000, XP.maxMinutesPerSession), 0) // no combo: gold and stats use plain minutes
+  const focusMinutes = rows.reduce((a, r) => a + r.minutes, 0) // no combo: gold and stats use plain minutes
   let goalDays = 0
   if (goal && !goal.deleted && goal.target > 0) {
     for (const v of dailyValues(data, tz, goal.metric, { from: '0000-01-01', to: today }).values()) if (v >= goal.target) goalDays += 1

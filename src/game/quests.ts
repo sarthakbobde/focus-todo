@@ -17,8 +17,8 @@ export function dayFactsMap(data: Data, tz: string): Map<string, DayFacts> {
   const map = new Map<string, DayFacts>()
   const at = (d: string) => { let v = map.get(d); if (!v) map.set(d, (v = blank())); return v }
   const projectOf = new Map(data.tasks.map((t) => [t.id, t.projectId ?? 'inbox']))
-  for (const { session: s, chain } of analyzeSessions(data.sessions).rows) {
-    const f = at(sessionDay(s, tz)), min = s.durationMs / 60_000, m = minuteOfDay(s.startedAt, tz)
+  for (const { session: s, chain, minutes: min } of analyzeSessions(data.sessions).rows) {
+    const f = at(sessionDay(s, tz)), m = minuteOfDay(s.startedAt, tz)
     f.sessions++; f.minutes += min; f.maxChain = Math.max(f.maxChain, chain)
     if (min >= STATS.longSessionMin) f.long++
     if (m < 12 * 60) f.beforeNoon++
