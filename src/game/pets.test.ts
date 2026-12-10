@@ -12,13 +12,23 @@ const many = (n: number, minutes = 25) => Array.from({ length: n }, (_, i) => mk
 const rec = (id: string, at = T0): Unlock => ({ id, cost: 0, updatedAt: at })
 
 describe('drops', () => {
+  it('the Long Road hands over a landmark pack on arrival: Whispering Woods at 60 minutes, once per lap', () => {
+    const road = (n: number) => dropsFrom(many(n), TZ).filter((x) => x.id.includes('road:'))
+    expect(road(2)).toEqual([]) // 50 minutes: not there yet
+    const woods = road(3) // 75 minutes: past the woods
+    expect(woods.map((d) => d.kind).sort()).toEqual(['egg', 'food', 'food', 'potion'])
+    expect(woods.every((d) => d.id.includes('road:1:woods'))).toBe(true)
+    const lava = road(60).filter((d) => d.id.includes(':lava:')) // 1500 minutes: past Emberfall Rift
+    expect(lava.find((d) => d.kind === 'egg')?.what).toBe('dragon'); expect(lava.find((d) => d.kind === 'potion')?.what).toBe('ruby')
+    expect(road(210).filter((d) => d.id.includes(':woods:')).length).toBe(8) // 5250 minutes: lap 2 passes the woods again
+  })
   it('are the same every time and for every device, whatever order the sessions arrive in', () => {
     const s = many(200)
     expect(dropsFrom(s, TZ)).toEqual(dropsFrom(s, TZ))
     expect(dropsFrom([...s].reverse(), TZ)).toEqual(dropsFrom(s, TZ))
   })
   it('come at about the intended rates', () => {
-    const d = dropsFrom(many(1200), TZ), n = (k: string) => d.filter((x) => x.kind === k).length
+    const d = dropsFrom(many(1200), TZ).filter((x) => !x.id.includes('road:')), n = (k: string) => d.filter((x) => x.kind === k).length
     expect(n('egg')).toBeGreaterThan(1200 * PETS.eggChance * 0.75); expect(n('egg')).toBeLessThan(1200 * PETS.eggChance * 1.25)
     expect(n('potion')).toBeGreaterThan(1200 * PETS.potionChance * 0.7); expect(n('potion')).toBeLessThan(1200 * PETS.potionChance * 1.3)
     expect(n('food')).toBeGreaterThan(1200 * PETS.foodChance * 0.8); expect(n('food')).toBeLessThan(1200 * PETS.foodChance * 1.2)
@@ -31,7 +41,7 @@ describe('drops', () => {
     expect(dropsFrom(s, TZ)).toEqual([])
   })
   it('only give dragon eggs on boss days', () => {
-    const eggs = dropsFrom(many(2000), TZ).filter((d) => d.kind === 'egg')
+    const eggs = dropsFrom(many(2000), TZ).filter((d) => d.kind === 'egg' && !d.id.includes('road:')) // landmark packs are tested below
     const dragons = eggs.filter((d) => d.what === 'dragon')
     expect(dragons.length).toBeGreaterThan(0)
     expect(dragons.every((d) => isBossDay(d.day))).toBe(true)

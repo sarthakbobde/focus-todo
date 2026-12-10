@@ -102,11 +102,11 @@ export function Hero() {
         </div>
         <ul className="hero-stats" aria-label="Hero stats">
           {STAT_INFO.map((s) => {
-            const total = g.hero.total[s.id], bonus = g.hero.bonus[s.id]
+            const total = g.hero.total[s.id], gear = g.hero.gear[s.id], relic = g.hero.relics[s.id]
             return (
               <li key={s.id} title={s.how} data-stat={s.id}>
                 <span className="stat-name"><span aria-hidden="true">{s.icon}</span> {s.label}</span>
-                <b>{total}</b>{bonus > 0 && <small className="stat-bonus">+{bonus} gear</small>}
+                <b>{total}</b>{(gear > 0 || relic > 0) && <small className="stat-bonus">{[gear > 0 && `+${gear} gear`, relic > 0 && `+${relic} relics`].filter(Boolean).join(' · ')}</small>}
               </li>
             )
           })}

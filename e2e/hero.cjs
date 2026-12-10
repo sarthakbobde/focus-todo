@@ -31,14 +31,15 @@ const num = (t) => Number(String(t).replace(/[^\d]/g, ''))
   // 60 days x 25 min = 1500 gold. The header shows it everywhere.
   const gold = async () => num(await page.textContent('.chip-gold b'))
   // Weekly-challenge wins pay a bonus that depends on the calendar, so the baseline is 1,500 plus whatever those were worth (a multiple of 40).
-  const extra = (await gold()) - 1500; assert.ok(extra >= 0 && extra % 40 === 0, `quest bonus ${extra}`)
+  const ROAD = 100 + 200 + 300 + 400 + 500 + 650 // Long Road bounties for 1,500 min: Woods … Emberfall Rift
+  const extra = (await gold()) - 1500; assert.ok(extra - ROAD >= 0 && (extra - ROAD) % 40 === 0, `quest bonus ${extra}`)
   const fmt = (n) => n.toLocaleString('en-US')
   step('the header shows 1,500 gold earned from the focus history (old saved data upgrades cleanly)')
 
   await page.click('nav button:text("Hero")'); await page.waitForSelector('[data-testid=hero]')
   const stat = async (id) => num(await page.textContent(`[data-stat=${id}] b`))
-  assert.deepEqual([await stat('strength'), await stat('focus'), await stat('resolve')], [26, 1, 61])
-  step('stats come from history: Strength 26 (25 focused hours), Focus 1, Resolve 61 (a 60-day streak)')
+  assert.deepEqual([await stat('strength'), await stat('focus'), await stat('resolve')], [26 + 6, 1 + 4, 61 + 5])
+  step('stats come from history: Strength 26 (25 focused hours), Focus 1, Resolve 61 (a 60-day streak), plus 6 Long Road relics (+6/+4/+5)')
   assert.match(await page.getAttribute('.hero-avatar', 'aria-label'), /Wooden sword, Wooden shield, Cloth tunic/)
 
   // Buy and equip an iron sword (150 gold).
@@ -46,7 +47,7 @@ const num = (t) => Number(String(t).replace(/[^\d]/g, ''))
   await page.click('[data-item=weapon-iron] button.primary')
   assert.equal(await gold(), 1350 + extra); assert.equal(await page.textContent('.gold-balance b'), `🪙 ${fmt(1350 + extra)}`)
   assert.match(await page.getAttribute('.hero-avatar', 'aria-label'), /Iron sword/)
-  assert.equal(await stat('strength'), 28); assert.match(await page.textContent('[data-stat=strength] .stat-bonus'), /\+2 gear/)
+  assert.equal(await stat('strength'), 28 + 6); assert.match(await page.textContent('[data-stat=strength] .stat-bonus'), /\+2 gear/)
   assert.equal(await page.isDisabled('[data-item=weapon-iron] button'), true) // "Equipped ✓"
   step('buying the iron sword costs 150 gold, equips it, redraws the hero and adds +2 Strength')
 
@@ -55,16 +56,20 @@ const num = (t) => Number(String(t).replace(/[^\d]/g, ''))
   await page.click('[data-testid=hero] [role=tab]:text("Costumes")'); await page.click('[data-item=costume-crown] button.primary')
   assert.match(await page.getAttribute('.hero-avatar', 'aria-label'), /Leather armor.*Crown/)
   assert.equal(await gold(), 1350 - 200 - 800 + extra)
-  await page.click('[data-testid=hero] [role=tab]:text("Shields")')
-  assert.equal(await page.isDisabled('[data-item=shield-dragon] button'), true)
-  assert.match(await page.textContent('[data-item=shield-dragon]'), /gold to go/)
-  step('armor and a crown show on the hero; the 1,500 gold dragon shield stays locked and shows the gold still needed')
+  // the Long Road bounties (2,150 gold for 1,500 min) pay for the 1,500 gold dragon shield...
+  await page.click('[data-testid=hero] [role=tab]:text("Shields")'); await page.click('[data-item=shield-dragon] button.primary')
+  assert.equal(await gold(), 1350 - 200 - 800 - 1500 + extra)
+  // ...but not for the 1,600 gold dragon armor as well: that one is locked and says how much is missing
+  await page.click('[data-testid=hero] [role=tab]:text("Armor")')
+  assert.equal(await page.isDisabled('[data-item=armor-dragon] button'), true)
+  assert.match(await page.textContent('[data-item=armor-dragon]'), /gold to go/)
+  step('armor, a crown and the dragon shield (paid by the journey bounties) show on the hero; the dragon armor stays locked and shows the gold still needed')
 
   // Switching back to the starter sword is free and removes the bonus.
   await page.click('[data-testid=hero] [role=tab]:text("Weapons")'); await page.click('[data-item=weapon-wooden] button')
-  assert.match(await page.getAttribute('.hero-avatar', 'aria-label'), /Wooden sword/); assert.equal(await gold(), 350 + extra)
+  assert.match(await page.getAttribute('.hero-avatar', 'aria-label'), /Wooden sword/); assert.equal(await gold(), 350 - 1500 + extra)
   await page.click('[data-item=weapon-iron] button') // owned: re-equip, no charge
-  assert.equal(await gold(), 350 + extra); step('owned gear can be swapped freely at no cost')
+  assert.equal(await gold(), 350 - 1500 + extra); step('owned gear can be swapped freely at no cost')
 
   // Stances: free, cosmetic, remembered.
   assert.equal(await page.getAttribute('.hero-avatar', 'data-stance'), 'ready')
@@ -72,14 +77,14 @@ const num = (t) => Number(String(t).replace(/[^\d]/g, ''))
   if (!(await page.isVisible('[data-testid=look-pop]'))) await page.click('[data-testid=look-toggle]')
   await page.click('.stance-pick button:text("Attack")')
   assert.equal(await page.getAttribute('.hero-avatar', 'data-stance'), 'attack'); assert.notEqual(await page.innerHTML('.hero-avatar'), before)
-  assert.match(await page.getAttribute('.hero-avatar', 'aria-label'), /attack stance/); assert.equal(await gold(), 350 + extra)
+  assert.match(await page.getAttribute('.hero-avatar', 'aria-label'), /attack stance/); assert.equal(await gold(), 350 - 1500 + extra)
   assert.equal(await page.getAttribute('.stance-pick button:text("Attack")', 'aria-pressed'), 'true')
   step('the stance picker re-poses the hero for free')
   if (SHOT) { await page.screenshot({ path: `${SHOT}/hero-desktop.png`, fullPage: false }); await page.locator('[data-testid=hero]').screenshot({ path: `${SHOT}/hero-panel.png` }) }
 
   // Everything survives a reload (IndexedDB).
   await reloadApp(page, '.timer'); await page.click('nav button:text("Hero")'); await page.waitForSelector('[data-testid=hero]')
-  assert.match(await page.getAttribute('.hero-avatar', 'aria-label'), /Iron sword.*Leather armor.*Crown/); assert.equal(await gold(), 350 + extra)
+  assert.match(await page.getAttribute('.hero-avatar', 'aria-label'), /Iron sword.*Leather armor.*Crown/); assert.equal(await gold(), 350 - 1500 + extra)
   assert.equal(await page.getAttribute('.hero-avatar', 'data-stance'), 'attack')
   step('purchases, equipped gear and the chosen stance survive a reload')
 

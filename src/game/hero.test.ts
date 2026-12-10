@@ -1,4 +1,5 @@
-import { beforeEach, describe, expect, it } from 'vitest'
+import { journeyGold } from './journey'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { serialize, useStore } from '../store'
 import type { Session, Task } from '../types'
 import { GEAR } from './gear'
@@ -6,6 +7,8 @@ import { baseStats, gearBonus, goldEarned, heroStats } from './hero'
 import { CATALOG, DEFAULT_KEY, GEAR_CATEGORIES, effectiveKey, equippedKeys, spendableGold, spendableXp, spentGold, spentXp } from './unlocks'
 import { gameFor } from './useGame'
 import { computeXp } from './xp'
+// These tests are about spending rules; the Long Road's landmark rewards are tested in journey.test.ts.
+vi.mock('./journey', async (orig) => ({ ...(await orig<typeof import('./journey')>()), journeyGold: () => 0, journeyXp: () => 0, relicsFound: () => ({ found: [], bonus: { strength: 0, focus: 0, resolve: 0 } }) }))
 
 const MIN = 60_000, DAY = 86_400_000
 const s = () => useStore.getState()
@@ -84,14 +87,16 @@ describe('hero stats come from history', () => {
   })
 })
 
+const ROAD = journeyGold(200) // landmark bounties paid by the Long Road
+
 describe('buying gear', () => {
   it('costs gold, not XP, and the level and XP stay put', () => {
-    give(8) // 200 XP and 200 gold
+    give(8) // 200 XP and 200 gold, plus the journey bounties for 200 minutes on the road
     const before = gameFor(s())
-    expect(before.gold.spendable).toBe(200)
+    expect(before.gold.spendable).toBe(200 + ROAD)
     expect(s().buyUnlock('weapon-iron')).toBe(true)
     const after = gameFor(s())
-    expect(after.gold.spendable).toBe(50); expect(after.spendable).toBe(before.spendable) // XP balance untouched
+    expect(after.gold.spendable).toBe(50 + ROAD); expect(after.spendable).toBe(before.spendable) // XP balance untouched
     expect(after.xp.total).toBe(before.xp.total); expect(after.level.level).toBe(before.level.level)
     expect(s().dirty['unlock:weapon-iron']).toBe(true)
   })
@@ -99,7 +104,7 @@ describe('buying gear', () => {
     give(8)
     expect(s().buyUnlock('shield-dragon')).toBe(false) // 1500 gold
     expect(s().buyUnlock('sound-chime')).toBe(true) // 100 XP, paid from the XP wallet
-    expect(gameFor(s()).gold.spendable).toBe(200) // gold untouched by an XP purchase
+    expect(gameFor(s()).gold.spendable).toBe(200 + ROAD) // gold untouched by an XP purchase
     expect(s().unlocks).toHaveLength(1)
   })
   it('equips only owned gear, stores it as a synced preference, and the hero changes', () => {

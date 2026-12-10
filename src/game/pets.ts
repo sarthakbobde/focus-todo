@@ -9,6 +9,7 @@ import { addDays, dayKey } from '../time'
 import type { Session, Unlock } from '../types'
 import { PETS } from './balance'
 import { isBossDay } from './enemies'
+import { LOOT, arrivals } from './journey'
 import { POTIONS, SPECIES, potion, species } from './petTypes'
 import { analyzeSessions } from './xp'
 
@@ -27,10 +28,18 @@ export const petKey = (speciesId: string, potionId: string) => `${speciesId}:${p
 export const hatchId = (speciesId: string, potionId: string) => `hatch:${petKey(speciesId, potionId)}`
 export const feedId = (foodId: string, key: string) => `feed:${foodId}@${key}`
 
+const pickPotion = (seed: string) => {
+  const total = POTIONS.reduce((a, p) => a + p.weight, 0)
+  let r = roll(seed) * total
+  for (const p of POTIONS) { if (r < p.weight) return p.id; r -= p.weight }
+  return POTIONS[0].id
+}
+
 /** Everything your finished sessions have dropped so far, oldest first. Abandoned and deleted sessions drop nothing. */
 export function dropsFrom(sessions: Session[], tz: string): Drop[] {
   const out: Drop[] = []
-  for (const { session: s } of analyzeSessions(sessions).rows) {
+  let walked = 0 // focus minutes so far, oldest first: where on the Long Road each session ends
+  for (const { session: s, minutes } of analyzeSessions(sessions).rows) {
     const luck = Math.min(PETS.maxLuck, Math.max(PETS.minLuck, s.durationMs / 60_000 / PETS.refMinutes))
     const day = sessionDay(s, tz), at = s.startedAt + s.durationMs
     if (roll(`egg:${s.id}`) < PETS.eggChance * luck) {
@@ -40,12 +49,18 @@ export function dropsFrom(sessions: Session[], tz: string): Drop[] {
       out.push({ id: `egg:${s.id}`, kind: 'egg', what: dragon ? 'dragon' : pool[Math.floor(roll(`egg-kind:${s.id}`) * pool.length)].id, at, day })
     }
     if (roll(`potion:${s.id}`) < PETS.potionChance * luck) {
-      const total = POTIONS.reduce((a, p) => a + p.weight, 0)
-      let r = roll(`potion-kind:${s.id}`) * total, pick = POTIONS[0]
-      for (const p of POTIONS) { if (r < p.weight) { pick = p; break } r -= p.weight }
-      out.push({ id: `potion:${s.id}`, kind: 'potion', what: pick.id, at, day })
+      out.push({ id: `potion:${s.id}`, kind: 'potion', what: pickPotion(`potion-kind:${s.id}`), at, day })
     }
     if (roll(`food:${s.id}`) < PETS.foodChance * luck) out.push({ id: `food:${s.id}`, kind: 'food', what: 'treat', at, day })
+    // The Long Road: arriving at a landmark hands over its pack (see LOOT in journey.ts)
+    for (const { landmark: l, lap } of arrivals(walked, walked + minutes)) {
+      const pack = LOOT[l.id], key = `road:${lap}:${l.id}`
+      if (!pack) continue
+      pack.eggs.forEach((e, i) => { const pool = SPECIES.filter((x) => !x.rare); out.push({ id: `egg:${key}:${i}`, kind: 'egg', what: e ?? pool[Math.floor(roll(`egg-kind:${key}:${i}`) * pool.length)].id, at, day }) })
+      pack.potions.forEach((p, i) => { out.push({ id: `potion:${key}:${i}`, kind: 'potion', what: p ?? pickPotion(`potion-kind:${key}:${i}`), at, day }) })
+      for (let i = 0; i < pack.treats; i++) out.push({ id: `food:${key}:${i}`, kind: 'food', what: 'treat', at, day })
+    }
+    walked += minutes
   }
   return out.sort((a, b) => a.at - b.at || a.id.localeCompare(b.id))
 }

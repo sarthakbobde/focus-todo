@@ -26,7 +26,8 @@ const seed = () => {
   page.on('pageerror', (e) => errors.push(e.message)); page.on('console', (m) => m.type() === 'error' && errors.push(m.text()))
   await page.addInitScript(seed); await page.goto(BASE); await page.waitForSelector('.timer')
   const gold = async () => num(await page.textContent('.chip-gold b'))
-  const extra = (await gold()) - 1000; assert.ok(extra >= 0 && extra % 40 === 0, `quest bonus ${extra}`) // weekly-challenge wins depend on the calendar
+  const ROAD = 100 + 200 + 300 + 400 + 500 // Long Road bounties for 1,000 min: Woods … Dunes of Delay
+  const extra = (await gold()) - 1000; assert.ok(extra - ROAD >= 0 && (extra - ROAD) % 40 === 0, `quest bonus ${extra}`) // weekly-challenge wins depend on the calendar
 
   await page.click('nav button:text("Hero")'); await page.waitForSelector('[data-testid=army]')
   assert.match(await page.textContent('[data-testid=army] .forest-head'), /0\s*\/ 10 units/); assert.match(await page.textContent('[data-testid=army]'), /No one has joined you yet/)

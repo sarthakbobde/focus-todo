@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { LANDMARKS, ROAD_LENGTH, WAYPOINTS, journeyAt, newlyReached, trail, type Landmark } from '../game/journey'
+import { LANDMARKS, LOOT, RELICS, ROAD_LENGTH, WAYPOINTS, journeyAt, newlyReached, relicBonusText, relicsFound, trail, type Landmark } from '../game/journey'
+import { potion, species } from '../game/petTypes'
 import { heroPixels } from '../game/pixelHero'
 import { useGame } from '../game/useGame'
 import { analyzeSessions } from '../game/xp'
@@ -13,6 +14,49 @@ const readSeen = () => { try { const v = Number(localStorage.getItem(SEEN_KEY));
 const writeSeen = (m: number) => { try { localStorage.setItem(SEEN_KEY, String(Math.floor(m))) } catch { /* fine */ } }
 const hm = (m: number) => { const h = Math.floor(m / 60), r = Math.round(m % 60); return h ? `${h} h ${r} min` : `${r} min` }
 const line = (pts: [number, number][]) => pts.map((p) => p.join(',')).join(' ')
+
+const tally = (names: string[]) => { const m = new Map<string, number>(); for (const n of names) m.set(n, (m.get(n) ?? 0) + 1); return [...m].map(([n, c]) => (c > 1 ? `${c}× ${n}` : n)) }
+
+/** Everything a landmark pays on arrival: gold, XP, a pack for the pet stable, and (on the first lap) a relic. */
+function Rewards({ l, relic = true }: { l: Landmark; relic?: boolean }) {
+  const pack = LOOT[l.id], r = RELICS[l.id]
+  if (!pack && !l.gold) return null
+  const eggs = tally((pack?.eggs ?? []).map((e) => (e ? `${species(e)?.name ?? e} egg` : 'Mystery egg')))
+  const potions = tally((pack?.potions ?? []).map((p) => (p ? `${potion(p)?.name ?? p} potion` : 'Random potion')))
+  return (
+    <div className="rewards" data-testid={`rewards-${l.id}`}>
+      <span className="rw rw-gold">🪙 {l.gold.toLocaleString()} gold</span>
+      <span className="rw rw-xp">✨ {l.gold.toLocaleString()} XP</span>
+      {eggs.map((e) => <span key={e} className="rw">🥚 {e}</span>)}
+      {potions.map((p) => <span key={p} className="rw">🧪 {p}</span>)}
+      {pack?.treats ? <span className="rw">🍖 {pack.treats} treats</span> : null}
+      {relic && r && <span className="rw rw-relic" title={r.blurb}>{r.icon} {r.name} <small>{relicBonusText(r)}</small></span>}
+    </div>
+  )
+}
+
+/** Relics: found once each, kept forever, and they add to the hero's stats (Hero tab). */
+function RelicShelf({ minutes }: { minutes: number }) {
+  const { found, bonus } = relicsFound(minutes), have = new Set(found.map((r) => r.landmark.id))
+  return (
+    <div className="panel relic-shelf" data-testid="relic-shelf">
+      <div className="forest-head"><h3>Relics</h3><span className="hint"><b>{found.length}</b> of {Object.keys(RELICS).length} · +{bonus.strength} Strength · +{bonus.focus} Focus · +{bonus.resolve} Resolve</span></div>
+      <div className="relic-grid">
+        {LANDMARKS.filter((l) => RELICS[l.id]).map((l) => {
+          const r = RELICS[l.id], ok = have.has(l.id)
+          return (
+            <div key={l.id} className={`relic ${ok ? 'found' : 'locked'}`} title={ok ? r.blurb : `Found at ${l.name}`} data-testid={`relic-${l.id}`}>
+              <span className="relic-icon" aria-hidden="true">{ok ? r.icon : '❔'}</span>
+              <b>{ok ? r.name : '???'}</b>
+              <small>{relicBonusText(r)}</small>
+              {!ok && <small className="hint">at {l.name}</small>}
+            </div>
+          )
+        })}
+      </div>
+    </div>
+  )
+}
 
 function Decor() {
   return (
@@ -101,6 +145,7 @@ export function Journey() {
 
   return (
     <section className="journey-page" data-testid="journey">
+      <div className="journey-main">
       <div className="panel journey-panel">
         <div className="forest-head">
           <h3>The Long Road</h3>
@@ -141,6 +186,11 @@ export function Journey() {
               <div className="chapter-kicker">📜 New chapter{chapters.length > 1 ? `s (${chapters.length})` : ''} unlocked</div>
               <div className="chapter-title">{chapters[chapters.length - 1].icon} {chapters[chapters.length - 1].name}</div>
               <p>{chapters[chapters.length - 1].lore}</p>
+              <div className="chapter-reward" data-testid="chapter-reward">
+                <div className="chapter-kicker">🎁 Your reward{chapters.length > 1 ? ` (and ${chapters.length - 1} more chapter${chapters.length > 2 ? 's' : ''} of loot)` : ''}</div>
+                <Rewards l={chapters[chapters.length - 1]} relic={final.lap === 1} />
+                <div className="hint">Gold and XP are added now. Eggs, potions and treats are in your stable on the Hero tab.</div>
+              </div>
               <button className="primary" onClick={() => setChapters([])}>Onward!</button>
             </div>
           )}
@@ -156,10 +206,14 @@ export function Journey() {
         {final.next ? (
           <div className="journey-next" data-testid="journey-next">
             <div><span aria-hidden="true">{final.next.icon}</span> Next stop: <b>{final.next.name}</b> · <b>{hm(final.toNext)}</b> of focus away</div>
+            <div className="journey-bounty" data-testid="journey-bounty"><span className="hint">Waiting for you there:</span> <Rewards l={final.next} relic={final.lap === 1} /></div>
             <div className="meter"><div style={{ width: `${final.legPct}%` }} /></div>
             {today > 0 && <div className="hint">Today you walked {hm(today)} of the road ✨ (the bright dashes)</div>}
           </div>
         ) : null}
+      </div>
+
+      <RelicShelf minutes={total} />
       </div>
 
       <div className="panel journey-chapters">
@@ -171,7 +225,8 @@ export function Journey() {
               <li key={l.id} className={reached ? 'reached' : isNext ? 'next' : 'locked'} data-testid={`chapter-${l.id}`}>
                 <span className="ch-icon" aria-hidden="true">{reached || isNext ? l.icon : '🔒'}</span>
                 <div>
-                  <div className="ch-name">Chapter {i + 1}: {reached || isNext ? l.name : '???'}</div>
+                  <div className="ch-name">Chapter {i + 1}: {reached || isNext ? l.name : '???'}{reached && l.gold > 0 && <span className="ch-gold">✓ claimed</span>}</div>
+                  {l.gold > 0 && <Rewards l={l} relic={final.lap === 1 || !reached} />}
                   <div className="hint">{reached ? l.lore : isNext ? `${hm(final.toNext)} of focus until you find out what happens here.` : `Hidden in the fog · ${hm(l.m)} from home`}</div>
                 </div>
               </li>
@@ -179,6 +234,7 @@ export function Journey() {
           })}
         </ol>
       </div>
+
     </section>
   )
 }

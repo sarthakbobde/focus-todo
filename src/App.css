@@ -63,7 +63,9 @@ code, kbd { background: var(--surface-2); border: 1px solid var(--border); borde
 .focus-on { display: flex; align-items: center; gap: 8px; margin-top: 16px; background: rgba(0, 0, 0, .16); border-radius: 12px; padding: 7px 10px; font-size: 13px; text-align: left; }
 .focus-on span { white-space: nowrap; opacity: .9; }
 .focus-on select { flex: 1; min-width: 0; background: transparent; border: 0; color: #fff; padding: 4px; min-height: 0; text-overflow: ellipsis; font-weight: 600; }
-.focus-on select option { color: #111; }
+/* the select is transparent on the blue timer card, but its dropdown list is drawn by the OS: give options the theme's own colours,
+   otherwise dark mode draws dark text on a dark list (blank-looking options) */
+option { background: var(--surface); color: var(--text); }
 @keyframes pulse { 50% { opacity: .35; } }
 
 /* ---------- tasks ---------- */
@@ -82,7 +84,10 @@ code, kbd { background: var(--surface-2); border: 1px solid var(--border); borde
 .chips button.on { background: var(--text); color: var(--bg); border-color: var(--text); }
 .chips button.warn:not(.on) { border-color: var(--bad); }
 .badge { background: var(--focus); color: #fff; border-radius: 999px; padding: 0 6px; font-size: 11px; }
-.project-filter { display: flex; gap: 6px; }
+.project-filter { display: flex; gap: 6px; flex-wrap: wrap; min-width: 0; max-width: 100%; }
+/* a long project name must not widen the page: on a phone that zooms the whole app out */
+.project-filter select { flex: 1 1 140px; min-width: 0; max-width: 100%; text-overflow: ellipsis; }
+select { max-width: 100%; }
 .task-list { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
 .task { display: flex; align-items: center; gap: 12px; background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 12px 14px; box-shadow: var(--shadow); transition: border-color .15s; }
 .task.active { border-color: var(--focus); box-shadow: 0 0 0 1px var(--focus), var(--shadow); }
@@ -418,7 +423,7 @@ html[data-theme='dark'] .forest3d-canvas { background: #0b1026; }
 .season-pips span { width: 22px; height: 8px; border-radius: 4px; background: var(--border, #ddd); }
 .season-pips span.on { background: var(--focus); }
 .badges { display: flex; flex-wrap: wrap; gap: 6px; }
-.badge { padding: 2px 8px; border-radius: 999px; background: var(--card-2, rgba(0, 0, 0, .06)); font-size: 12px; }
+.badges .badge { padding: 2px 8px; border-radius: 999px; background: var(--surface-2); color: var(--text); font-size: 12px; } /* season badges: scoped so it never restyles the red count badges */
 .quest-mini { margin-top: 12px; display: grid; gap: 6px; }
 
 /* battle replay */
@@ -657,6 +662,26 @@ html[data-theme='dark'] .forest3d-canvas { background: #0b1026; }
 .journey-map .walker.walking { animation: walker-step .32s ease-in-out infinite; }
 .journey-banner { position: absolute; left: 50%; top: 12px; transform: translateX(-50%); background: rgba(40, 28, 14, .82); color: #fff3d6; padding: 6px 14px; border-radius: 999px; font-weight: 600; font-size: .85rem; white-space: nowrap; }
 .chapter-pop { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(380px, 88%); background: #fbf4df; color: #3a2a17; border: 3px solid #b8956a; border-radius: 14px; padding: 16px 18px; text-align: center; box-shadow: 0 12px 40px rgba(0,0,0,.35); animation: chapter-in .5s cubic-bezier(.2, 1.5, .4, 1); }
+.chapter-pop button:not(.primary) { background: #efe2bf; color: #3a2a17; border: 1px solid #b8956a; font-weight: 700; }
+.chapter-pop button:not(.primary):hover:not(:disabled) { background: #e6d4a6; }
+.chapter-reward { margin: 0 0 12px; padding: 8px 10px; border-radius: 10px; background: #fff3c4; border: 1px solid #e0b84a; color: #5a3d00; }
+.chapter-reward .hint { color: #7a5a20; font-size: 11.5px; margin-top: 6px; }
+.chapter-reward .rewards { justify-content: center; }
+.chapter-reward .rw { background: #fffaf0; border-color: #e0b84a; color: #4a3200; }
+.chapter-pop { max-height: 92%; overflow-y: auto; }
+.rewards { display: flex; flex-wrap: wrap; gap: 5px; margin: 6px 0 4px; }
+.rw { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface-2); font-size: 12px; font-weight: 600; white-space: nowrap; }
+.rw small { font-weight: 500; opacity: .8; }
+.rw-gold { color: var(--gold-text, #9a6b00); }
+.rw-relic { border-color: #b98cf0; background: color-mix(in srgb, #b98cf0 14%, transparent); }
+.journey-main { display: grid; gap: 16px; min-width: 0; }
+.relic-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; margin-top: 8px; }
+.relic { display: grid; justify-items: center; text-align: center; gap: 2px; padding: 10px 8px; border-radius: 12px; border: 1px solid var(--border); }
+.relic.found { border-color: #b98cf0; background: color-mix(in srgb, #b98cf0 10%, transparent); }
+.relic.locked { opacity: .6; }
+.relic-icon { font-size: 1.8rem; line-height: 1.2; }
+.journey-bounty { margin-top: 6px; }
+.ch-gold { margin-left: 8px; font-size: 12px; font-weight: 700; color: var(--gold-text, #9a6b00); white-space: nowrap; }
 .chapter-pop p { margin: 8px 0 12px; font-style: italic; line-height: 1.45; }
 .chapter-kicker { font-size: .75rem; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; color: #a0722a; }
 .chapter-title { font-size: 1.25rem; font-weight: 800; margin-top: 4px; }
@@ -669,6 +694,9 @@ html[data-theme='dark'] .forest3d-canvas { background: #0b1026; }
 .chapter-list li.locked { opacity: .55; }
 .chapter-list .ch-icon { font-size: 1.4rem; line-height: 1.2; }
 .chapter-list .ch-name { font-weight: 700; }
+.chapter-list li > div { min-width: 0; } /* let the reward chips wrap instead of widening the column */
+.rw { white-space: normal; }
+.journey-chapters { min-width: 0; }
 @keyframes ring-spin { to { transform: rotate(360deg) } }
 @keyframes march { to { stroke-dashoffset: -16 } }
 @keyframes lava-glow { 0%, 100% { opacity: .55 } 50% { opacity: 1 } }
