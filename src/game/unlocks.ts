@@ -66,7 +66,7 @@ export const isOwned = (item: Item, unlocks: Unlock[]) => item.cost === 0 || liv
 
 // Price paid at purchase time is what counts, so a later price change never alters anyone's balance.
 // A purchase of an id we do not know (an older build, or an item removed later) is treated as XP, as before gear existed.
-const currencyOf = (id: string): Currency => CATALOG.find((i) => i.id === id)?.currency ?? 'xp'
+const currencyOf = (id: string): Currency => (id.startsWith('wild:') ? 'gold' : CATALOG.find((i) => i.id === id)?.currency ?? 'xp') // wild:<encounter> = an orb bought with gold
 const spentIn = (unlocks: Unlock[], c: Currency) => live(unlocks).filter((u) => currencyOf(u.id) === c).reduce((a, u) => a + u.cost, 0)
 export const spentXp = (unlocks: Unlock[]) => spentIn(unlocks, 'xp')
 export const spentGold = (unlocks: Unlock[]) => spentIn(unlocks, 'gold')
