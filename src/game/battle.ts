@@ -16,7 +16,7 @@ import { enemyForDay, inCampaign, isBossDay, weekdayIndex, weekStartOf, type Ene
 import { petBonusOn, stableOf } from './pets'
 import { streakStats } from './streak'
 import { CATALOG, type Bonus, type Category } from './unlocks'
-import { XP, analyzeSessions } from './xp'
+import { analyzeSessions } from './xp'
 
 export type Outcome = 'won' | 'lost' | 'frozen' | 'live'
 export interface Stats { strength: number; focus: number; resolve: number }
@@ -75,10 +75,10 @@ export function battleReport(data: Data, tz: string, goal: Goal | undefined, unl
   const days = new Map<string, Day>()
   const at = (d: string) => { let v = days.get(d); if (!v) days.set(d, (v = blank())); return v }
   for (const r of analyzeSessions(data.sessions).rows) {
-    const d = at(sessionDay(r.session, tz)), min = r.session.durationMs / 60_000
+    const d = at(sessionDay(r.session, tz)), min = r.minutes
     d.dmg += r.xp // minutes x combo: exactly what the session earned in XP
     d.blows.push({ at: r.session.startedAt + r.session.durationMs, raw: r.xp, kind: 'session' })
-    d.minutes += Math.min(min, XP.maxMinutesPerSession); d.sessions++
+    d.minutes += min; d.sessions++
     if (min >= STATS.longSessionMin) d.long++
   }
   for (const t of rewardedTasks(data.tasks, tz)) if (t.completedAt) { const d = at(dayKey(t.completedAt, tz)); d.tasks++; d.blows.push({ at: t.completedAt, raw: BATTLE.taskDamage, kind: 'task' }) }

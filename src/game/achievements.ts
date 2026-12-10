@@ -21,8 +21,8 @@ export function features(data: Data, tz: string, goal: Goal | undefined, today: 
   const { rows, longestChain, longestRun } = analyzeSessions(data.sessions)
   const days = new Set<string>()
   let minutes = 0, early = 0, night = 0
-  for (const { session: s } of rows) {
-    minutes += s.durationMs / 60_000
+  for (const { session: s, minutes: m0 } of rows) {
+    minutes += m0
     days.add(sessionDay(s, tz))
     const m = minuteOfDay(s.startedAt, tz)
     if (m < 7 * 60) early++

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { LANDMARKS, ROAD_LENGTH, WAYPOINTS, journeyAt, newlyReached, trail, type Landmark } from '../game/journey'
 import { heroPixels } from '../game/pixelHero'
 import { useGame } from '../game/useGame'
-import { XP } from '../game/xp'
+import { analyzeSessions } from '../game/xp'
 import { sessionDay } from '../reports/compute'
 import { playSfx } from '../sound'
 import { useStore } from '../store'
@@ -67,8 +67,7 @@ function HeroOnMap({ x, y, walking }: { x: number; y: number; walking: boolean }
 export function Journey() {
   const g = useGame(), sessions = useStore((s) => s.sessions), tz = useStore((s) => s.settings.timeZone)
   const total = g.xp.focusMinutes
-  const today = useMemo(() => sessions.filter((s) => !s.deleted && (s.status ?? 'completed') === 'completed' && sessionDay(s, tz) === g.today)
-    .reduce((a, s) => a + Math.min(s.durationMs / 60_000, XP.maxMinutesPerSession), 0), [sessions, tz, g.today])
+  const today = useMemo(() => analyzeSessions(sessions).rows.filter((r) => sessionDay(r.session, tz) === g.today).reduce((a, r) => a + r.minutes, 0), [sessions, tz, g.today])
   const [shown, setShown] = useState(() => { const seen = readSeen(); return seen != null && seen < total ? seen : total })
   const [walking, setWalking] = useState(false)
   const [chapters, setChapters] = useState<Landmark[]>([])
