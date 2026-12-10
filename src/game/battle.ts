@@ -10,6 +10,7 @@ import { sessionDay, type Data } from '../reports/compute'
 import { addDays, dayKey } from '../time'
 import type { Goal, Unlock } from '../types'
 import { BATTLE, STATS } from './balance'
+import { rewardedTasks } from './taskSeries'
 import { armyOn, armySummary, armyUnits } from './army'
 import { enemyForDay, inCampaign, isBossDay, weekdayIndex, weekStartOf, type Enemy } from './enemies'
 import { petBonusOn, stableOf } from './pets'
@@ -80,7 +81,7 @@ export function battleReport(data: Data, tz: string, goal: Goal | undefined, unl
     d.minutes += Math.min(min, XP.maxMinutesPerSession); d.sessions++
     if (min >= STATS.longSessionMin) d.long++
   }
-  for (const t of data.tasks) if (!t.deleted && t.completed && t.completedAt) { const d = at(dayKey(t.completedAt, tz)); d.tasks++; d.blows.push({ at: t.completedAt, raw: BATTLE.taskDamage, kind: 'task' }) }
+  for (const t of rewardedTasks(data.tasks, tz)) if (t.completedAt) { const d = at(dayKey(t.completedAt, tz)); d.tasks++; d.blows.push({ at: t.completedAt, raw: BATTLE.taskDamage, kind: 'task' }) }
   const first = [...days.keys()].filter((k) => k <= today).sort()[0]
 
   // ---- what you could do on each day ----

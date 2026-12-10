@@ -253,7 +253,8 @@ code, kbd { background: var(--surface-2); border: 1px solid var(--border); borde
 .shop-item { border: 1px solid var(--border); border-radius: 14px; padding: 12px; display: grid; gap: 6px; align-content: start; justify-items: center; text-align: center; background: var(--surface); }
 .shop-item.equipped { border-color: var(--focus); box-shadow: 0 0 0 1px var(--focus); }
 .shop-item:not(.owned) .shop-visual { opacity: .8; }
-.shop-visual { min-height: 34px; display: grid; place-items: center; font-size: 26px; } .swatch { width: 30px; height: 30px; border-radius: 50%; display: inline-block; border: 2px solid var(--surface); box-shadow: 0 0 0 1px var(--border); }
+.item-icon { height: 60px; max-width: 100%; width: auto; image-rendering: pixelated; filter: drop-shadow(0 2px 3px rgba(0,0,0,.35)); }
+.shop-visual { min-height: 56px; display: grid; place-items: center; font-size: 26px; } .swatch { width: 30px; height: 30px; border-radius: 50%; display: inline-block; border: 2px solid var(--surface); box-shadow: 0 0 0 1px var(--border); }
 .tree-preview { font-size: 20px; letter-spacing: 2px; }
 .shop-name { font-weight: 700; font-size: 14px; } .shop-desc { font-size: 12px; color: var(--muted); min-height: 2.6em; }
 .shop-actions { display: grid; gap: 2px; justify-items: center; width: 100%; } .shop-actions button:not(.link-btn) { width: 100%; }

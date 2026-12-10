@@ -5,6 +5,7 @@ import { addDays } from '../time'
 import type { Goal } from '../types'
 import { analyzeSessions, levelForXp } from './xp'
 import { computeProgress } from './quests'
+import { rewardedTasks } from './taskSeries'
 import { streakStats } from './streak'
 
 export interface Achievement { id: string; emoji: string; title: string; description: string; target: number; value: number; earned: boolean }
@@ -35,7 +36,7 @@ export function features(data: Data, tz: string, goal: Goal | undefined, today: 
 
   const actual = new Map<string, number>()
   for (const { session: s } of rows) if (s.taskId) actual.set(s.taskId, (actual.get(s.taskId) ?? 0) + 1)
-  const done = data.tasks.filter((t) => !t.deleted && t.completed)
+  const done = rewardedTasks(data.tasks, tz)
   const goodEstimates = done.filter((t) => t.estimate > 0 && actual.has(t.id) && Math.abs((actual.get(t.id) ?? 0) - t.estimate) <= 1).length
 
   let goalDays = 0
@@ -69,7 +70,7 @@ export const DEFINITIONS: Def[] = [
   { id: 'estimator', emoji: '🎯', title: 'Good Estimator', description: 'Finish 10 tasks within one pomodoro of your estimate', target: 10, value: (f) => f.goodEstimates },
   { id: 'goal7', emoji: '🏅', title: 'Goal Getter', description: 'Hit your daily goal on 7 days', target: 7, value: (f) => f.goalDays },
   { id: 'weekend', emoji: '🛠️', title: 'Weekend Warrior', description: 'Focus on both Saturday and Sunday', target: 1, value: (f) => f.weekend },
-  { id: 'comeback', emoji: '👋', title: 'Welcome Back', description: 'Return after a week away', target: 1, value: (f) => f.comebacks },
+  { id: 'comeback', emoji: '👋', title: 'Welcome Back', description: 'Back after a break. Welcome!', target: 1, value: (f) => f.comebacks },
   { id: 'quests10', emoji: '📜', title: 'Quest Taker', description: 'Complete 10 daily quests', target: 10, value: (f) => f.questsDone },
   { id: 'quests100', emoji: '🗺️', title: 'Adventurer', description: 'Complete 100 daily quests', target: 100, value: (f) => f.questsDone },
   { id: 'perfect5', emoji: '🌟', title: 'Perfect Days', description: 'Finish all three quests on 5 days', target: 5, value: (f) => f.perfectDays },
@@ -83,4 +84,19 @@ export const DEFINITIONS: Def[] = [
 export function computeAchievements(data: Data, tz: string, goal: Goal | undefined, today: string): Achievement[] {
   const f = features(data, tz, goal, today)
   return DEFINITIONS.map(({ value, ...d }) => { const v = value(f); return { ...d, value: v, earned: v >= d.target } })
+}
+
+/** Achievements you cannot aim at: they only happen by themselves (coming back needs you to be away), so they are never suggested. */
+const NOT_A_GOAL = new Set(['comeback'])
+/** Shown only once earned: a progress bar toward "returning after a week away" would read like a prediction that you will quit. */
+export const HIDDEN_UNTIL_EARNED = new Set(['comeback'])
+
+/** The achievement worth suggesting next: the one you are furthest along (by percent), so 7/10 beats 0/1.
+ *  With no progress anywhere it falls back to the least effort left (minute-based ones counted in hours). */
+export function nextGoal<T extends { id: string; value: number; target: number; earned: boolean }>(list: readonly T[]): T | undefined {
+  const open = list.filter((a) => !a.earned && !NOT_A_GOAL.has(a.id))
+  const effort = (a: T) => (a.target - a.value) / (a.id.startsWith('hours') ? 60 : 1)
+  const started = open.filter((a) => a.value > (a.id.startsWith('level') ? 1 : 0)) // every hero starts at level 1: that is not progress
+  const pool = started.length ? started : open
+  return [...pool].sort((a, b) => (started.length ? b.value / b.target - a.value / a.target : 0) || effort(a) - effort(b) || a.target - b.target)[0]
 }

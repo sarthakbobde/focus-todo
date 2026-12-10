@@ -6,6 +6,7 @@ import type { Goal } from '../types'
 import { QUESTS, STATS } from './balance'
 import { dayNumber } from './enemies'
 import { analyzeSessions, computeXp, type XpBreakdown } from './xp'
+import { rewardedTasks } from './taskSeries'
 
 export interface DayFacts { sessions: number; minutes: number; long: number; beforeNoon: number; before9: number; after18: number; maxChain: number; abandoned: number; tasksDone: number; projects: Set<string> }
 const blank = (): DayFacts => ({ sessions: 0, minutes: 0, long: 0, beforeNoon: 0, before9: 0, after18: 0, maxChain: 0, abandoned: 0, tasksDone: 0, projects: new Set() })
@@ -25,7 +26,7 @@ export function dayFactsMap(data: Data, tz: string): Map<string, DayFacts> {
     f.projects.add(s.taskId ? projectOf.get(s.taskId) ?? 'inbox' : 'none')
   }
   for (const s of data.sessions) if (!s.deleted && (s.status ?? 'completed') === 'abandoned') at(sessionDay(s, tz)).abandoned++
-  for (const t of data.tasks) if (!t.deleted && t.completed && t.completedAt) at(dayKey(t.completedAt, tz)).tasksDone++
+  for (const t of rewardedTasks(data.tasks, tz)) if (t.completedAt) at(dayKey(t.completedAt, tz)).tasksDone++
   return map
 }
 

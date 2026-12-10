@@ -188,10 +188,46 @@ const WEAPONS: Record<string, (g: Grid) => void> = {
 // ---- costumes (headgear) --------------------------------------------------------------------------------------------
 const HATS: Record<string, (g: Grid) => void> = {
   none: () => {},
-  cap: (g) => { g.rect(9, 8, 22, 11, '#2f4b8a'); g.set(9, 8, null); g.set(22, 8, null); g.rect(9, 11, 23, 11, '#223766'); g.rect(11, 9, 14, 9, '#4a6cb8'); g.set(15, 7, GOLD); g.set(16, 7, GOLD) },
-  grad: (g) => { g.rect(6, 7, 25, 8, '#22222c'); g.rect(9, 5, 22, 6, '#2f2f3a'); g.rect(11, 9, 20, 11, '#22222c'); g.rect(6, 7, 6, 8, null); g.line(24, 8, 24, 13, GOLD); g.rect(23, 14, 25, 14, GOLD) },
-  helmet: (g) => { g.rect(9, 7, 22, 13, '#aab4c3'); g.set(9, 7, null); g.set(22, 7, null); g.rect(9, 12, 22, 13, '#7b8697'); g.rect(11, 8, 14, 8, '#eef1f6'); g.rect(15, 3, 16, 7, '#d33a3a'); g.rect(15, 3, 15, 5, '#f06a6a') },
-  top: (g) => { g.rect(8, 9, 23, 10, '#1d1d26'); g.rect(11, 2, 20, 9, '#2a2a36'); g.rect(11, 8, 20, 8, '#b3262c'); g.rect(12, 3, 12, 7, '#4a4a5c') },
+  // Scholar cap: a soft navy cap with a lit left side, a gold button and a school badge on the band.
+  cap: (g) => {
+    g.rect(10, 5, 21, 5, '#3a5aa8'); g.rect(9, 6, 22, 10, '#3a5aa8'); g.set(9, 6, null); g.set(22, 6, null)
+    g.rect(10, 6, 12, 9, '#6b8fe0'); g.rect(11, 5, 14, 5, '#8fb0f2') // light from the left
+    g.rect(20, 6, 22, 10, '#26407a'); g.rect(19, 9, 22, 10, '#1f3466') // shade on the right
+    g.rect(8, 11, 23, 11, '#1c2c52'); g.rect(8, 12, 14, 12, '#26407a') // band and a small visor over the left brow
+    for (const x of [10, 13, 18, 21]) g.set(x, 11, GOLD) // gold stitching
+    g.rect(15, 7, 16, 9, GOLD); g.set(15, 7, '#fff3b0'); g.rect(15, 3, 16, 4, GOLD) // badge and button
+  },
+  // Graduate cap: a flat board seen at an angle, a deep skull-cap under it, and a gold tassel swinging on the right.
+  grad: (g) => {
+    const row = (y: number, a: number, b: number, c: string) => g.rect(a, y, b, y, c)
+    row(3, 12, 19, '#4a4a5e'); row(4, 8, 23, '#3d3d50'); row(5, 4, 27, '#33333f'); row(6, 8, 23, '#26262f'); row(7, 12, 19, '#1c1c24')
+    g.line(5, 5, 14, 3, '#6a6a82') // glint on the board's edge
+    g.rect(10, 8, 21, 11, '#26262f'); g.rect(10, 8, 13, 10, '#33333f'); g.rect(10, 11, 21, 11, '#1c1c24') // skull-cap
+    g.rect(15, 4, 16, 5, GOLD) // button
+    g.line(16, 5, 26, 6, GOLD); g.line(26, 6, 26, 13, GOLD) // cord
+    g.rect(25, 13, 27, 17, GOLD); g.rect(25, 14, 25, 17, '#fff3b0'); g.rect(27, 15, 27, 17, '#c99a0a') // tassel
+  },
+  // Knight helmet: lit steel dome, cheek guards, a nasal bar down the face and a red plume streaming back.
+  helmet: (g) => {
+    g.rect(9, 6, 22, 12, '#aab4c3'); g.set(9, 6, null); g.set(22, 6, null); g.set(10, 5, null)
+    g.rect(10, 6, 12, 11, '#e8edf5'); g.rect(10, 6, 11, 7, '#ffffff') // highlight
+    g.rect(19, 7, 22, 12, '#7b8697'); g.rect(21, 8, 22, 12, '#5d6778') // shade
+    g.rect(15, 5, 16, 12, '#cfd6e0') // ridge
+    g.rect(8, 11, 23, 12, '#7b8697'); g.rect(8, 11, 23, 11, '#c5ccd8') // brow band
+    g.rect(8, 13, 9, 16, '#8a95a6'); g.rect(22, 13, 23, 16, '#6b7585') // cheek guards (short, so the eyes stay visible)
+    g.rect(15, 13, 16, 14, '#aab4c3'); g.rect(16, 13, 16, 14, '#8a95a6') // nasal bar
+    for (const x of [10, 14, 17, 21]) g.set(x, 12, '#ffffff') // rivets
+    g.rect(15, 2, 17, 4, '#d33a3a'); g.line(17, 3, 24, 5, '#d33a3a'); g.line(17, 4, 25, 8, '#a82424'); g.set(15, 2, '#f06a6a'); g.set(16, 3, '#f06a6a') // plume
+  },
+  // Top hat: glossy black silk with a red band, a gold buckle and a wide curled brim.
+  top: (g) => {
+    g.rect(10, 2, 21, 9, '#23232e'); g.rect(10, 2, 21, 2, '#3a3a4d') // crown and its flat top
+    g.rect(11, 3, 12, 8, '#4a4a60'); g.set(11, 3, '#7a7a96') // shine
+    g.rect(19, 3, 21, 9, '#15151c') // shade
+    g.rect(10, 7, 21, 8, '#b3262c'); g.rect(10, 7, 21, 7, '#e0444a') // band
+    g.rect(15, 7, 17, 8, GOLD); g.rect(16, 7, 16, 8, '#8a6a0a') // buckle
+    g.rect(5, 10, 26, 11, '#15151c'); g.rect(6, 10, 25, 10, '#2a2a38'); g.set(5, 10, null); g.set(26, 10, null) // brim
+  },
   santa: (g) => { g.rect(9, 11, 22, 12, '#f4f4f8'); g.rect(10, 8, 21, 10, '#d33a3a'); g.rect(12, 6, 20, 7, '#d33a3a'); g.rect(15, 4, 21, 5, '#d33a3a'); g.rect(19, 3, 23, 4, '#d33a3a'); g.rect(23, 4, 25, 6, '#f4f4f8') },
   flower: (g) => {
     g.rect(9, 9, 22, 10, '#4ea35a')
@@ -199,6 +235,32 @@ const HATS: Record<string, (g: Grid) => void> = {
   },
   straw: (g) => { g.rect(5, 10, 26, 11, '#e9c46a'); g.rect(10, 5, 21, 9, '#f4d78a'); g.rect(10, 8, 21, 8, '#c2410c'); g.rect(5, 11, 26, 11, '#c9a24d') },
   pumpkin: (g) => { g.rect(9, 6, 22, 12, '#e8731a'); g.set(9, 6, null); g.set(22, 6, null); g.rect(13, 6, 13, 12, '#b8550f'); g.rect(18, 6, 18, 12, '#b8550f'); g.rect(15, 3, 16, 5, '#3f8f3a'); g.rect(12, 9, 13, 10, '#ffd23f'); g.rect(18, 9, 19, 10, '#ffd23f') },
+  // Wizard hat: a tall, bent star-spangled cone with a gold band.
+  wizard: (g) => {
+    const row = (y: number, a: number, b: number) => g.rect(a, y, b, y, '#5b3aa8')
+    row(10, 9, 22); row(9, 10, 21); row(8, 11, 20); row(7, 12, 19); row(6, 13, 18); row(5, 14, 19); row(4, 15, 20); row(3, 17, 21); row(2, 19, 22)
+    g.rect(11, 8, 13, 9, '#7a56d6'); g.rect(13, 5, 14, 6, '#7a56d6'); g.rect(19, 7, 21, 10, '#432a85'); g.rect(18, 4, 19, 6, '#432a85')
+    g.rect(4, 11, 27, 12, '#432a85'); g.rect(4, 11, 27, 11, '#5b3aa8'); g.set(4, 11, null); g.set(27, 11, null) // brim
+    g.rect(10, 9, 21, 9, GOLD); g.rect(10, 9, 12, 9, '#fff3b0')
+    for (const [x, y] of [[14, 7], [17, 6], [12, 4]] as const) { g.set(x, y, '#ffe9a3'); g.set(x - 1, y, '#ffe9a3'); g.set(x + 1, y, '#ffe9a3'); g.set(x, y - 1, '#ffe9a3'); g.set(x, y + 1, '#ffe9a3') }
+  },
+  // Viking helm: a riveted iron cap with two curved bone horns and a nasal bar.
+  viking: (g) => {
+    g.rect(9, 6, 22, 11, '#aab4c3'); g.set(9, 6, null); g.set(22, 6, null)
+    g.rect(10, 6, 12, 10, '#d8dfea'); g.rect(19, 7, 22, 11, '#7b8697')
+    g.rect(9, 10, 22, 11, '#6b4423'); g.rect(9, 10, 22, 10, '#8a5a2b') // leather band
+    for (const x of [11, 15, 16, 20]) g.set(x, 10, '#e0e0e0')
+    g.rect(15, 11, 16, 15, '#8a95a6') // nasal bar
+    g.rect(5, 8, 8, 9, '#f1e6c8'); g.rect(4, 5, 6, 7, '#f1e6c8'); g.rect(3, 2, 4, 4, '#f1e6c8'); g.rect(5, 8, 5, 9, '#fffbe6') // left horn
+    g.rect(23, 8, 26, 9, '#f1e6c8'); g.rect(25, 5, 27, 7, '#f1e6c8'); g.rect(27, 2, 28, 4, '#f1e6c8'); g.rect(26, 8, 26, 9, '#cdbf9a'); g.rect(27, 5, 27, 7, '#cdbf9a')
+  },
+  // Pirate tricorn: black, swept-up on both sides, gold trim and a skull.
+  pirate: (g) => {
+    g.rect(9, 4, 22, 9, '#23232e'); g.set(9, 4, null); g.set(22, 4, null); g.rect(10, 4, 12, 8, '#3a3a4d')
+    g.rect(4, 8, 27, 10, '#15151c'); g.rect(4, 7, 8, 8, '#15151c'); g.rect(23, 7, 27, 8, '#15151c'); g.set(4, 7, null); g.set(27, 7, null)
+    g.rect(5, 10, 26, 10, GOLD); g.rect(5, 10, 8, 10, '#fff3b0')
+    g.rect(14, 5, 17, 7, '#f4f4f8'); g.set(14, 6, '#15151c'); g.set(17, 6, '#15151c'); g.rect(15, 8, 16, 8, '#f4f4f8'); g.set(15, 7, '#cfd3dc')
+  },
   crown: (g) => {
     g.rect(10, 6, 21, 9, GOLD); for (const x of [10, 15, 16, 21]) g.rect(x, 3, x, 5, GOLD); g.rect(10, 4, 10, 5, GOLD); g.rect(21, 4, 21, 5, GOLD)
     g.rect(10, 9, 21, 9, '#c99a0a'); g.set(12, 7, '#e5484d'); g.set(15, 7, '#4cc9f0'); g.set(16, 7, '#4cc9f0'); g.set(19, 7, '#3ddc84'); g.set(11, 6, '#fff3b0')
@@ -274,4 +336,20 @@ export function heroPixels(equipped: Record<Category, string>, stance: string = 
 
   shine(main, equipped, stanceOf(stance))
   return { w: main.w, h: main.h, rects: toRects(main) }
+}
+
+/** One piece of gear drawn on its own (cropped, with a 1px margin), for the shop. Same drawings as on the hero, so what you buy is what you see. */
+export function itemIcon(category: Category, key: string, swatch?: string): { w: number; h: number; rects: PixelRect[] } {
+  const g = new Grid()
+  if (category === 'weapon') { const w = new Grid(); (WEAPONS[key] ?? WEAPONS.wooden)(w); w.outline(); g.paste(w) }
+  else if (category === 'shield') g.paste(shield(key, swatch ?? '#a97c50'))
+  else if (category === 'armor') g.paste(body(key, swatch ?? '#7c8aa5'))
+  else if (key === 'none') g.paste(head(DEFAULT_FACE))
+  else { const h = new Grid(); (HATS[key] ?? HATS.none)(h); h.outline(); g.paste(h) }
+  let x0 = g.w, y0 = g.h, x1 = -1, y1 = -1
+  for (let y = 0; y < g.h; y++) for (let x = 0; x < g.w; x++) if (g.px[y][x]) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y) }
+  if (x1 < 0) return { w: 1, h: 1, rects: [] }
+  const c = new Grid(x1 - x0 + 3, y1 - y0 + 3, 0)
+  for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) c.px[y - y0 + 1][x - x0 + 1] = g.px[y][x]
+  return { w: c.w, h: c.h, rects: toRects(c) }
 }

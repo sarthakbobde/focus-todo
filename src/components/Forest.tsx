@@ -1,4 +1,5 @@
 import { useCallback, useState } from 'react'
+import { HIDDEN_UNTIL_EARNED } from '../game/achievements'
 import { prettyDay, progressText } from '../game/format'
 import { useGame } from '../game/useGame'
 import { Forest3D } from './Forest3D'
@@ -10,7 +11,8 @@ import { Shop } from './Shop'
 
 export function Forest() {
   const g = useGame()
-  const { level, xp, streak, achievements, forest, forestStats: fs } = g
+  const { level, xp, streak, forest, forestStats: fs } = g
+  const achievements = g.achievements.filter((a) => a.earned || !HIDDEN_UNTIL_EARNED.has(a.id)) // a surprise, never a reminder of a break
   const earned = achievements.filter((a) => a.earned).length
   const sorted = [...achievements].sort((a, b) => +b.earned - +a.earned || b.value / b.target - a.value / a.target)
   const frozenThisWeek = streak.frozenDays.at(-1)
