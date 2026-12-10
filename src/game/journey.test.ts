@@ -32,3 +32,22 @@ describe('the long road', () => {
     expect(newlyReached(ROAD_LENGTH - 10, ROAD_LENGTH + 70).map((l) => l.id)).toEqual(['gate', 'village', 'woods'])
   })
 })
+
+import { journeyGold, relicsFound } from './journey'
+describe('journeyGold', () => {
+  it('pays each landmark bounty once per lap, nothing at home', () => {
+    expect(journeyGold(0)).toBe(0)
+    expect(journeyGold(59)).toBe(0)
+    expect(journeyGold(60)).toBe(100)
+    expect(journeyGold(615)).toBe(100 + 200 + 300 + 400)
+    expect(journeyGold(5000)).toBe(8450)
+    expect(journeyGold(5060)).toBe(8450 + 100)
+  })
+  it('relics: one per landmark, kept forever, never doubled on lap 2', () => {
+    expect(relicsFound(59).found).toEqual([])
+    expect(relicsFound(60).bonus).toEqual({ strength: 0, focus: 1, resolve: 0 })
+    const all = relicsFound(5000), again = relicsFound(12000)
+    expect(all.found).toHaveLength(10); expect(again.bonus).toEqual(all.bonus)
+    expect(all.bonus).toEqual({ strength: 17, focus: 15, resolve: 15 })
+  })
+})

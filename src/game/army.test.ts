@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { serialize, useStore } from '../store'
 import type { Session, Unlock } from '../types'
 import { addDays } from '../time'
@@ -8,6 +8,11 @@ import { battleReport } from './battle'
 import { CATALOG, itemFor, spendableGold, spentGold, spentXp } from './unlocks'
 import { UNITS, maxPower, unitPixels } from './units'
 import { gameFor } from './useGame'
+import { journeyGold } from './journey'
+// These tests are about spending rules; the Long Road's landmark rewards are tested in journey.test.ts.
+vi.mock('./journey', async (orig) => ({ ...(await orig<typeof import('./journey')>()), journeyGold: () => 0, journeyXp: () => 0, relicsFound: () => ({ found: [], bonus: { strength: 0, focus: 0, resolve: 0 } }) }))
+
+const ROAD = journeyGold(200) // 0 here: the road's payout is switched off below (tested in journey.test.ts)
 
 const MIN = 60_000, DAY = 86_400_000
 const s = () => useStore.getState()
@@ -73,15 +78,15 @@ describe('recruiting', () => {
     expect(nextRecruit('squire', [])?.id).toBe('army-squire-1'); expect(nextRecruit('squire', Array.from({ length: 4 }, (_, i) => u(`army-squire-${i + 1}`)))).toBeNull()
   })
   it('costs gold, refuses when short, and records one purchase to sync', () => {
-    give(3) // 75 gold: a squire is 100
+    give(2) // 50 gold (and not yet at the first landmark): a squire is 100
     expect(s().buyUnlock('army-squire-1')).toBe(false); expect(s().unlocks).toHaveLength(0)
-    give(8) // 200 gold
-    expect(s().buyUnlock('army-squire-1')).toBe(true); expect(gold()).toBe(100)
+    give(8) // 200 gold + ROAD
+    expect(s().buyUnlock('army-squire-1')).toBe(true); expect(gold()).toBe(100 + ROAD)
     expect(s().dirty['unlock:army-squire-1']).toBe(true)
     expect(serialize(s(), 'unlock:army-squire-1')).toMatchObject({ kind: 'unlock', id: 'army-squire-1', data: { cost: 100 } })
     expect(s().buyUnlock('army-squire-1')).toBe(false) // already recruited
     expect(s().buyUnlock('army-squire-3')).toBe(false) // out of order
-    expect(s().buyUnlock('army-squire-2')).toBe(true); expect(gold()).toBe(0)
+    expect(s().buyUnlock('army-squire-2')).toBe(true); expect(gold()).toBe(ROAD)
   })
   it('never spends XP or changes the level', () => {
     give(8); const before = gameFor(s())
@@ -92,7 +97,7 @@ describe('recruiting', () => {
     give(8); const sessions = s().sessions // 200 gold
     s().buyUnlock('army-squire-1'); const a = serialize(s(), 'unlock:army-squire-1')!
     s().resetData(); useStore.setState({ sessions }); s().buyUnlock('army-squire-1'); s().applyRemote([a], 1)
-    expect(s().unlocks).toHaveLength(1); expect(gold()).toBe(100)
+    expect(s().unlocks).toHaveLength(1); expect(gold()).toBe(100 + ROAD)
     s().resetData(); useStore.setState({ sessions }); s().buyUnlock('army-archer-1') // 160
     s().applyRemote([a], 2) // plus the squire (100) = 260 > 200 gold
     expect(s().unlocks).toHaveLength(2); expect(gold()).toBe(0)

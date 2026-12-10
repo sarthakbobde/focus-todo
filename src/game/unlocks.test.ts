@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { alarmNotes } from '../sound'
 import { migrate, serialize, useStore } from '../store'
 import type { Session, Unlock } from '../types'
@@ -6,6 +6,8 @@ import { forestByDay, growthEmoji, treeFor } from './forest'
 import { TREE_SETS, treeGlyph } from './trees'
 import { CATALOG, CATEGORIES, DEFAULT_KEY, effectiveKey, emojiFor, equippedKeys, isOwned, itemFor, spendableXp, spentXp } from './unlocks'
 import { gameFor } from './useGame'
+// These tests are about spending rules; the Long Road's landmark rewards are tested in journey.test.ts.
+vi.mock('./journey', async (orig) => ({ ...(await orig<typeof import('./journey')>()), journeyGold: () => 0, journeyXp: () => 0, relicsFound: () => ({ found: [], bonus: { strength: 0, focus: 0, resolve: 0 } }) }))
 
 const MIN = 60_000, DAY = 86_400_000
 const s = () => useStore.getState()
