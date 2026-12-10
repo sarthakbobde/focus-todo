@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, type MouseEvent } from 'react'
 import { heroPixels, itemIcon, stanceOf } from '../game/pixelHero'
 import { slotItem } from '../game/hero'
 import { CATALOG, GEAR_CATEGORIES, balanceFor, inSeason, isOwned, type Category, type Item } from '../game/unlocks'
@@ -37,6 +37,12 @@ function ItemIcon({ item }: { item: Item }) {
   )
 }
 
+const HERO_LINES = [
+  'Ready when you are! ⚔️', 'One more session? I believe in you.', 'Hey! That tickles. 😄', 'Every tree in our forest was one session.',
+  'The slime fears your focus.', 'Small steps beat no steps.', 'Let\'s make today legendary.', 'Phones down, swords up!',
+  'You showed up. That\'s the hard part.', 'Twenty-five minutes. We can do this.', 'I\'ve been practising my sword moves!', 'Psst… there might be treasure today. 🎁',
+]
+
 const bonusText = (i: Item) => Object.entries(i.bonus ?? {}).filter(([, v]) => v).map(([k, v]) => `+${v} ${k[0].toUpperCase()}${k.slice(1)}`).join(', ')
 
 export function Hero() {
@@ -50,6 +56,17 @@ export function Hero() {
   const stance = useStore((s) => s.settings.stance), face = useStore((s) => s.settings.face)
   const [tab, setTab] = useState<Category>('weapon')
   const [msg, setMsg] = useState('')
+  // Poke your hero: a hop and a line of encouragement. Poke a lot, quickly, and they spin.
+  const [poke, setPoke] = useState<{ n: number; line: string; spin: boolean } | null>(null)
+  const pokes = useRef<number[]>([])
+  const onPoke = (e: MouseEvent) => {
+    if (!(e.target as Element).closest('.hero-avatar')) return
+    const now = Date.now(); pokes.current = [...pokes.current.filter((t) => now - t < 2500), now]
+    const spin = pokes.current.length >= 6
+    if (spin) pokes.current = []
+    setPoke((p) => ({ n: (p?.n ?? 0) + 1, spin, line: spin ? 'Whoa, I\'m dizzy! 😵‍💫' : HERO_LINES[((p?.n ?? -1) + 1) % HERO_LINES.length] }))
+  }
+  useEffect(() => { if (!poke) return; const t = window.setTimeout(() => setPoke(null), 2600); return () => window.clearTimeout(t) }, [poke])
   const balances = { xp: g.spendable, gold: g.gold.spendable }
 
   const buy = (item: Item) => {
@@ -71,7 +88,8 @@ export function Hero() {
       )}
       <div className="hero-top">
         <div className="hero-stage">
-          <div className={`hero-figure view-${view}`} data-view={view}>
+          <div className={`hero-figure view-${view} ${poke ? (poke.spin ? 'poked spin' : 'poked') : ''}`} data-view={view} onClick={onPoke} key={poke?.n ?? 0}>
+            {poke && <span className="hero-bubble" role="status" data-testid="hero-bubble">{poke.line}</span>}
             {view !== 'pet' && <HeroAvatar equipped={g.equipped} stance={stance} face={face} />}
             <HeroLookButton hasCompanion={hasCompanion} />
             {view !== 'hero' && hasCompanion && (

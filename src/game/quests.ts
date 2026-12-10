@@ -5,6 +5,7 @@ import { addDays, dayKey, isoWeekKey, seasonOf, weekStart } from '../time'
 import type { Goal } from '../types'
 import { QUESTS, STATS } from './balance'
 import { dayNumber } from './enemies'
+import { chestReport } from './chest'
 import { analyzeSessions, computeXp, type XpBreakdown } from './xp'
 import { rewardedTasks } from './taskSeries'
 
@@ -90,7 +91,7 @@ export function weekResult(map: Map<string, DayFacts>, day: string): WeekResult 
 }
 
 // ---- everything together -------------------------------------------------------------------------------------------------------
-export interface Progress extends XpBreakdown { questXp: number; questGold: number; questsDone: number; perfectDays: number; weeklyXp: number; weeklyGold: number; weeklyDone: number }
+export interface Progress extends XpBreakdown { questXp: number; questGold: number; questsDone: number; perfectDays: number; weeklyXp: number; weeklyGold: number; weeklyDone: number; chestGold: number }
 
 export interface QuestReport {
   today: QuestState[]; todayDone: number
@@ -130,5 +131,5 @@ export function computeProgress(data: Data, tz: string, goal: Goal | undefined, 
   const base = computeXp(data, tz, goal, today), report = questReport(data, tz, today, map)
   const weeklyXp = report.totals.weeklyDone * QUESTS.weeklyReward.xp, weeklyGold = report.totals.weeklyDone * QUESTS.weeklyReward.gold
   const questXp = report.totals.xp - weeklyXp, questGold = report.totals.gold - weeklyGold
-  return { ...base, total: base.total + report.totals.xp, questXp, questGold, questsDone: report.totals.questsDone, perfectDays: report.totals.perfectDays, weeklyXp, weeklyGold, weeklyDone: report.totals.weeklyDone, report }
+  return { ...base, total: base.total + report.totals.xp, questXp, questGold, chestGold: chestReport(data.sessions, tz, today).gold, questsDone: report.totals.questsDone, perfectDays: report.totals.perfectDays, weeklyXp, weeklyGold, weeklyDone: report.totals.weeklyDone, report }
 }

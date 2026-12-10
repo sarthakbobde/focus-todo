@@ -8,9 +8,9 @@ import type { XpBreakdown } from './xp'
 export interface Stats { strength: number; focus: number; resolve: number }
 export const GEAR_SLOTS = ['weapon', 'shield', 'armor', 'costume'] as const
 
-/** Gold earned so far: plain focus minutes, finished tasks, goal days, and the loot from battles you won. */
-export const goldEarned = (xp: Pick<XpBreakdown, 'focusMinutes' | 'tasksDone' | 'goalDays'> & { questGold?: number; weeklyGold?: number }, battleLoot = 0) =>
-  Math.floor(xp.focusMinutes * GOLD.perMinute + xp.tasksDone * GOLD.taskDone + xp.goalDays * GOLD.goalDay) + (xp.questGold ?? 0) + (xp.weeklyGold ?? 0) + battleLoot
+/** Gold earned so far: plain focus minutes, finished tasks, goal days, quests, treasure chests, and the loot from battles you won. */
+export const goldEarned = (xp: Pick<XpBreakdown, 'focusMinutes' | 'tasksDone' | 'goalDays'> & { questGold?: number; weeklyGold?: number; chestGold?: number }, battleLoot = 0) =>
+  Math.floor(xp.focusMinutes * GOLD.perMinute + xp.tasksDone * GOLD.taskDone + xp.goalDays * GOLD.goalDay) + (xp.questGold ?? 0) + (xp.weeklyGold ?? 0) + (xp.chestGold ?? 0) + battleLoot
 
 const completed = (s: Session) => !s.deleted && (s.status ?? 'completed') === 'completed'
 

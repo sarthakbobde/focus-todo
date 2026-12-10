@@ -16,7 +16,7 @@ export type DropKind = 'egg' | 'potion' | 'food'
 export interface Drop { id: string; kind: DropKind; what: string; at: number; day: string }
 
 // A small, stable string hash (FNV-1a with a final mix) mapped to [0, 1).
-function roll(s: string): number {
+export function roll(s: string): number {
   let x = 2166136261
   for (let i = 0; i < s.length; i++) { x ^= s.charCodeAt(i); x = Math.imul(x, 16777619) }
   x ^= x >>> 15; x = Math.imul(x, 2246822519); x ^= x >>> 13

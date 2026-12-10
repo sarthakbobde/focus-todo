@@ -1,3 +1,4 @@
+import { TreasureChest } from './TreasureChest'
 import { Army } from './Army'
 import { BattlePanel } from './Battle'
 import { Hero } from './Hero'
@@ -11,7 +12,7 @@ export function HeroTab() {
     <section className="forest-page hero-page">
       <div className="forest-cols">
         <div className="fcol"><Quests /><BattlePanel /><Hero /></div>
-        <div className="fcol"><Army /><Pets /></div>
+        <div className="fcol"><TreasureChest /><Army /><Pets /></div>
       </div>
     </section>
   )

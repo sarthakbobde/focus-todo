@@ -4,6 +4,7 @@ import type { Item } from './unlocks'
 const g = (category: Item['category'], key: string, name: string, description: string, cost: number, emoji: string, extra: Partial<Item> = {}): Item =>
   ({ id: `${category}-${key}`, category, key, name, description, cost, emoji, currency: 'gold', ...extra })
 
+// Keys are permanent (purchases point at them): 'cap' and 'grad' were the scholar and graduate caps, now the ranger hood and musketeer hat.
 // cost 0 = the starter piece, owned from the start
 export const GEAR: Item[] = [
   g('weapon', 'wooden', 'Wooden sword', 'Every hero starts somewhere.', 0, '🗡️'),
@@ -26,8 +27,8 @@ export const GEAR: Item[] = [
   g('armor', 'dragon', 'Dragon armor', 'Scales that turn any blade.', 1600, '🐉', { swatch: '#c2410c', bonus: { resolve: 8, strength: 3 } }),
 
   g('costume', 'none', 'Bare head', 'No hat, no problem.', 0, '🙂'),
-  g('costume', 'cap', 'Scholar cap', 'Ready to study.', 100, '🧢', { bonus: { focus: 1 } }),
-  g('costume', 'grad', 'Graduate cap', 'Knowledge is power.', 200, '🎓', { bonus: { focus: 2 } }),
+  g('costume', 'cap', 'Ranger hood', 'Quiet, patient, always on target.', 100, '🏹', { bonus: { focus: 1 } }),
+  g('costume', 'grad', 'Musketeer hat', 'All for one, one task at a time.', 200, '🪶', { bonus: { focus: 2 } }),
   g('costume', 'helmet', 'Knight helmet', 'Keeps distractions out.', 300, '🪖', { bonus: { resolve: 1 } }),
   g('costume', 'top', 'Top hat', 'Very distinguished.', 150, '🎩'),
   g('costume', 'pirate', 'Pirate hat', 'Sails through deadlines.', 350, '🏴‍☠️', { bonus: { strength: 2 } }),

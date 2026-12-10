@@ -2,7 +2,9 @@ import { nextGoal } from '../game/achievements'
 import { encourage } from '../game/format'
 import { useGame } from '../game/useGame'
 import { useStore } from '../store'
+import { useEffect, useState } from 'react'
 import { QuestMini } from './Quests'
+import { chestOpenedOn } from './TreasureChest'
 
 // Fills the column under the timer with something useful: today at a glance, and the next thing to aim for.
 export function TodayCard() {
@@ -13,12 +15,19 @@ export function TodayCard() {
   const minutes = grown.reduce((a, t) => a + t.minutes, 0)
   const value = goal?.metric === 'minutes' ? minutes : grown.length
   const pct = goal && goal.target > 0 ? Math.min(100, (value / goal.target) * 100) : null
+  const chest = g.chest.today
+  const [openedOn, setOpenedOn] = useState(chestOpenedOn)
+  useEffect(() => { const f = () => setOpenedOn(chestOpenedOn()); window.addEventListener('chest-opened', f); return () => window.removeEventListener('chest-opened', f) }, [])
   const next = nextGoal(g.achievements) // the one you are furthest along, never one that can't be aimed at
 
   return (
     <div className="panel today-card">
       <h3>Today</h3>
-      <div className="today-line"><b>{grown.length}</b> session{grown.length === 1 ? '' : 's'} · <b>{minutes}</b> min focused</div>
+      <div className="today-line"><b>{grown.length}</b> session{grown.length === 1 ? '' : 's'} · <b>{minutes}</b> min focused
+        {chest.earned
+          ? openedOn !== chest.day && <> · <span className="chest-ready-chip" data-testid="chest-chip" title="Open it on the Hero tab">🎁 Treasure chest ready! Open it on the Hero tab</span></>
+          : <> · <span className="hint" data-testid="chest-chip" title={`${chest.left} more session${chest.left === 1 ? '' : 's'} unlock${chest.left === 1 ? 's' : ''} today's treasure chest`}>🎁 {chest.left} more session{chest.left === 1 ? '' : 's'} to today's chest</span></>}
+      </div>
       {pct !== null && goal && (
         <>
           <div className="meter" role="progressbar" aria-label="Daily goal" aria-valuenow={Math.round(pct)} aria-valuemin={0} aria-valuemax={100}><div style={{ width: `${pct}%` }} /></div>
