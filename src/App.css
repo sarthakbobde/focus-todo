@@ -763,8 +763,27 @@ html[data-theme='dark'] .forest3d-canvas { background: #0b1026; }
 .enc-foe.flee { opacity: 0; transform: translateX(200px); transition-duration: .8s; }
 .enc-foe.hit { filter: brightness(2.2); } .enc-foe.faint { transform: translateY(80px); opacity: 0; transition-duration: .8s; }
 .enc-hero { position: absolute; left: 36px; bottom: 0; transform: scaleX(1); }
-.enc-mine { position: absolute; left: 40px; bottom: 10px; transform: scaleX(-1); transition: transform .2s; }
-.enc-mine.lunge { transform: scaleX(-1) translateX(-24px); }
+.enc-mine { position: absolute; left: 70px; bottom: 6px; transition: transform .2s, filter .2s; z-index: 1; }
+.enc-mine.lunge { transform: translate(30px, -14px); }
+.enc-mine.hit { filter: brightness(2.2); animation: shake .3s; } .enc-mine.tired { filter: grayscale(.8) brightness(.8); transform: translateY(10px); }
+.enc-mine.sendout { animation: sendout .7s ease-out both; }
+@keyframes sendout { from { transform: scale(.1) translate(60px, -60px); opacity: 0; filter: brightness(4); } to { transform: none; opacity: 1; filter: none; } }
+@keyframes shake { 25% { translate: -4px 0 } 75% { translate: 4px 0 } }
+.enc-foe svg { transform: scaleX(-1); } /* critters are drawn facing right: the wild one faces you */
+.enc-foe.lunge { transform: translate(-30px, 14px); } .enc-foe.hit { animation: shake .3s; }
+.enc-hero.behind { left: 6px; bottom: 2px; opacity: .95; }
+.hpbar.mid i { background: #f2c230; } .hpbar.low i { background: #e5484d; }
+.enc-actions.moves { margin-bottom: 6px; }
+.enc-actions button.typed { border-color: var(--mt); box-shadow: inset 4px 0 0 var(--mt); }
+.enc-tip { margin: 8px 0 0; font-family: system-ui, sans-serif; }
+.starter-pick { display: grid; gap: 10px; justify-items: center; text-align: center; padding: 8px 0; grid-column: 1 / -1; }
+.starter-pick h4 { margin: 0; font-size: 18px; }
+.starter-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; width: 100%; }
+.starter { display: grid; justify-items: center; gap: 4px; padding: 10px 6px; border-radius: 12px; border: 2px solid var(--border); background: var(--surface); color: var(--text); cursor: pointer; min-width: 0; }
+.starter:hover { border-color: var(--tc); transform: translateY(-2px); }
+.starter.on { border-color: var(--tc); box-shadow: 0 0 0 3px color-mix(in srgb, var(--tc) 35%, transparent); }
+.starter small { color: var(--muted); font-size: 11px; line-height: 1.3; }
+@media (max-width: 520px) { .starter-row { grid-template-columns: minmax(0, 1fr); } .starter { grid-template-columns: auto 1fr; justify-items: start; text-align: left; } .starter svg { grid-row: span 3; } }
 .enc-foe-info, .enc-my-info { position: absolute; padding: 6px 10px; background: #f8f8f0; border: 3px solid #2a2438; border-radius: 10px 4px 10px 4px; font-size: 13px; display: grid; gap: 3px; min-width: 150px; z-index: 2; }
 .enc-foe-info { left: 14px; top: 14px; } .enc-my-info { right: 14px; bottom: 14px; }
 .enc-foe-info b, .enc-my-info b { letter-spacing: .04em; }
@@ -798,7 +817,18 @@ html[data-theme='dark'] .forest3d-canvas { background: #0b1026; }
 @keyframes evo-a { 0% { opacity: 1 } 50% { opacity: 0 } } @keyframes evo-b { 0% { opacity: 0 } 50% { opacity: 1 } }
 @keyframes evo-glow { from { filter: brightness(1) } 80% { filter: brightness(0) invert(1) } }
 @keyframes burst-in { from { transform: scale(1.4); filter: brightness(3) } }
-@media (max-width: 520px) { .enc-field { height: 230px } .enc-foe { right: 20px } .enc-pad.foe { right: 6px } .enc-hero { left: 6px; width: 96px } .enc-actions { grid-template-columns: minmax(0, 1fr) } .enc-orb.flying { animation-name: orb-fly-s } }
+@media (max-width: 520px) { .enc-field { height: 230px } .enc-foe { right: 20px } .enc-pad.foe { right: 6px } .enc-hero { left: 6px; width: 96px } .enc-hero.behind { width: 64px } .enc-mine { left: 40px } .enc-mine svg { width: 104px; height: auto } .enc-actions.moves { grid-template-columns: repeat(2, minmax(0, 1fr)) } .enc-actions.moves small { display: none } .enc-actions { grid-template-columns: minmax(0, 1fr) } .enc-orb.flying { animation-name: orb-fly-s } }
 @keyframes orb-fly-s { from { right: 260px; top: 200px } to { right: 120px; top: 100px; transform: rotate(720deg) } }
 @media (prefers-reduced-motion: reduce) { .grass-patch .rustle, .evo-stage.flash span, .shiny-burst { animation: none } }
 .follower { animation-delay: .15s; }
+
+/* your partner critter: on the Hero tab and fighting beside the hero in the arena */
+.partner-card { display: flex; align-items: center; gap: 10px; width: 100%; max-width: 320px; padding: 6px 12px 6px 6px; border-radius: 14px; border: 2px solid color-mix(in srgb, var(--tc) 55%, var(--border)); background: color-mix(in srgb, var(--tc) 10%, var(--surface)); color: var(--text); cursor: pointer; text-align: left; }
+.partner-art { position: relative; line-height: 0; animation: bob 1.8s ease-in-out infinite; }
+.partner-card.patted .partner-art { animation: cheer .5s ease-in-out 2; }
+.partner-hearts { position: absolute; top: -6px; right: -4px; font-size: 18px; line-height: 1; animation: float-up 1s ease-out forwards; }
+@keyframes float-up { to { transform: translateY(-22px); opacity: 0; } }
+.partner-text { display: grid; gap: 2px; min-width: 0; } .partner-text small { color: var(--muted); }
+.arena-partner { position: absolute; left: 12%; bottom: 9%; width: 18cqw; z-index: 13; line-height: 0; animation: bob 1.3s ease-in-out infinite; --reach: 30cqw; }
+.arena-partner svg { width: 100%; height: auto; display: block; filter: drop-shadow(0 1px 0 #0003); }
+.arena-partner.lunge { animation: lunge .6s ease-out .12s; } .arena-partner.cheer { animation: cheer .7s ease-in-out infinite; }

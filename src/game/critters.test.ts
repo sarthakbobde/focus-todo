@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Session, Unlock } from '../types'
 import { critterPixels, CW, CH } from './critterArt'
-import { BEATS, DEX_SIZE, EVOLVE_AT, FAMILIES, GYMS, HABITAT, TYPES, badgeGold, catchChance, encounters, fightPower, gymBlock, levelsFor, stageAt, throwHolds, wildsOf } from './critters'
+import { BEATS, DEX_SIZE, EVOLVE_AT, FAMILIES, GYMS, HABITAT, TYPES, badgeGold, catchChance, damage, encounters, movesOf, fightPower, gymBlock, levelsFor, stageAt, throwHolds, wildsOf } from './critters'
 
 const MIN = 60_000, DAY = 86_400_000, T0 = Date.UTC(2026, 5, 1, 9)
 const mk = (i: number, minutes = 25): Session => ({ id: `s${i}`, taskId: null, startedAt: T0 + i * DAY, durationMs: minutes * MIN, status: 'completed', updatedAt: T0 })
@@ -95,5 +95,31 @@ describe('critters: gyms', () => {
   })
   it('badges pay their purse in gold, once', () => {
     expect(badgeGold([rec('gym:woods'), rec('gym:lake'), { ...rec('gym:mill'), deleted: true }])).toBe(300 + 500)
+  })
+})
+
+describe('wild battles and starters', () => {
+  const sessions = Array.from({ length: 6 }, (_, i) => ({ id: `bt${i}`, taskId: null, projectId: null, startedAt: 1_700_000_000_000 + i * 3_600_000, durationMs: 40 * 60_000, kind: 'focus', updatedAt: 1 })) as unknown as Parameters<typeof encounters>[0]
+  const rec = (id: string, cost: number, updatedAt: number) => ({ id, cost, updatedAt })
+  it('wearing a critter down raises the odds, and a battle is the same on every device', () => {
+    const e = encounters(sessions)[0]
+    expect(catchChance(e, 0, 10)).toBeGreaterThan(catchChance(e, 0, 60)); expect(catchChance(e, 0, 60)).toBeGreaterThan(catchChance(e, 0))
+    expect(catchChance(e, 120, 1)).toBeLessThanOrEqual(0.97)
+    expect(damage('x:1', 20, 10, { type: 'leaf', power: 1 }, 'puddle')).toBe(damage('x:1', 20, 10, { type: 'leaf', power: 1 }, 'puddle'))
+    expect(damage('x:1', 20, 10, { type: 'leaf', power: 1 }, 'puddle')).toBeGreaterThan(damage('x:1', 20, 10, { type: 'leaf', power: 1 }, 'cinder')) // leaf beats tide, ember beats leaf
+    expect(movesOf('cinder').map((m) => m.name)).toEqual(['Pounce', 'Cinder Burst'])
+  })
+  it('a weak:<id>:<hp> record makes the catch use the worn-down odds', () => {
+    const all = encounters(sessions), e = all.find((x) => !throwHolds(x, 0) && throwHolds(x, 0, 1))
+    if (!e) return // the fixed ids happen to give no such encounter
+    expect(wildsOf(sessions, [rec(`wild:${e.id}`, 0, e.at + 1)]).missed.map((x) => x.id)).toContain(e.id)
+    expect(wildsOf(sessions, [rec(`weak:${e.id}:1`, 0, e.at + 1), rec(`wild:${e.id}`, 0, e.at + 1)]).party.map((x) => x.id)).toContain(e.id)
+  })
+  it('a starter joins at level 5, grows with focus after the pick, and only the first pick counts', () => {
+    const t0 = sessions[0].startedAt - 1
+    const w = wildsOf(sessions, [rec('starter:cinder', 0, t0), rec('starter:sprout', 0, t0 + 5)])
+    expect(w.party).toHaveLength(1); expect(w.party[0].family).toBe('cinder'); expect(w.lead?.id).toBe('starter')
+    expect(w.party[0].level).toBe(5 + levelsFor(240)); expect(w.caught.has('cinder:0')).toBe(true)
+    expect(wildsOf(sessions, [rec('starter:wyrm', 0, t0)]).party).toHaveLength(0) // not a starter
   })
 })

@@ -5,6 +5,8 @@ import type { Battle } from '../game/battle'
 import { onHit, type Channel } from '../game/hitFx'
 import { enemyPixels, hordeForDay } from '../game/enemies'
 import { heroPixels } from '../game/pixelHero'
+import { useLead } from '../game/useLead'
+import { CritterArt } from './Wilds'
 import { useGame } from '../game/useGame'
 import { useStore } from '../store'
 import { playSfx, sfxEnabled, setSfxEnabled } from '../sound'
@@ -54,6 +56,7 @@ export function Arena({ b, channel, dealt }: { b: Battle; channel: Channel; deal
   }, [channel])
 
   const hero = useMemo(() => heroPixels(equipped, strike ? 'attack' : 'ready', face), [equipped, strike, face])
+  const lead = useLead()
   const toggle = () => { const on = muted; setSfxEnabled(on); setMuted(!on); if (on) playSfx('hit') }
 
   return (
@@ -75,6 +78,11 @@ export function Arena({ b, channel, dealt }: { b: Battle; channel: Channel; deal
           {hero.rects.map((r, i) => <rect key={i} x={r.x} y={r.y} width={r.w} height={r.h} fill={r.fill} />)}
         </svg>
       </div>
+      {lead && (
+        <div key={`c${strike?.id ?? 0}`} className={`arena-partner ${strike ? 'lunge' : ''} ${won ? 'cheer' : ''}`} data-testid="arena-partner">
+          <CritterArt fam={lead.family} stage={lead.stage} shiny={lead.shiny} size={60} />
+        </div>
+      )}
       {strike?.sup && RANGED.has(strike.sup.type) && (
         <span key={`p${strike.id}`} className={`arena-proj ${strike.sup.type}`} aria-hidden="true"
           style={{ left: `${strike.sup.x + 5}%`, bottom: `${9 + strike.sup.row * 8 + 9}%`, '--dist': `${58 - strike.sup.x}cqw` } as React.CSSProperties} />

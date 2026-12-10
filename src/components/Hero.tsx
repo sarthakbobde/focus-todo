@@ -1,5 +1,8 @@
 import { useEffect, useMemo, useRef, useState, type MouseEvent } from 'react'
 import { heroPixels, itemIcon, stanceOf } from '../game/pixelHero'
+import { TYPES, critterName, family } from '../game/critters'
+import { useLead } from '../game/useLead'
+import { CritterArt } from './Wilds'
 import { slotItem } from '../game/hero'
 import { CATALOG, GEAR_CATEGORIES, balanceFor, inSeason, isOwned, type Category, type Item } from '../game/unlocks'
 import { SEASON_NAMES } from '../time'
@@ -44,6 +47,23 @@ const HERO_LINES = [
 ]
 
 const bonusText = (i: Item) => Object.entries(i.bonus ?? {}).filter(([, v]) => v).map(([k, v]) => `+${v} ${k[0].toUpperCase()}${k.slice(1)}`).join(', ')
+
+const PARTNER_LINES = ['*happy wiggle*', '*nuzzles your hand*', '*spins in a circle*', '*does a little hop*', '*purrs like a tiny engine*', '*proudly shows off*']
+/** Your lead critter, as a pet: tap it for hearts. It grows one level at a time with your focus minutes. */
+function PartnerCard() {
+  const lead = useLead(), [pats, setPats] = useState(0)
+  if (!lead) return null
+  const name = critterName(lead.family, lead.stage), t = TYPES[family(lead.family)!.type]
+  return (
+    <button type="button" className={`partner-card ${pats ? 'patted' : ''}`} key={pats} data-testid="partner" onClick={() => setPats((n) => n + 1)} title={`Pet ${name}`} style={{ ['--tc' as string]: t.color }}>
+      <span className="partner-art"><CritterArt fam={lead.family} stage={lead.stage} shiny={lead.shiny} size={84} />{pats > 0 && <span className="partner-hearts" aria-hidden="true">💗</span>}</span>
+      <span className="partner-text">
+        <b>{lead.shiny && '✨'}{name}</b> <small>Lv{lead.level} · {t.icon} {t.name}</small>
+        <small>{pats ? PARTNER_LINES[pats % PARTNER_LINES.length] : `Your partner. Next level in ${lead.nextLevelIn} focus min.`}</small>
+      </span>
+    </button>
+  )
+}
 
 export function Hero() {
   const g = useGame()
@@ -99,6 +119,7 @@ export function Hero() {
               </div>
             )}
           </div>
+          <PartnerCard />
         </div>
         <ul className="hero-stats" aria-label="Hero stats">
           {STAT_INFO.map((s) => {

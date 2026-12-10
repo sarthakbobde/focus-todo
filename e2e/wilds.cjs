@@ -38,7 +38,7 @@ const seed = ({ thrown, evoSeen }) => {
   const A = await open({ thrown: 0 })
   const patches = await A.locator('[data-testid=grass-patch]').count()
   assert.ok(patches >= 2 && patches <= 4, `patches ${patches}`); step(`the last three days of focus left ${patches} rustling patches in the tall grass`)
-  assert.match(await A.textContent('[data-testid=party]'), /No critters yet/); step('a new trainer has an empty party')
+  assert.equal(await A.locator('[data-testid=starter-pick]').count(), 1); step('a new trainer is offered a starter partner')
 
   // Open a patch: the handheld-style screen, the critter's name and level, then the orb menu with the odds
   await A.locator('[data-testid=grass-patch]').first().click()
@@ -113,9 +113,41 @@ const seed = ({ thrown, evoSeen }) => {
   assert.match(await B.textContent('[data-testid=gym-woods]'), /Badge ✓/); assert.equal(await gold(B), g0 + 300); step('beating Fern earns the Sprout Badge and her 300 gold purse')
   assert.doesNotMatch(await B.textContent('[data-testid=gym-lake]'), /Sprout Badge first/); step('the next gym opens up')
 
-  // ---- phone: the encounter screen fits
+  // ---- S: pick a starter, then it battles a wild critter for you before the throw
+  const S = await open({ thrown: 0 })
+  if (SHOT) await S.locator('[data-testid=starter-pick]').screenshot({ path: `${SHOT}/wilds-starter.png` })
+  await S.click('[data-testid=starter-cinder]'); await S.click('[data-testid=starter-confirm]')
+  await S.waitForSelector('[data-testid=critter]'); assert.match(await S.textContent('[data-testid=critter]'), /Cindrop.*Lv5.*★ Lead/s); step('picked Cindrop: it joins at Lv5 as lead')
+  await S.locator('[data-testid=grass-patch]').first().click(); await S.waitForSelector('[data-testid=move-1]')
+  assert.equal(await S.locator('[data-testid=my-critter]').count(), 1); step(`your partner is sent out: "${(await S.textContent('[data-testid=enc-text]')).replace('▼', '').trim()}"`)
+  const odds0 = num((await S.textContent('[data-testid=orb-focus]')).match(/(\d+)%/)[1])
+  let hp = 100, turns = 0
+  while (hp > 1 && turns < 12 && await S.isEnabled('[data-testid=move-0]')) {
+    await S.click(`[data-testid=move-${turns % 2}]`); turns++
+    await S.waitForFunction(() => !document.querySelector('[data-testid=move-0]') || document.querySelector('[data-testid=move-0]').closest('.enc-box') && document.querySelector('[data-testid=orb-focus]'), null, { timeout: 8000 })
+    await S.waitForSelector('[data-testid=orb-focus]', { timeout: 8000 })
+    const nhp = Number(await S.getAttribute('[data-testid=foe-hp]', 'data-hp')); assert.ok(nhp < hp, `hp ${hp} -> ${nhp}`); hp = nhp
+    if (turns === 2 && SHOT) await S.screenshot({ path: `${SHOT}/wilds-battle.png` })
+  }
+  const odds1 = num((await S.textContent('[data-testid=orb-focus]')).match(/(\d+)%/)[1])
+  assert.ok(odds1 > odds0, `odds ${odds0} -> ${odds1}`); step(`${turns} turns wore it down to ${hp}% HP; the free orb's odds rose ${odds0}% → ${odds1}%`)
+  await S.click('[data-testid=orb-focus]'); await S.waitForSelector('[data-testid=enc-done]', { timeout: 10000 })
+  step(`throw: "${(await S.textContent('[data-testid=enc-text]')).replace('▼', '').trim()}"`)
+  await S.waitForTimeout(400) // the store writes to IndexedDB (idb-keyval) asynchronously
+  const rec = await S.evaluate(() => new Promise((ok, bad) => { const r = indexedDB.open('keyval-store'); r.onerror = bad; r.onsuccess = () => { const q = r.result.transaction('keyval').objectStore('keyval').get('focus-todo-v1'); q.onsuccess = () => ok(JSON.parse(q.result).state.unlocks.map((u) => u.id).filter((id) => id.startsWith('weak:'))) } }))
+  assert.equal(rec.length, 1); assert.match(rec[0], new RegExp(`:${hp}$`)); step(`the worn-down HP is saved with the throw (${rec[0]}), so the result is the same on every device`)
+  await S.click('[data-testid=enc-done]')
+  await S.click('nav button:text("Hero")'); await S.waitForSelector('[data-testid=partner]')
+  assert.match(await S.textContent('[data-testid=partner]'), /Cindrop/); await S.click('[data-testid=partner]'); assert.match(await S.textContent('[data-testid=partner]'), /\*/); step('the partner shows on the Hero tab and reacts when petted')
+  if (SHOT) await S.locator('.hero-top').screenshot({ path: `${SHOT}/wilds-hero-partner.png` })
+  await S.goto(BASE)
+  await S.waitForSelector('[data-testid=arena-partner]'); step('the partner fights beside the hero in the arena')
+  if (SHOT) await S.locator('[data-testid=arena]').screenshot({ path: `${SHOT}/wilds-arena.png` })
+
+  // ---- phone: the battle screen fits
   const P = await open({ thrown: 0 }, { width: 390, height: 844 })
-  await P.locator('[data-testid=grass-patch]').first().click(); await P.waitForSelector('[data-testid=orb-focus]')
+  await P.click('[data-testid=starter-puddle]'); await P.click('[data-testid=starter-confirm]')
+  await P.locator('[data-testid=grass-patch]').first().click(); await P.waitForSelector('[data-testid=move-0]')
   const box = await P.locator('.encounter').boundingBox(); assert.ok(box.x >= 0 && box.x + box.width <= 390, JSON.stringify(box))
   assert.equal(await P.evaluate(() => document.documentElement.scrollWidth), 390); step('on a phone the encounter screen fits and nothing scrolls sideways')
   if (SHOT) await P.screenshot({ path: `${SHOT}/wilds-phone.png` })

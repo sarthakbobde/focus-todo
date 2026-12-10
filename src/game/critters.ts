@@ -6,6 +6,8 @@
 // holds are all a hash of the session id. The only things stored are your own actions, as unlock records:
 //   wild:<sessionId>   an orb thrown at that encounter; the cost says which orb (0 / 40 / 120 gold)
 //   lead:<sessionId>   the critter you made your lead (the newest record wins)
+//   weak:<sessionId>:<hp>  your lead wore the wild critter down to <hp>% before the throw (a weaker critter is easier to catch)
+//   starter:<family>   the partner you picked before your first catch (the first such record wins)
 //   gym:<gymId>        a gym you beat
 import { journeyAt, LANDMARKS } from './journey'
 import { roll } from './pets'
@@ -118,15 +120,44 @@ export function encounters(sessions: Session[]): Encounter[] {
 export const stageAt = (level: number) => (level >= EVOLVE_AT[1] ? 2 : level >= EVOLVE_AT[0] ? 1 : 0)
 export const critterName = (familyId: string, stage: number) => family(familyId)?.names[stage] ?? familyId
 
-/** The chance an orb holds. Longer focus sessions leave the critter drowsier (up to +40%). */
-export function catchChance(e: Pick<Encounter, 'family' | 'minutes' | 'shiny' | 'level'>, orbCost: number) {
+/** The chance an orb holds. Longer focus sessions leave the critter drowsier (up to +40%); wearing it down in a
+ *  battle first helps the most (down to 1% HP = 2.5x). */
+export function catchChance(e: Pick<Encounter, 'family' | 'minutes' | 'shiny' | 'level'>, orbCost: number, hp = 100) {
   const f = family(e.family); if (!f) return 0
   const focus = 1 + Math.min(0.4, Math.max(0, (e.minutes - 25) / 75)), levelPenalty = Math.max(0.6, 1 - Math.max(0, e.level - 20) * 0.01)
-  return Math.min(0.97, BASE_CATCH[f.rarity] * orbFor(orbCost).mult * focus * levelPenalty * (e.shiny ? 0.85 : 1))
+  const worn = 1 + 1.5 * (1 - Math.max(1, Math.min(100, hp)) / 100)
+  return Math.min(0.97, BASE_CATCH[f.rarity] * orbFor(orbCost).mult * focus * levelPenalty * (e.shiny ? 0.85 : 1) * worn)
 }
-export const throwHolds = (e: Encounter, orbCost: number) => roll(`catch:${e.id}`) < catchChance(e, orbCost)
+export const throwHolds = (e: Encounter, orbCost: number, hp = 100) => roll(`catch:${e.id}`) < catchChance(e, orbCost, hp)
 /** How many times the orb wobbles before the result (1-3; 3 wobbles and a click means caught). */
-export const wobbles = (e: Encounter, orbCost: number) => (throwHolds(e, orbCost) ? 3 : 1 + Math.floor(roll(`wobble:${e.id}`) * 2.99))
+export const wobbles = (e: Encounter, orbCost: number, hp = 100) => (throwHolds(e, orbCost, hp) ? 3 : 1 + Math.floor(roll(`wobble:${e.id}`) * 2.99))
+
+// ---- Wild battles: your lead fights first, then your hero throws. HP is a percentage (0-100).
+export interface Move { name: string; type: CType | null; power: number; blurb: string }
+const TYPE_MOVE: Record<CType, string> = {
+  leaf: 'Vine Snap', bug: 'Silk Dust', sky: 'Gust Dive', tide: 'Bubble Jet', stone: 'Boulder Roll', spark: 'Static Fang',
+  frost: 'Frost Nip', sand: 'Sand Lash', ember: 'Cinder Burst', magma: 'Lava Spit', shade: 'Moon Hex', drake: 'Aurora Breath',
+}
+export function movesOf(familyId: string): Move[] {
+  const t = family(familyId)?.type
+  return [{ name: 'Pounce', type: null, power: 0.6, blurb: 'A gentle hit: safe for wearing it down' }, ...(t ? [{ name: TYPE_MOVE[t], type: t, power: 1, blurb: `A strong ${TYPES[t].name} move` }] : [])]
+}
+export const typeMult = (atk: CType | null, defFamily: string) => {
+  const d = family(defFamily)?.type
+  return !atk || !d ? 1 : BEATS[atk].includes(d) ? 1.5 : BEATS[d].includes(atk) ? 0.67 : 1
+}
+/** HP% one move takes off, from the level gap, type and a fixed per-turn roll (same on every device). Your partner
+ *  hits harder (`base` 30) than a wild critter (15), which is still drowsy from your focus session. */
+export function damage(seed: string, atkLevel: number, defLevel: number, move: Pick<Move, 'type' | 'power'>, defFamily: string, base = 30) {
+  const gap = Math.max(-0.5, Math.min(0.9, (atkLevel - defLevel) / 25))
+  return Math.max(4, Math.round(base * (1 + gap) * move.power * typeMult(move.type, defFamily) * (0.85 + 0.3 * roll(seed))))
+}
+export const WILD_HIT = 15
+/** The wild critter's reply: its own type move, or a plain hit. */
+export const wildMove = (e: Encounter, turn: number): Move => movesOf(e.family)[roll(`wild-move:${e.id}:${turn}`) < 0.5 ? 0 : movesOf(e.family).length - 1]
+
+export const STARTERS = ['sprout', 'cinder', 'puddle'] as const
+export const STARTER_LEVEL = 5
 
 export interface Critter extends Encounter {
   caughtAt: number; orb: string
@@ -154,6 +185,8 @@ const live = (u: Unlock[]) => u.filter((x) => !x.deleted)
 export function wildsOf(sessions: Session[], unlocks: Unlock[], now = Date.now()): Wilds {
   const all = encounters(sessions)
   const thrown = new Map(live(unlocks).filter((u) => u.id.startsWith('wild:')).map((u) => [u.id.slice(5), u]))
+  const worn = new Map<string, number>()
+  for (const u of live(unlocks)) if (u.id.startsWith('weak:')) { const i = u.id.lastIndexOf(':'), id = u.id.slice(5, i), hp = Number(u.id.slice(i + 1)); if (Number.isFinite(hp)) worn.set(id, Math.min(worn.get(id) ?? 100, hp)) }
   // focus minutes after each moment: cumulative sums by session end, so "minutes since the catch" is one lookup
   const rows = analyzeSessions(sessions).rows.map((r) => ({ end: r.session.startedAt + r.session.durationMs, m: r.minutes })).sort((a, b) => a.end - b.end)
   const after = (t: number) => rows.reduce((a, r) => (r.end > t ? a + r.m : a), 0)
@@ -163,11 +196,19 @@ export function wildsOf(sessions: Session[], unlocks: Unlock[], now = Date.now()
     seen.add(`${e.family}:${e.stage}`)
     const u = thrown.get(e.id)
     if (!u) { (now - e.at > FLEE_AFTER_MS ? fled : pending).push(e); continue }
-    if (!throwHolds(e, u.cost)) { missed.push(e); continue }
+    if (!throwHolds(e, u.cost, worn.get(e.id))) { missed.push(e); continue }
     const xpMinutes = after(Math.max(u.updatedAt, e.at)), d = levelsFor(xpMinutes), level = Math.min(100, e.level + d)
     const c: Critter = { ...e, caughtAt: u.updatedAt, orb: orbFor(u.cost).id, xpMinutes, baseLevel: e.level, level, stage: Math.max(e.stage, stageAt(level)), nextLevelIn: Math.ceil(minutesForLevels(d + 1) - xpMinutes) }
     party.push(c)
     for (let st = 0; st <= c.stage; st++) { if (st >= e.stage) { seen.add(`${c.family}:${st}`); caught.add(`${c.family}:${st}`) } }
+  }
+  // your starter: a partner from the first day, growing with every focus minute since you picked it
+  const st = live(unlocks).filter((u) => u.id.startsWith('starter:') && STARTERS.includes(u.id.slice(8) as never)).sort((a, b) => a.updatedAt - b.updatedAt)[0]
+  if (st) {
+    const fam = st.id.slice(8), xpMinutes = after(st.updatedAt), d = levelsFor(xpMinutes), level = Math.min(100, STARTER_LEVEL + d)
+    const c: Critter = { id: 'starter', family: fam, stage: stageAt(level), level, shiny: false, at: st.updatedAt, place: 'village', minutes: 25, caughtAt: st.updatedAt, orb: 'focus', xpMinutes, baseLevel: STARTER_LEVEL, nextLevelIn: Math.ceil(minutesForLevels(d + 1) - xpMinutes) }
+    party.push(c)
+    for (let k = 0; k <= c.stage; k++) { seen.add(`${fam}:${k}`); caught.add(`${fam}:${k}`) }
   }
   party.sort((a, b) => a.caughtAt - b.caughtAt)
   const leads = live(unlocks).filter((u) => u.id.startsWith('lead:')).sort((a, b) => b.updatedAt - a.updatedAt)
