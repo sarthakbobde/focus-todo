@@ -30,6 +30,9 @@ export const GEAR: Item[] = [
   g('costume', 'grad', 'Graduate cap', 'Knowledge is power.', 200, '🎓', { bonus: { focus: 2 } }),
   g('costume', 'helmet', 'Knight helmet', 'Keeps distractions out.', 300, '🪖', { bonus: { resolve: 1 } }),
   g('costume', 'top', 'Top hat', 'Very distinguished.', 150, '🎩'),
+  g('costume', 'pirate', 'Pirate hat', 'Sails through deadlines.', 350, '🏴‍☠️', { bonus: { strength: 2 } }),
+  g('costume', 'viking', 'Viking helm', 'Horns up, distractions down.', 500, '🪓', { bonus: { strength: 3 } }),
+  g('costume', 'wizard', 'Wizard hat', 'Bends time to your will.', 700, '🧙', { bonus: { focus: 4 } }),
   // Limited editions: only on sale in their season. What you bought stays yours all year.
   g('costume', 'santa', 'Santa hat', 'Winter only. Ho ho focus.', 250, '🎅', { bonus: { focus: 2 }, season: 'winter' }),
   g('costume', 'flower', 'Flower crown', 'Spring only. Fresh and calm.', 250, '🌸', { bonus: { resolve: 2 }, season: 'spring' }),

@@ -17,6 +17,9 @@ const step = (n) => console.log('✓', n)
   }
   await page.click('nav button:text("Tasks")')
   const base = await earned(); step(`start: ${base} gold earned`)
+  const card = await page.textContent('.today-card'); assert.match(card, /Next: /); assert.doesNotMatch(card, /Welcome Back|week away|0\/1/); step(`the next goal cheers you on: "${/Next: [^·]+· [^⭐]*/.exec(card)?.[0].slice(0, 80)}"`)
+  await page.click('nav button:text("Forest")'); await page.waitForSelector('.achievements'); assert.doesNotMatch(await page.textContent('.achievements'), /Welcome Back/); step('"Welcome Back" is a surprise, not a progress bar toward taking a week off')
+  await page.click('nav button:text("Tasks")')
 
   // 1. due in the future (your screenshot): tick it 8 times; each tick spawns the next copy
   await add('Future cert *daily @+10d'); await page.waitForTimeout(200)

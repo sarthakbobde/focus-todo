@@ -1,4 +1,5 @@
-import { progressText } from '../game/format'
+import { nextGoal } from '../game/achievements'
+import { encourage } from '../game/format'
 import { useGame } from '../game/useGame'
 import { useStore } from '../store'
 import { QuestMini } from './Quests'
@@ -12,9 +13,7 @@ export function TodayCard() {
   const minutes = grown.reduce((a, t) => a + t.minutes, 0)
   const value = goal?.metric === 'minutes' ? minutes : grown.length
   const pct = goal && goal.target > 0 ? Math.min(100, (value / goal.target) * 100) : null
-  // The nearest goal: least effort left, with minute-based ones counted in hours so they compare fairly with counts.
-  const left = (a: { id: string; value: number; target: number }) => (a.target - a.value) / (a.id.startsWith('hours') ? 60 : 1)
-  const next = g.achievements.filter((a) => !a.earned).sort((a, b) => left(a) - left(b) || a.target - b.target)[0]
+  const next = nextGoal(g.achievements) // the one you are furthest along, never one that can't be aimed at
 
   return (
     <div className="panel today-card">
@@ -36,7 +35,7 @@ export function TodayCard() {
         <div className="next-ach">
           <div className="next-title"><span aria-hidden="true">{next.emoji}</span> Next: <b>{next.title}</b></div>
           <div className="meter"><div style={{ width: `${Math.min(100, (next.value / next.target) * 100)}%` }} /></div>
-          <div className="hint">{next.description} · {progressText(next.id, next.value, next.target)}</div>
+          <div className="hint">{next.description} · {encourage(next.id, next.value, next.target)}</div>
         </div>
       )}
     </div>

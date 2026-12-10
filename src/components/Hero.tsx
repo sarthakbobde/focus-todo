@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { heroPixels, stanceOf } from '../game/pixelHero'
+import { heroPixels, itemIcon, stanceOf } from '../game/pixelHero'
 import { slotItem } from '../game/hero'
 import { CATALOG, GEAR_CATEGORIES, balanceFor, inSeason, isOwned, type Category, type Item } from '../game/unlocks'
 import { SEASON_NAMES } from '../time'
@@ -22,6 +22,16 @@ export function HeroAvatar({ equipped, stance, face }: { equipped: Record<Catego
   const px = useMemo(() => heroPixels(equipped, stance, face), [equipped.weapon, equipped.shield, equipped.armor, equipped.costume, stance, face]) // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <svg viewBox={`0 0 ${px.w} ${px.h}`} role="img" shapeRendering="crispEdges" className="hero-avatar" data-stance={stanceOf(stance)} aria-label={`Hero in ${stanceOf(stance)} stance wearing ${[weapon, shield, armor, hat].filter(Boolean).map((i) => i!.name).join(', ')}`}>
+      {px.rects.map((r, i) => <rect key={i} x={r.x} y={r.y} width={r.w} height={r.h} fill={r.fill} />)}
+    </svg>
+  )
+}
+
+// A gear piece drawn as the same pixel art the hero wears, so the shop shows exactly what you will see on your hero.
+function ItemIcon({ item }: { item: Item }) {
+  const px = useMemo(() => itemIcon(item.category as Category, item.key, item.swatch), [item.category, item.key, item.swatch])
+  return (
+    <svg viewBox={`0 0 ${px.w} ${px.h}`} shapeRendering="crispEdges" className="item-icon" style={{ aspectRatio: `${px.w} / ${px.h}` }}>
       {px.rects.map((r, i) => <rect key={i} x={r.x} y={r.y} width={r.w} height={r.h} fill={r.fill} />)}
     </svg>
   )
@@ -104,7 +114,7 @@ export function Hero() {
           return (
             <li key={item.id} className={`shop-item ${owned ? 'owned' : ''} ${equipped ? 'equipped' : ''}`} data-item={item.id}>
               <div className="shop-visual" aria-hidden="true">
-                {item.category === 'shield' || item.category === 'armor' ? <span className="swatch sq" style={{ background: item.swatch }} /> : <span>{item.emoji}</span>}
+                <ItemIcon item={item} />
               </div>
               <div className="shop-name">{item.name}</div>
               <div className="shop-desc">{item.description}{bonusText(item) && <><br /><b>{bonusText(item)}</b></>}</div>
