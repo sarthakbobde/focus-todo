@@ -188,24 +188,25 @@ const WEAPONS: Record<string, (g: Grid) => void> = {
 // ---- costumes (headgear) --------------------------------------------------------------------------------------------
 const HATS: Record<string, (g: Grid) => void> = {
   none: () => {},
-  // Scholar cap: a soft navy cap with a lit left side, a gold button and a school badge on the band.
+  // Ranger hood: a forest-green hood that frames the face and falls to the shoulders, lit from the left.
   cap: (g) => {
-    g.rect(10, 5, 21, 5, '#3a5aa8'); g.rect(9, 6, 22, 10, '#3a5aa8'); g.set(9, 6, null); g.set(22, 6, null)
-    g.rect(10, 6, 12, 9, '#6b8fe0'); g.rect(11, 5, 14, 5, '#8fb0f2') // light from the left
-    g.rect(20, 6, 22, 10, '#26407a'); g.rect(19, 9, 22, 10, '#1f3466') // shade on the right
-    g.rect(8, 11, 23, 11, '#1c2c52'); g.rect(8, 12, 14, 12, '#26407a') // band and a small visor over the left brow
-    for (const x of [10, 13, 18, 21]) g.set(x, 11, GOLD) // gold stitching
-    g.rect(15, 7, 16, 9, GOLD); g.set(15, 7, '#fff3b0'); g.rect(15, 3, 16, 4, GOLD) // badge and button
+    const G = '#3f7d3a', L = '#5fa35a', D = '#2c5a29', IN = '#1f3d1d'
+    g.rect(12, 3, 18, 3, G); g.rect(10, 4, 21, 5, G); g.rect(8, 6, 23, 11, G); g.set(19, 3, D) // crown of the hood, with a small peak
+    g.rect(6, 10, 9, 21, G); g.rect(22, 10, 25, 21, G); g.rect(5, 21, 10, 23, G); g.rect(21, 21, 26, 23, G) // sides over the hair, falling to the shoulders
+    g.rect(9, 5, 11, 10, L); g.rect(12, 3, 14, 4, L); g.rect(6, 12, 7, 21, L); g.rect(5, 22, 7, 22, L) // light
+    g.rect(21, 5, 23, 11, D); g.rect(24, 11, 25, 21, D); g.rect(22, 23, 26, 23, D) // shade
+    g.rect(9, 11, 22, 11, D); g.rect(9, 12, 9, 20, IN); g.rect(22, 12, 22, 20, IN) // the opening's shadow around the face
+    g.rect(15, 24, 16, 24, GOLD); g.set(15, 24, '#fff3b0'); g.rect(11, 23, 20, 23, G); g.rect(11, 23, 20, 23, D) // collar and leaf clasp on the chest
   },
-  // Graduate cap: a flat board seen at an angle, a deep skull-cap under it, and a gold tassel swinging on the right.
+  // Musketeer hat: a wide navy brim turned up on one side, gold trim and a long feather sweeping back.
   grad: (g) => {
-    const row = (y: number, a: number, b: number, c: string) => g.rect(a, y, b, y, c)
-    row(3, 12, 19, '#4a4a5e'); row(4, 8, 23, '#3d3d50'); row(5, 4, 27, '#33333f'); row(6, 8, 23, '#26262f'); row(7, 12, 19, '#1c1c24')
-    g.line(5, 5, 14, 3, '#6a6a82') // glint on the board's edge
-    g.rect(10, 8, 21, 11, '#26262f'); g.rect(10, 8, 13, 10, '#33333f'); g.rect(10, 11, 21, 11, '#1c1c24') // skull-cap
-    g.rect(15, 4, 16, 5, GOLD) // button
-    g.line(16, 5, 26, 6, GOLD); g.line(26, 6, 26, 13, GOLD) // cord
-    g.rect(25, 13, 27, 17, GOLD); g.rect(25, 14, 25, 17, '#fff3b0'); g.rect(27, 15, 27, 17, '#c99a0a') // tassel
+    const N = '#2f3e7a', NL = '#4a5fb0', ND = '#1f2a55'
+    g.rect(11, 4, 21, 9, N); g.set(11, 4, null); g.set(21, 4, null); g.rect(12, 5, 14, 8, NL); g.rect(19, 5, 21, 9, ND) // crown
+    g.rect(4, 10, 27, 11, ND); g.rect(5, 10, 26, 10, N); g.set(4, 10, null); g.set(27, 10, null) // brim
+    g.rect(4, 7, 9, 9, N); g.rect(4, 7, 6, 7, NL) // turned-up side
+    g.rect(11, 9, 21, 9, GOLD); g.rect(11, 9, 13, 9, '#fff3b0'); g.rect(5, 11, 26, 11, '#c99a0a') // band and trim
+    g.line(19, 7, 26, 2, '#f4f4f8'); g.line(20, 7, 27, 3, '#f4f4f8'); g.line(20, 8, 27, 4, '#d8d8e6'); g.line(21, 8, 27, 5, '#d8d8e6') // feather
+    g.set(26, 2, '#e5484d'); g.set(27, 3, '#e5484d'); g.set(19, 7, GOLD) // red tip and a gold pin
   },
   // Knight helmet: lit steel dome, cheek guards, a nasal bar down the face and a red plume streaming back.
   helmet: (g) => {
