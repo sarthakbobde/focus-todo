@@ -12,6 +12,7 @@ import { goldEarned, heroStats } from './hero'
 import { equippedKeys, spendableGold, spendableXp, spentGold } from './unlocks'
 import { levelForXp, levelInfo } from './xp'
 import { computeProgress } from './quests'
+import { chestReport } from './chest'
 
 type State = ReturnType<typeof useStore.getState>
 
@@ -31,6 +32,7 @@ export function gameFor(s: Pick<State, 'sessions' | 'tasks' | 'projects' | 'goal
     xp, level: levelInfo(xp.total),
     spendable: spendableXp(xp.total, s.unlocks), // what you can still spend; the LEVEL uses total XP and never drops
     gold: { earned: gold, spent: spentGold(s.unlocks), spendable: spendableGold(gold, s.unlocks) },
+    chest: chestReport(s.sessions, tz, today),
     battle, stable, quests, companions: companions(stable, s.settings.pet, s.settings.mount),
     hero: heroStats(s.sessions, xp, streak.longest, equipped),
     streak,

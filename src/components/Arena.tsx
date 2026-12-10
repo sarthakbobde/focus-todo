@@ -1,3 +1,4 @@
+import { Weather } from './Weather'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { RANGED, formation, sfxFor, supporterFor, type Fighter } from '../game/arena'
 import type { Battle } from '../game/battle'
@@ -58,6 +59,7 @@ export function Arena({ b, channel, dealt }: { b: Battle; channel: Channel; deal
   return (
     <div className={`arena ${b.boss ? 'boss' : ''} ${won ? 'won' : ''}`} data-season={season} data-testid="arena" role="group" aria-label={`Battle against ${b.enemy.name}`}>
       <div className="arena-sky" aria-hidden="true"><span className="sun" /><span className="cloud c1" /><span className="cloud c2" />{b.boss && <span className="embers" />}</div>
+      <Weather season={season} />
       <div className="arena-ground" aria-hidden="true" />
       {fighters.map((f, i) => {
         const on = strike?.sup?.key === f.key
