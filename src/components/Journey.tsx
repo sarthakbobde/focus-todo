@@ -1,6 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { LANDMARKS, LOOT, RELICS, ROAD_LENGTH, WAYPOINTS, journeyAt, newlyReached, relicBonusText, relicsFound, trail, type Landmark } from '../game/journey'
 import { potion, species } from '../game/petTypes'
+import { Wilds } from './Wilds'
+import { wildsOf } from '../game/critters'
+import { critterPixels } from '../game/critterArt'
 import { heroPixels } from '../game/pixelHero'
 import { useGame } from '../game/useGame'
 import { analyzeSessions } from '../game/xp'
@@ -96,9 +99,20 @@ function HeroOnMap({ x, y, walking }: { x: number; y: number; walking: boolean }
   const g = useGame(), stance = useStore((s) => s.settings.stance), face = useStore((s) => s.settings.face)
   const px = useMemo(() => heroPixels(g.equipped, stance, face), [g.equipped, stance, face])
   const w = 78, h = (w * px.h) / px.w
+  const sessions = useStore((s) => s.sessions), unlocks = useStore((s) => s.unlocks)
+  const lead = useMemo(() => wildsOf(sessions, unlocks).lead, [sessions, unlocks])
+  const cpx = useMemo(() => (lead ? critterPixels(lead.family, lead.stage, lead.shiny) : null), [lead])
   return (
     <g transform={`translate(${x} ${y})`} data-testid="journey-hero">
       <ellipse cx="0" cy="2" rx="18" ry="6" fill="rgba(0,0,0,.25)" />
+      {cpx && ( // your lead critter tags along behind the hero
+        <g className={walking ? 'walker walking follower' : 'walker follower'} data-testid="journey-follower">
+          <ellipse cx="-30" cy="4" rx="12" ry="4" fill="rgba(0,0,0,.2)" />
+          <svg x={-50} y={-30} width={40} height={36} viewBox={`0 0 ${cpx.w} ${cpx.h}`} shapeRendering="crispEdges">
+            {cpx.rects.map((r, i) => <rect key={i} x={r.x} y={r.y} width={r.w} height={r.h} fill={r.fill} />)}
+          </svg>
+        </g>
+      )}
       <g className={walking ? 'walker walking' : 'walker'}>
         <svg x={-w / 2} y={-h + 6} width={w} height={h} viewBox={`0 0 ${px.w} ${px.h}`} shapeRendering="crispEdges">
           {px.rects.map((r, i) => <rect key={i} x={r.x} y={r.y} width={r.w} height={r.h} fill={r.fill} />)}
@@ -213,6 +227,7 @@ export function Journey() {
         ) : null}
       </div>
 
+      <Wilds />
       <RelicShelf minutes={total} />
       </div>
 

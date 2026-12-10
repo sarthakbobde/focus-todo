@@ -13,6 +13,7 @@ import { makeDemo } from './demo'
 import { checkSession, overlapMessage, overlapping } from './sessions'
 import { clampNotes, clampSubtasks, reset } from './taskDetails'
 import { feedBlock, feedId, hatchBlock, hatchId, stableOf } from './game/pets'
+import { badgeGold, GYMS, gymBlock, ORBS, wildsOf } from './game/critters'
 import { logTreeSet, seedTreeLog } from './game/trees'
 import { CATALOG, SETTING_OF, balanceFor, inSeason, isOwned, itemFor, spendableGold, spendableXp, type Category } from './game/unlocks'
 import type { Goal, Kind, Mode, Project, Repeat, Session, Settings, Subtask, Task, Unlock } from './types'
@@ -93,6 +94,9 @@ interface State {
   removeSession: (id: string) => void
   setDailyGoal: (metric: Goal['metric'], target: number) => void
   refundGold: () => number // undo every gold purchase (gear, army); returns the gold given back
+  throwOrb: (encounterId: string, orbCost: number) => boolean // false: no such pending encounter, unknown orb, or not enough gold
+  setLead: (critterId: string) => boolean
+  challengeGym: (gymId: string) => boolean // true = you won the badge
   hatchPet: (species: string, potion: string) => boolean // false when you lack the egg or potion, or already have that pet
   feedPet: (key: string) => boolean // false when there is no food or it is already a mount
   buyUnlock: (itemId: string) => boolean // false when unknown, already owned, or not enough XP
@@ -125,6 +129,20 @@ const demoFlag = (s: Pick<State, 'tasks' | 'sessions' | 'projects'>) => ([...s.t
 
 export const elapsedMs = (s: Pick<State, 'status' | 'remainingMs' | 'resumedAt'>, now: number) =>
   s.remainingMs + (s.status === 'running' && s.resumedAt ? now - s.resumedAt : 0)
+
+/** Spendable gold right now (the same sum the Hero tab shows). */
+function goldBalance(s: State) {
+  const goal = s.goals.find((g) => g.id === 'daily' && !g.deleted), data = { sessions: s.sessions, tasks: s.tasks, projects: s.projects }, today = dayKey(Date.now(), s.settings.timeZone)
+  const { report: _report, ...xp } = computeProgress(data, s.settings.timeZone, goal, today)
+  const loot = battleReport(data, s.settings.timeZone, goal, s.unlocks, today).loot + badgeGold(s.unlocks)
+  return spendableGold(goldEarned(xp, loot), s.unlocks)
+}
+/** Appends one of your own action records (an unlock) and marks it for sync. */
+function addRecord(id: string, cost: number) {
+  const s = useStore.getState(), u: Unlock = { id, cost, updatedAt: Math.max(Date.now(), (s.unlocks.find((x) => x.id === id)?.updatedAt ?? 0) + 1), ...demoFlag(s) }
+  useStore.setState({ unlocks: [...s.unlocks.filter((x) => x.id !== id), u], dirty: { ...s.dirty, [`unlock:${id}`]: true } })
+  return true
+}
 
 export const useStore = create<State>()(
   persist(
@@ -278,7 +296,7 @@ export const useStore = create<State>()(
         const goal = s.goals.find((g) => g.id === 'daily' && !g.deleted)
         const data = { sessions: s.sessions, tasks: s.tasks, projects: s.projects }, today = dayKey(Date.now(), s.settings.timeZone)
         const { report: _report, ...xp } = computeProgress(data, s.settings.timeZone, goal, today)
-        const loot = battleReport(data, s.settings.timeZone, goal, s.unlocks, today).loot // gold from battles you won
+        const loot = battleReport(data, s.settings.timeZone, goal, s.unlocks, today).loot + badgeGold(s.unlocks) // gold from battles and gym badges
         const balances = { xp: spendableXp(xp.total, s.unlocks), gold: spendableGold(goldEarned(xp, loot), s.unlocks) }
         if (balanceFor(item, balances) < item.cost) return false
         const u: Unlock = { id: item.id, cost: item.cost, updatedAt: Date.now(), ...demoFlag(s) }
@@ -295,6 +313,25 @@ export const useStore = create<State>()(
         return gold.reduce((a, u) => a + u.cost, 0)
       },
       // Pets: only your own actions are stored (cost-0 records); eggs, potions and food are derived from sessions (game/pets.ts).
+      // Critters (game/critters.ts): encounters are derived from sessions; only your throws, lead choice and gym wins are stored.
+      throwOrb: (encounterId, orbCost) => {
+        const s = get(), w = wildsOf(s.sessions, s.unlocks)
+        if (!w.pending.some((e) => e.id === encounterId) || !ORBS.some((o) => o.cost === orbCost)) return false
+        if (orbCost > 0 && goldBalance(s) < orbCost) return false
+        return addRecord(`wild:${encounterId}`, orbCost)
+      },
+      setLead: (critterId) => {
+        const s = get(), w = wildsOf(s.sessions, s.unlocks)
+        if (!w.party.some((c) => c.id === critterId)) return false
+        return addRecord(`lead:${critterId}`, 0)
+      },
+      challengeGym: (gymId) => {
+        const s = get(), w = wildsOf(s.sessions, s.unlocks), gym = GYMS.find((g) => g.id === gymId)
+        const goal = s.goals.find((g) => g.id === 'daily' && !g.deleted), today = dayKey(Date.now(), s.settings.timeZone)
+        const minutes = computeProgress({ sessions: s.sessions, tasks: s.tasks, projects: s.projects }, s.settings.timeZone, goal, today).focusMinutes
+        if (!gym || gymBlock(gym, w.lead, minutes, w.badges)) return false
+        return addRecord(`gym:${gymId}`, 0)
+      },
       hatchPet: (species, potion) => {
         const s = get(), st = stableOf(s.sessions, s.unlocks, s.settings.timeZone)
         if (hatchBlock(st, species, potion)) return false
