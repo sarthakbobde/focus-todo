@@ -6,7 +6,7 @@
 // holds are all a hash of the session id. The only things stored are your own actions, as unlock records:
 //   wild:<sessionId>   an orb thrown at that encounter; the cost says which orb (0 / 40 / 120 gold)
 //   lead:<sessionId>   the critter you made your lead (the newest record wins)
-//   weak:<sessionId>:<hp>  your lead wore the wild critter down to <hp>% before the throw (a weaker critter is easier to catch)
+//   weak:<sessionId>:<hp>[:z]  your lead wore the wild critter down to <hp>% before the throw (a weaker critter is easier to catch; :z = it was drowsy too)
 //   starter:<family>   the partner you picked before your first catch (the first such record wins)
 //   gym:<gymId>        a gym you beat
 import { journeyAt, LANDMARKS } from './journey'
@@ -122,26 +122,83 @@ export const critterName = (familyId: string, stage: number) => family(familyId)
 
 /** The chance an orb holds. Longer focus sessions leave the critter drowsier (up to +40%); wearing it down in a
  *  battle first helps the most (down to 1% HP = 2.5x). */
-export function catchChance(e: Pick<Encounter, 'family' | 'minutes' | 'shiny' | 'level'>, orbCost: number, hp = 100) {
+export function catchChance(e: Pick<Encounter, 'family' | 'minutes' | 'shiny' | 'level'>, orbCost: number, hp = 100, drowsy = false) {
   const f = family(e.family); if (!f) return 0
   const focus = 1 + Math.min(0.4, Math.max(0, (e.minutes - 25) / 75)), levelPenalty = Math.max(0.6, 1 - Math.max(0, e.level - 20) * 0.01)
   const worn = 1 + 1.5 * (1 - Math.max(1, Math.min(100, hp)) / 100)
-  return Math.min(0.97, BASE_CATCH[f.rarity] * orbFor(orbCost).mult * focus * levelPenalty * (e.shiny ? 0.85 : 1) * worn)
+  return Math.min(0.97, BASE_CATCH[f.rarity] * orbFor(orbCost).mult * focus * levelPenalty * (e.shiny ? 0.85 : 1) * worn * (drowsy ? DROWSY_CATCH : 1))
 }
-export const throwHolds = (e: Encounter, orbCost: number, hp = 100) => roll(`catch:${e.id}`) < catchChance(e, orbCost, hp)
+export const throwHolds = (e: Encounter, orbCost: number, hp = 100, drowsy = false) => roll(`catch:${e.id}`) < catchChance(e, orbCost, hp, drowsy)
 /** How many times the orb wobbles before the result (1-3; 3 wobbles and a click means caught). */
-export const wobbles = (e: Encounter, orbCost: number, hp = 100) => (throwHolds(e, orbCost, hp) ? 3 : 1 + Math.floor(roll(`wobble:${e.id}`) * 2.99))
+export const wobbles = (e: Encounter, orbCost: number, hp = 100, drowsy = false) => (throwHolds(e, orbCost, hp, drowsy) ? 3 : 1 + Math.floor(roll(`wobble:${e.id}`) * 2.99))
+
+// ---- Moves. Every critter learns new moves as it levels up (from your focus minutes) and fights with up to four.
+//   moves:<critterId>:<a>,<b>,<c>,<d>   the four moves you picked for it (the newest record wins)
+export type Effect = 'hit' | 'drain' | 'heal' | 'lull' | 'guard' | 'weaken'
+export interface Move { id: string; name: string; type: CType | null; power: number; acc: number; effect: Effect; blurb: string }
+export const EFFECT_INFO: Record<Effect, { icon: string; label: string }> = {
+  hit: { icon: '⚔️', label: 'Attack' }, drain: { icon: '🩸', label: 'Drains HP' }, heal: { icon: '💚', label: 'Heals' },
+  lull: { icon: '💤', label: 'Makes it drowsy' }, guard: { icon: '🛡️', label: 'Blocks a hit' }, weaken: { icon: '😤', label: 'Lowers its attack' },
+}
+const M = (id: string, name: string, type: CType | null, power: number, effect: Effect, blurb: string, acc = 1): Move => ({ id, name, type, power, acc, effect, blurb })
+const MOVE_LIST: Move[] = [
+  // anyone can learn these
+  M('pounce', 'Pounce', null, 0.6, 'hit', 'A gentle hop-and-bonk. Safe for wearing it down.'),
+  M('wind', 'Second Wind', null, 0, 'heal', 'Catches its breath: heals 35% HP.'),
+  M('stare', 'Stare Down', null, 0, 'weaken', 'A fierce look. Its attacks get 30% weaker.'),
+  M('hum', 'Sleepy Hum', null, 0, 'lull', 'A soft tune: it gets drowsy, may doze off, and is easier to catch.', 0.85),
+  // four per type: a starter move, a signature move, a trick and a finisher (strong, but it can miss)
+  M('seed', 'Seed Pelt', 'leaf', 0.75, 'hit', 'A spray of hard seeds.'), M('vine', 'Vine Snap', 'leaf', 1, 'hit', 'A whip of green vines.'),
+  M('sap', 'Sap Drain', 'leaf', 0.7, 'drain', 'Sips its energy and heals by half the damage.'), M('thorn', 'Thorn Storm', 'leaf', 1.4, 'hit', 'A whirl of thorns.', 0.8),
+  M('nip', 'Bug Nip', 'bug', 0.75, 'hit', 'A tiny, quick bite.'), M('silk', 'Silk Dust', 'bug', 1, 'hit', 'Shimmering dust that stings.'),
+  M('pollen', 'Pollen Haze', 'bug', 0, 'lull', 'Sweet pollen that makes it sleepy.', 0.9), M('swarm', 'Swarm Rush', 'bug', 1.4, 'hit', 'A buzzing charge.', 0.8),
+  M('peck', 'Peck', 'sky', 0.75, 'hit', 'Quick jabs with the beak.'), M('gust', 'Gust Dive', 'sky', 1, 'hit', 'Dives out of a gust of wind.'),
+  M('tailwind', 'Tailwind', 'sky', 0, 'guard', 'Rides the wind out of the way of the next hit.'), M('lance', 'Sky Lance', 'sky', 1.4, 'hit', 'Falls from the clouds like a spear.', 0.8),
+  M('splash', 'Splash Jab', 'tide', 0.75, 'hit', 'A sharp jet of water.'), M('bubble', 'Bubble Jet', 'tide', 1, 'hit', 'A stream of popping bubbles.'),
+  M('mist', 'Healing Mist', 'tide', 0, 'heal', 'A cool mist: heals 35% HP.'), M('tidal', 'Tidal Crash', 'tide', 1.4, 'hit', 'A wave crashes down.', 0.8),
+  M('toss', 'Pebble Toss', 'stone', 0.75, 'hit', 'Flicks a stone.'), M('boulder', 'Boulder Roll', 'stone', 1, 'hit', 'Curls up and rolls in.'),
+  M('shell', 'Iron Shell', 'stone', 0, 'guard', 'Hardens up: the next hit barely scratches.'), M('slide', 'Rockslide', 'stone', 1.4, 'hit', 'Brings the hillside down.', 0.8),
+  M('sparknip', 'Spark Nip', 'spark', 0.75, 'hit', 'A crackling little bite.'), M('fang', 'Static Fang', 'spark', 1, 'hit', 'Fangs full of static.'),
+  M('field', 'Static Field', 'spark', 0, 'weaken', 'Frizzes its fur: its attacks get 30% weaker.'), M('dash', 'Thunder Dash', 'spark', 1.4, 'hit', 'A lightning-fast tackle.', 0.8),
+  M('flick', 'Snow Flick', 'frost', 0.75, 'hit', 'A face full of snow.'), M('frostnip', 'Frost Nip', 'frost', 1, 'hit', 'A freezing bite.'),
+  M('chill', 'Chill Lullaby', 'frost', 0, 'lull', 'A cold, slow song: it gets drowsy.', 0.9), M('hail', 'Hailstorm', 'frost', 1.4, 'hit', 'Ice falls from the sky.', 0.8),
+  M('sandflick', 'Sand Flick', 'sand', 0.75, 'hit', 'Kicks up sand.'), M('lash', 'Sand Lash', 'sand', 1, 'hit', 'A tail whip of sand.'),
+  M('dust', 'Dust Cloud', 'sand', 0, 'weaken', 'Blinding dust: its attacks get 30% weaker.'), M('quake', 'Dune Quake', 'sand', 1.4, 'hit', 'The dunes shake.', 0.8),
+  M('embernip', 'Ember Nip', 'ember', 0.75, 'hit', 'A warm, sparky bite.'), M('cinder', 'Cinder Burst', 'ember', 1, 'hit', 'A burst of glowing cinders.'),
+  M('glow', 'Warm Glow', 'ember', 0, 'heal', 'A cosy glow: heals 35% HP.'), M('blaze', 'Blaze Charge', 'ember', 1.4, 'hit', 'Charges in wrapped in fire.', 0.8),
+  M('ash', 'Ash Puff', 'magma', 0.75, 'hit', 'A cough of hot ash.'), M('lava', 'Lava Spit', 'magma', 1, 'hit', 'A glob of lava.'),
+  M('crust', 'Magma Crust', 'magma', 0, 'guard', 'Hides in a cooling crust.'), M('erupt', 'Eruption', 'magma', 1.4, 'hit', 'Everything blows at once.', 0.8),
+  M('nightpeck', 'Night Peck', 'shade', 0.75, 'hit', 'A peck out of the dark.'), M('hex', 'Moon Hex', 'shade', 1, 'hit', 'A curse of moonlight.'),
+  M('dream', 'Dream Mist', 'shade', 0.5, 'drain', 'Feeds on its dreams and heals by half the damage.'), M('eclipse', 'Eclipse', 'shade', 1.4, 'hit', 'Swallows the light.', 0.8),
+  M('claw', 'Claw Swipe', 'drake', 0.75, 'hit', 'Sharp young claws.'), M('aurora', 'Aurora Breath', 'drake', 1, 'hit', 'Breathes the northern lights.'),
+  M('scale', 'Scale Guard', 'drake', 0, 'guard', 'Shields itself with its scales.'), M('roar', 'Star Roar', 'drake', 1.4, 'hit', 'A roar that shakes the stars.', 0.8),
+]
+export const MOVES: Record<string, Move> = Object.fromEntries(MOVE_LIST.map((m) => [m.id, m]))
+const TYPE_MOVES: Record<CType, string[]> = {
+  leaf: ['seed', 'vine', 'sap', 'thorn'], bug: ['nip', 'silk', 'pollen', 'swarm'], sky: ['peck', 'gust', 'tailwind', 'lance'], tide: ['splash', 'bubble', 'mist', 'tidal'],
+  stone: ['toss', 'boulder', 'shell', 'slide'], spark: ['sparknip', 'fang', 'field', 'dash'], frost: ['flick', 'frostnip', 'chill', 'hail'], sand: ['sandflick', 'lash', 'dust', 'quake'],
+  ember: ['embernip', 'cinder', 'glow', 'blaze'], magma: ['ash', 'lava', 'crust', 'erupt'], shade: ['nightpeck', 'hex', 'dream', 'eclipse'], drake: ['claw', 'aurora', 'scale', 'roar'],
+}
+/** The level each move is learned at, for a family. Its own type's moves at 1, 10, 18 and 28; the shared ones at 1, 7, 14 and 24. */
+export function learnset(familyId: string): { level: number; move: Move }[] {
+  const t = family(familyId)?.type; if (!t) return []
+  const own = TYPE_MOVES[t].map((id, i) => ({ level: [1, 10, 18, 28][i], move: MOVES[id] }))
+  const shared = ['pounce', 'wind', 'stare', 'hum'].map((id, i) => ({ level: [1, 7, 14, 24][i], move: MOVES[id] }))
+  return [...shared, ...own].sort((a, b) => a.level - b.level || (a.move.type ? 1 : -1))
+}
+export const learnedMoves = (familyId: string, level: number) => learnset(familyId).filter((l) => l.level <= level).map((l) => l.move.id)
+export const MAX_MOVES = 4
+/** The moves a critter fights with: your pick (topped up with its newest moves if fewer than four), else its four newest. */
+export function activeMoves(familyId: string, level: number, picked?: string[]): string[] {
+  const known = learnedMoves(familyId, level)
+  if (!picked) return known.slice(-MAX_MOVES)
+  const out = picked.filter((id, i) => known.includes(id) && picked.indexOf(id) === i).slice(0, MAX_MOVES)
+  for (const id of [...known].reverse()) if (out.length < MAX_MOVES && !out.includes(id)) out.push(id)
+  return out
+}
+export const movesOf = (familyId: string, level = 1, picked?: string[]): Move[] => activeMoves(familyId, level, picked).map((id) => MOVES[id])
 
 // ---- Wild battles: your lead fights first, then your hero throws. HP is a percentage (0-100).
-export interface Move { name: string; type: CType | null; power: number; blurb: string }
-const TYPE_MOVE: Record<CType, string> = {
-  leaf: 'Vine Snap', bug: 'Silk Dust', sky: 'Gust Dive', tide: 'Bubble Jet', stone: 'Boulder Roll', spark: 'Static Fang',
-  frost: 'Frost Nip', sand: 'Sand Lash', ember: 'Cinder Burst', magma: 'Lava Spit', shade: 'Moon Hex', drake: 'Aurora Breath',
-}
-export function movesOf(familyId: string): Move[] {
-  const t = family(familyId)?.type
-  return [{ name: 'Pounce', type: null, power: 0.6, blurb: 'A gentle hit: safe for wearing it down' }, ...(t ? [{ name: TYPE_MOVE[t], type: t, power: 1, blurb: `A strong ${TYPES[t].name} move` }] : [])]
-}
 export const typeMult = (atk: CType | null, defFamily: string) => {
   const d = family(defFamily)?.type
   return !atk || !d ? 1 : BEATS[atk].includes(d) ? 1.5 : BEATS[d].includes(atk) ? 0.67 : 1
@@ -149,12 +206,21 @@ export const typeMult = (atk: CType | null, defFamily: string) => {
 /** HP% one move takes off, from the level gap, type and a fixed per-turn roll (same on every device). Your partner
  *  hits harder (`base` 30) than a wild critter (15), which is still drowsy from your focus session. */
 export function damage(seed: string, atkLevel: number, defLevel: number, move: Pick<Move, 'type' | 'power'>, defFamily: string, base = 30) {
+  if (move.power <= 0) return 0
   const gap = Math.max(-0.5, Math.min(0.9, (atkLevel - defLevel) / 25))
   return Math.max(4, Math.round(base * (1 + gap) * move.power * typeMult(move.type, defFamily) * (0.85 + 0.3 * roll(seed))))
 }
 export const WILD_HIT = 15
-/** The wild critter's reply: its own type move, or a plain hit. */
-export const wildMove = (e: Encounter, turn: number): Move => movesOf(e.family)[roll(`wild-move:${e.id}:${turn}`) < 0.5 ? 0 : movesOf(e.family).length - 1]
+/** Does this use of the move land? Strong finishers can miss. */
+export const moveHits = (seed: string, m: Move) => m.acc >= 1 || roll(seed) < m.acc
+/** The wild critter's reply: one of its attacking moves (it doesn't bother with tricks). */
+export function wildMove(e: Encounter, turn: number): Move {
+  const hits = movesOf(e.family, e.level).filter((m) => m.power > 0)
+  return hits[Math.floor(roll(`wild-move:${e.id}:${turn}`) * hits.length)] ?? MOVES.pounce
+}
+/** A drowsy critter dozes through about half its turns. */
+export const dozes = (e: Encounter, turn: number) => roll(`doze:${e.id}:${turn}`) < 0.5
+export const DROWSY_CATCH = 1.3
 
 export const STARTERS = ['sprout', 'cinder', 'puddle'] as const
 export const STARTER_LEVEL = 5
@@ -164,6 +230,7 @@ export interface Critter extends Encounter {
   xpMinutes: number // focus minutes since the catch: what makes it grow
   baseLevel: number; level: number; stage: number
   nextLevelIn: number // focus minutes to the next level
+  moves: string[] // the (up to) four moves it fights with
 }
 
 /** Levels gained after the catch: 4 × d² focus minutes for d levels (11 levels ≈ 8 hours, 27 levels ≈ 49 hours). */
@@ -185,8 +252,14 @@ const live = (u: Unlock[]) => u.filter((x) => !x.deleted)
 export function wildsOf(sessions: Session[], unlocks: Unlock[], now = Date.now()): Wilds {
   const all = encounters(sessions)
   const thrown = new Map(live(unlocks).filter((u) => u.id.startsWith('wild:')).map((u) => [u.id.slice(5), u]))
-  const worn = new Map<string, number>()
-  for (const u of live(unlocks)) if (u.id.startsWith('weak:')) { const i = u.id.lastIndexOf(':'), id = u.id.slice(5, i), hp = Number(u.id.slice(i + 1)); if (Number.isFinite(hp)) worn.set(id, Math.min(worn.get(id) ?? 100, hp)) }
+  const worn = new Map<string, { hp: number; drowsy: boolean }>()
+  for (const u of live(unlocks)) if (u.id.startsWith('weak:')) {
+    const parts = u.id.slice(5).split(':'), drowsy = parts[parts.length - 1] === 'z'; if (drowsy) parts.pop()
+    const hp = Number(parts.pop()), id = parts.join(':')
+    if (id && Number.isFinite(hp)) { const was = worn.get(id); worn.set(id, { hp: Math.min(was?.hp ?? 100, hp), drowsy: drowsy || !!was?.drowsy }) }
+  }
+  const picks = new Map<string, string[]>() // moves:<critterId>:<a,b,c,d>, the newest wins
+  for (const u of live(unlocks).filter((x) => x.id.startsWith('moves:')).sort((x, y) => x.updatedAt - y.updatedAt)) { const i = u.id.lastIndexOf(':'); picks.set(u.id.slice(6, i), u.id.slice(i + 1).split(',').filter(Boolean)) }
   // focus minutes after each moment: cumulative sums by session end, so "minutes since the catch" is one lookup
   const rows = analyzeSessions(sessions).rows.map((r) => ({ end: r.session.startedAt + r.session.durationMs, m: r.minutes })).sort((a, b) => a.end - b.end)
   const after = (t: number) => rows.reduce((a, r) => (r.end > t ? a + r.m : a), 0)
@@ -196,9 +269,9 @@ export function wildsOf(sessions: Session[], unlocks: Unlock[], now = Date.now()
     seen.add(`${e.family}:${e.stage}`)
     const u = thrown.get(e.id)
     if (!u) { (now - e.at > FLEE_AFTER_MS ? fled : pending).push(e); continue }
-    if (!throwHolds(e, u.cost, worn.get(e.id))) { missed.push(e); continue }
+    if (!throwHolds(e, u.cost, worn.get(e.id)?.hp, worn.get(e.id)?.drowsy)) { missed.push(e); continue }
     const xpMinutes = after(Math.max(u.updatedAt, e.at)), d = levelsFor(xpMinutes), level = Math.min(100, e.level + d)
-    const c: Critter = { ...e, caughtAt: u.updatedAt, orb: orbFor(u.cost).id, xpMinutes, baseLevel: e.level, level, stage: Math.max(e.stage, stageAt(level)), nextLevelIn: Math.ceil(minutesForLevels(d + 1) - xpMinutes) }
+    const c: Critter = { ...e, caughtAt: u.updatedAt, orb: orbFor(u.cost).id, xpMinutes, baseLevel: e.level, level, stage: Math.max(e.stage, stageAt(level)), nextLevelIn: Math.ceil(minutesForLevels(d + 1) - xpMinutes), moves: activeMoves(e.family, level, picks.get(e.id)) }
     party.push(c)
     for (let st = 0; st <= c.stage; st++) { if (st >= e.stage) { seen.add(`${c.family}:${st}`); caught.add(`${c.family}:${st}`) } }
   }
@@ -206,7 +279,7 @@ export function wildsOf(sessions: Session[], unlocks: Unlock[], now = Date.now()
   const st = live(unlocks).filter((u) => u.id.startsWith('starter:') && STARTERS.includes(u.id.slice(8) as never)).sort((a, b) => a.updatedAt - b.updatedAt)[0]
   if (st) {
     const fam = st.id.slice(8), xpMinutes = after(st.updatedAt), d = levelsFor(xpMinutes), level = Math.min(100, STARTER_LEVEL + d)
-    const c: Critter = { id: 'starter', family: fam, stage: stageAt(level), level, shiny: false, at: st.updatedAt, place: 'village', minutes: 25, caughtAt: st.updatedAt, orb: 'focus', xpMinutes, baseLevel: STARTER_LEVEL, nextLevelIn: Math.ceil(minutesForLevels(d + 1) - xpMinutes) }
+    const c: Critter = { id: 'starter', family: fam, stage: stageAt(level), level, shiny: false, at: st.updatedAt, place: 'village', minutes: 25, caughtAt: st.updatedAt, orb: 'focus', xpMinutes, baseLevel: STARTER_LEVEL, nextLevelIn: Math.ceil(minutesForLevels(d + 1) - xpMinutes), moves: activeMoves(fam, level, picks.get('starter')) }
     party.push(c)
     for (let k = 0; k <= c.stage; k++) { seen.add(`${fam}:${k}`); caught.add(`${fam}:${k}`) }
   }

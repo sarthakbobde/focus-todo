@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Session, Unlock } from '../types'
 import { critterPixels, CW, CH } from './critterArt'
-import { BEATS, DEX_SIZE, EVOLVE_AT, FAMILIES, GYMS, HABITAT, TYPES, badgeGold, catchChance, damage, encounters, movesOf, fightPower, gymBlock, levelsFor, stageAt, throwHolds, wildsOf } from './critters'
+import { BEATS, DEX_SIZE, EVOLVE_AT, FAMILIES, GYMS, HABITAT, TYPES, badgeGold, catchChance, damage, encounters, movesOf, MOVES, learnset, learnedMoves, activeMoves, moveHits, wildMove, fightPower, gymBlock, levelsFor, stageAt, throwHolds, wildsOf } from './critters'
 
 const MIN = 60_000, DAY = 86_400_000, T0 = Date.UTC(2026, 5, 1, 9)
 const mk = (i: number, minutes = 25): Session => ({ id: `s${i}`, taskId: null, startedAt: T0 + i * DAY, durationMs: minutes * MIN, status: 'completed', updatedAt: T0 })
@@ -107,7 +107,7 @@ describe('wild battles and starters', () => {
     expect(catchChance(e, 120, 1)).toBeLessThanOrEqual(0.97)
     expect(damage('x:1', 20, 10, { type: 'leaf', power: 1 }, 'puddle')).toBe(damage('x:1', 20, 10, { type: 'leaf', power: 1 }, 'puddle'))
     expect(damage('x:1', 20, 10, { type: 'leaf', power: 1 }, 'puddle')).toBeGreaterThan(damage('x:1', 20, 10, { type: 'leaf', power: 1 }, 'cinder')) // leaf beats tide, ember beats leaf
-    expect(movesOf('cinder').map((m) => m.name)).toEqual(['Pounce', 'Cinder Burst'])
+    expect(movesOf('cinder').map((m) => m.name)).toEqual(['Pounce', 'Ember Nip'])
   })
   it('a weak:<id>:<hp> record makes the catch use the worn-down odds', () => {
     const all = encounters(sessions), e = all.find((x) => !throwHolds(x, 0) && throwHolds(x, 0, 1))
@@ -121,5 +121,45 @@ describe('wild battles and starters', () => {
     expect(w.party).toHaveLength(1); expect(w.party[0].family).toBe('cinder'); expect(w.lead?.id).toBe('starter')
     expect(w.party[0].level).toBe(5 + levelsFor(240)); expect(w.caught.has('cinder:0')).toBe(true)
     expect(wildsOf(sessions, [rec('starter:wyrm', 0, t0)]).party).toHaveLength(0) // not a starter
+  })
+})
+
+describe('moves', () => {
+  const sessions = Array.from({ length: 6 }, (_, i) => ({ id: `mv${i}`, taskId: null, projectId: null, startedAt: 1_700_000_000_000 + i * 3_600_000, durationMs: 40 * 60_000, kind: 'focus', updatedAt: 1 })) as unknown as Parameters<typeof encounters>[0]
+  const rec = (id: string, cost: number, updatedAt: number) => ({ id, cost, updatedAt })
+  it('every family has 8 moves to learn, levels 1 to 28, and every move exists', () => {
+    for (const f of FAMILIES) {
+      const ls = learnset(f.id); expect(ls).toHaveLength(8); expect(ls.every((l) => MOVES[l.move.id])).toBe(true)
+      expect(ls[0].level).toBe(1); expect(ls.at(-1)!.level).toBe(28)
+      expect(new Set(ls.map((l) => l.move.id)).size).toBe(8)
+    }
+  })
+  it('a critter fights with its four newest moves until you pick', () => {
+    expect(learnedMoves('cinder', 5)).toEqual(['pounce', 'embernip'])
+    expect(activeMoves('cinder', 30)).toEqual(learnedMoves('cinder', 30).slice(-4)); expect(learnedMoves('cinder', 30)).toHaveLength(8)
+    expect(activeMoves('cinder', 30, ['pounce', 'blaze'])).toHaveLength(4) // topped up with the newest
+    expect(activeMoves('cinder', 30, ['pounce', 'blaze']).slice(0, 2)).toEqual(['pounce', 'blaze'])
+    expect(activeMoves('cinder', 5, ['blaze', 'pounce'])).toEqual(['pounce', 'embernip']) // not learned yet: ignored
+  })
+  it('a moves:<id> record sets the starter\'s moves, the newest record wins', () => {
+    const t0 = sessions[0].startedAt - 1
+    const w = wildsOf(sessions, [rec('starter:cinder', 0, t0), rec('moves:starter:embernip', 0, t0 + 1), rec('moves:starter:pounce', 0, t0 + 2)])
+    expect(w.lead!.moves[0]).toBe('pounce')
+  })
+  it('tricks do no damage, finishers can miss, and a drowsy critter is easier to catch', () => {
+    expect(damage('s', 20, 20, MOVES.glow, 'sprout')).toBe(0)
+    const misses = Array.from({ length: 200 }, (_, i) => moveHits(`m${i}`, MOVES.blaze)).filter((h) => !h).length
+    expect(misses).toBeGreaterThan(20); expect(misses).toBeLessThan(60)
+    expect(Array.from({ length: 50 }, (_, i) => moveHits(`m${i}`, MOVES.cinder)).every(Boolean)).toBe(true)
+    const e = encounters(sessions)[0]
+    expect(catchChance(e, 0, 50, true)).toBeGreaterThan(catchChance(e, 0, 50))
+    const x = encounters(sessions).find((y) => !throwHolds(y, 0, 40) && throwHolds(y, 0, 40, true))
+    if (x) {
+      expect(wildsOf(sessions, [rec(`weak:${x.id}:40`, 0, x.at + 1), rec(`wild:${x.id}`, 0, x.at + 1)]).missed.map((y) => y.id)).toContain(x.id)
+      expect(wildsOf(sessions, [rec(`weak:${x.id}:40:z`, 0, x.at + 1), rec(`wild:${x.id}`, 0, x.at + 1)]).party.map((y) => y.id)).toContain(x.id)
+    }
+  })
+  it('wild critters only attack with moves that do damage', () => {
+    for (const e of encounters(sessions)) for (let t = 1; t < 6; t++) expect(wildMove(e, t).power).toBeGreaterThan(0)
   })
 })

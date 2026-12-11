@@ -13,7 +13,7 @@ import { makeDemo } from './demo'
 import { checkSession, overlapMessage, overlapping } from './sessions'
 import { clampNotes, clampSubtasks, reset } from './taskDetails'
 import { feedBlock, feedId, hatchBlock, hatchId, stableOf } from './game/pets'
-import { badgeGold, GYMS, gymBlock, ORBS, STARTERS, wildsOf } from './game/critters'
+import { badgeGold, GYMS, gymBlock, learnedMoves, MAX_MOVES, ORBS, STARTERS, wildsOf } from './game/critters'
 import { logTreeSet, seedTreeLog } from './game/trees'
 import { CATALOG, SETTING_OF, balanceFor, inSeason, isOwned, itemFor, spendableGold, spendableXp, type Category } from './game/unlocks'
 import type { Goal, Kind, Mode, Project, Repeat, Session, Settings, Subtask, Task, Unlock } from './types'
@@ -94,7 +94,8 @@ interface State {
   removeSession: (id: string) => void
   setDailyGoal: (metric: Goal['metric'], target: number) => void
   refundGold: () => number // undo every gold purchase (gear, army); returns the gold given back
-  throwOrb: (encounterId: string, orbCost: number, hpLeft?: number) => boolean // false: no such pending encounter, unknown orb, or not enough gold
+  throwOrb: (encounterId: string, orbCost: number, hpLeft?: number, drowsy?: boolean) => boolean // false: no such pending encounter, unknown orb, or not enough gold
+  setMoves: (critterId: string, moveIds: string[]) => boolean // false: not in your party, or a move it hasn't learned
   chooseStarter: (familyId: string) => boolean // false once you already have a starter
   setLead: (critterId: string) => boolean
   challengeGym: (gymId: string) => boolean // true = you won the badge
@@ -315,13 +316,19 @@ export const useStore = create<State>()(
       },
       // Pets: only your own actions are stored (cost-0 records); eggs, potions and food are derived from sessions (game/pets.ts).
       // Critters (game/critters.ts): encounters are derived from sessions; only your throws, lead choice and gym wins are stored.
-      throwOrb: (encounterId, orbCost, hpLeft) => {
+      throwOrb: (encounterId, orbCost, hpLeft, drowsy) => {
         const s = get(), w = wildsOf(s.sessions, s.unlocks)
         if (!w.pending.some((e) => e.id === encounterId) || !ORBS.some((o) => o.cost === orbCost)) return false
         if (orbCost > 0 && goldBalance(s) < orbCost) return false
         const hp = Math.round(hpLeft ?? 100)
-        if (hp >= 1 && hp < 100 && w.lead) addRecord(`weak:${encounterId}:${hp}`, 0) // only a battle with your lead can wear it down
+        if (hp >= 1 && hp <= 100 && (hp < 100 || drowsy) && w.lead) addRecord(`weak:${encounterId}:${hp}${drowsy ? ':z' : ''}`, 0) // only a battle with your lead can wear it down
         return addRecord(`wild:${encounterId}`, orbCost)
+      },
+      setMoves: (critterId, moveIds) => {
+        const s = get(), c = wildsOf(s.sessions, s.unlocks).party.find((x) => x.id === critterId)
+        if (!c || moveIds.length < 1 || moveIds.length > MAX_MOVES || new Set(moveIds).size !== moveIds.length) return false
+        const known = learnedMoves(c.family, c.level); if (!moveIds.every((id) => known.includes(id))) return false
+        return addRecord(`moves:${critterId}:${moveIds.join(',')}`, 0)
       },
       chooseStarter: (familyId) => {
         const s = get()

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { musicEnabled, nowPlaying, onMusicChange, playMusic, setMusicEnabled, stopMusic } from '../chiptune'
 import { critterPixels } from '../game/critterArt'
 import {
-  BEATS, DEX_SIZE, EVOLVE_AT, FAMILIES, GYMS, ORBS, STARTERS, TYPES, catchChance, critterName, damage, dexNo, family, fightPower, gymBlock, minutesForLevels, movesOf, typeMult, WILD_HIT, wildMove, wildsOf, wobbles, throwHolds,
+  BEATS, DEX_SIZE, EVOLVE_AT, FAMILIES, GYMS, ORBS, STARTERS, TYPES, EFFECT_INFO, MAX_MOVES, MOVES, catchChance, learnedMoves, learnset, critterName, damage, dexNo, dozes, family, fightPower, gymBlock, minutesForLevels, moveHits, typeMult, WILD_HIT, wildMove, wildsOf, wobbles, throwHolds,
   type Critter, type Encounter, type Gym, type Move,
 } from '../game/critters'
 import { LANDMARKS } from '../game/journey'
@@ -64,35 +64,50 @@ function EncounterScreen({ e, onClose }: { e: Encounter; onClose: () => void }) 
     const t = window.setTimeout(() => { setMsg(lead ? `Go, ${critterName(lead.family, lead.stage).toUpperCase()}! Wear it down, then throw.` : 'What will you throw?'); setPhase('menu') }, 1500)
     return () => { clearTimeout(t); playMusic('route') }
   }, [lead])
+  const [drowsy, setDrowsy] = useState(false), [guard, setGuard] = useState(false), [foeAtk, setFoeAtk] = useState(1)
   const fought = lead && myHp > 0
   const attack = async (m: Move) => {
     if (!lead || phase !== 'menu') return
     setPhase('turn'); const n = turn + 1; setTurn(n)
-    const hit = damage(`battle:${e.id}:${n}`, lead.level, e.level, m, e.family), mult = typeMult(m.type, e.family)
-    setMsg(`${mine} used ${m.name}!`); setFx({ me: 'lunge' }); playSfx('hit'); await wait(380)
-    const left = Math.max(1, foeHp - hit); setFoeHp(left); setFx({ foe: 'hit' }); await wait(620)
-    if (mult > 1) { setMsg('A great hit! It really felt that!'); await wait(900) } else if (mult < 1) { setMsg('It shrugged most of it off…'); await wait(900) }
+    let left = foeHp, mineNow = myHp, dz = drowsy, gd = guard, atk = foeAtk
+    setMsg(`${mine} used ${m.name}!`); setFx({ me: m.power > 0 ? 'lunge' : 'glow' }); playSfx(m.power > 0 ? 'hit' : 'magic'); await wait(420)
+    if (!moveHits(`acc:${e.id}:${n}`, m)) { setFx({}); setMsg('…but it missed!'); await wait(900) }
+    else if (m.power > 0) { // hit or drain
+      const hit = damage(`battle:${e.id}:${n}`, lead.level, e.level, m, e.family), mult = typeMult(m.type, e.family)
+      left = Math.max(1, foeHp - hit); setFoeHp(left); setFx({ foe: 'hit' }); await wait(620)
+      if (mult > 1) { setMsg('A great hit! It really felt that!'); await wait(900) } else if (mult < 1) { setMsg('It shrugged most of it off…'); await wait(900) }
+      if (m.effect === 'drain') { const got = Math.min(100 - mineNow, Math.round(hit / 2)); mineNow += got; setMyHp(mineNow); setMsg(`${mine} drained ${got} HP!`); await wait(900) }
+    } else if (m.effect === 'heal') { mineNow = Math.min(100, myHp + 35); setMyHp(mineNow); setMsg(`${mine} feels refreshed! 💚`); await wait(900) }
+    else if (m.effect === 'lull') { dz = true; setDrowsy(true); setMsg(drowsy ? `${name} is already drowsy… 💤` : `${name} grew drowsy… 💤 (easier to catch)`); await wait(1000) }
+    else if (m.effect === 'guard') { gd = true; setGuard(true); setMsg(`${mine} braced itself! 🛡️`); await wait(900) }
+    else if (m.effect === 'weaken') { atk = Math.max(0.4, foeAtk * 0.7); setFoeAtk(atk); setMsg(`${name}'s attacks got weaker! 😤`); await wait(900) }
     setFx({})
     if (left <= 1) { setMsg(`${name} is barely standing! Throw an orb now!`); setPhase('menu'); return }
-    const wm = wildMove(e, n), back = damage(`wild-hit:${e.id}:${n}`, e.level, lead.level, wm, lead.family, WILD_HIT)
-    setMsg(`Wild ${name} used ${wm.name}!`); setFx({ foe: 'lunge' }); await wait(380)
-    const mineLeft = Math.max(0, myHp - back); setMyHp(mineLeft); setFx({ me: 'hit' }); playSfx('slash'); await wait(700); setFx({})
-    if (mineLeft <= 0) { setMsg(`${mine} is worn out! Your hero steps in with the orbs.`); await wait(400) }
+    if (dz && dozes(e, n)) { setMsg(`${name} is dozing… 💤`); await wait(1000); setMsg(`What will ${mine} do?`); setPhase('menu'); return }
+    const wm = wildMove(e, n)
+    setMsg(`Wild ${name} used ${wm.name}!`); setFx({ foe: 'lunge' }); await wait(420)
+    if (!moveHits(`wild-acc:${e.id}:${n}`, wm)) { setFx({}); setMsg('…but it missed!'); await wait(900) }
+    else {
+      const back = Math.round(damage(`wild-hit:${e.id}:${n}`, e.level, lead.level, wm, lead.family, WILD_HIT) * atk * (gd ? 0.3 : 1))
+      mineNow = Math.max(0, mineNow - back); setMyHp(mineNow); setFx({ me: 'hit' }); playSfx('slash'); await wait(700); setFx({})
+      if (gd) { setGuard(false); setMsg(`${mine}'s guard soaked up most of it!`); await wait(800) }
+    }
+    if (mineNow <= 0) { setMsg(`${mine} is worn out! Your hero steps in with the orbs.`); await wait(400) }
     else setMsg(left < 35 ? `${name} is getting tired… (${left}% HP)` : `What will ${mine} do?`)
     setPhase('menu')
   }
   const doThrow = (cost: number) => {
-    const hp = lead && turn > 0 ? foeHp : 100
-    if (!throwOrb(e.id, cost, hp)) return
+    const hp = lead && turn > 0 ? foeHp : 100, dz = !!lead && drowsy
+    if (!throwOrb(e.id, cost, hp, dz)) return
     setThrowHp(hp); setOrb(cost); setPhase('throw')
-    window.setTimeout(() => { setPhase('wobble'); let n = 0; const t = window.setInterval(() => { n++; setWob(n); if (n >= wobbles(e, cost, hp)) { clearInterval(t); window.setTimeout(() => { const ok = throwHolds(e, cost, hp); setPhase(ok ? 'caught' : 'escaped'); playMusic(ok ? 'caught' : 'escaped') }, 450) } }, 650) }, 700)
+    window.setTimeout(() => { setPhase('wobble'); let n = 0; const t = window.setInterval(() => { n++; setWob(n); if (n >= wobbles(e, cost, hp, dz)) { clearInterval(t); window.setTimeout(() => { const ok = throwHolds(e, cost, hp, dz); setPhase(ok ? 'caught' : 'escaped'); playMusic(ok ? 'caught' : 'escaped') }, 450) } }, 650) }, 700)
   }
   const gold = g.gold.spendable, hpNow = lead && turn > 0 ? foeHp : 100
   return (
     <div className="encounter-backdrop" role="dialog" aria-label={`Wild ${name}`} data-testid="encounter">
       <div className={`encounter ${e.shiny ? 'shiny' : ''} place-${e.place}`}>
         <div className="enc-field">
-          <div className="enc-foe-info"><b>{name}</b> <span>Lv{e.level}</span><TypeTag fam={e.family} /><div className={`hpbar ${foeHp < 25 ? 'low' : foeHp < 55 ? 'mid' : ''}`} data-testid="foe-hp" data-hp={foeHp}><i style={{ width: `${foeHp}%` }} /></div></div>
+          <div className="enc-foe-info"><b>{name}</b> <span>Lv{e.level}</span><TypeTag fam={e.family} />{(drowsy || foeAtk < 1) && <span className="enc-status" data-testid="foe-status">{drowsy && '💤'}{foeAtk < 1 && '😤'}</span>}<div className={`hpbar ${foeHp < 25 ? 'low' : foeHp < 55 ? 'mid' : ''}`} data-testid="foe-hp" data-hp={foeHp}><i style={{ width: `${foeHp}%` }} /></div></div>
           <div className="enc-pad foe" />
           <div className={`enc-foe ${phase === 'intro' ? 'enter' : ''} ${phase === 'throw' ? 'absorb' : ''} ${phase === 'wobble' || phase === 'caught' ? 'gone' : ''} ${phase === 'escaped' ? 'flee' : ''} ${fx.foe ?? ''}`}>
             <CritterArt fam={e.family} stage={e.stage} shiny={e.shiny} size={120} />
@@ -107,7 +122,7 @@ function EncounterScreen({ e, onClose }: { e: Encounter; onClose: () => void }) 
           {lead && (
             <>
               <div className={`enc-mine ${phase === 'intro' ? 'sendout' : ''} ${myHp <= 0 ? 'tired' : ''} ${fx.me ?? ''}`} data-testid="my-critter"><CritterArt fam={lead.family} stage={lead.stage} shiny={lead.shiny} size={132} /></div>
-              <div className="enc-my-info"><b>{mine}</b> <span>Lv{lead.level}</span><div className={`hpbar ${myHp < 25 ? 'low' : myHp < 55 ? 'mid' : ''}`} data-testid="my-hp"><i style={{ width: `${myHp}%` }} /></div></div>
+              <div className="enc-my-info"><b>{mine}</b> <span>Lv{lead.level}</span>{guard && <span className="enc-status">🛡️</span>}<div className={`hpbar ${myHp < 25 ? 'low' : myHp < 55 ? 'mid' : ''}`} data-testid="my-hp"><i style={{ width: `${myHp}%` }} /></div></div>
             </>
           )}
         </div>
@@ -117,12 +132,16 @@ function EncounterScreen({ e, onClose }: { e: Encounter; onClose: () => void }) 
             <>
               {lead && (
                 <div className="enc-actions moves">
-                  {movesOf(lead.family).map((m, i) => (
-                    <button key={m.name} disabled={!fought || foeHp <= 1} onClick={() => attack(m)} data-testid={`move-${i}`} title={m.blurb}
-                      style={m.type ? { ['--mt' as string]: TYPES[m.type].color } : undefined} className={m.type ? 'typed' : ''}>
-                      {m.type ? TYPES[m.type].icon : '👊'} {m.name} <small>{typeMult(m.type, e.family) > 1 ? 'great vs it' : typeMult(m.type, e.family) < 1 ? 'weak vs it' : m.type ? 'strong' : 'gentle'}</small>
-                    </button>
-                  ))}
+                  {lead.moves.map((id, i) => {
+                    const m = MOVES[id], mult = typeMult(m.type, e.family)
+                    const tag = m.power <= 0 ? EFFECT_INFO[m.effect].label : mult > 1 ? 'great vs it' : mult < 1 ? 'weak vs it' : m.power >= 1.4 ? 'strong · can miss' : m.power < 0.7 ? 'gentle' : m.effect === 'drain' ? 'drains HP' : 'attack'
+                    return (
+                      <button key={id} disabled={!fought || foeHp <= 1} onClick={() => attack(m)} data-testid={`move-${i}`} data-effect={m.effect} title={m.blurb}
+                        style={m.type ? { ['--mt' as string]: TYPES[m.type].color } : undefined} className={m.type ? 'typed' : ''}>
+                        {m.power > 0 ? (m.type ? TYPES[m.type].icon : '👊') : EFFECT_INFO[m.effect].icon} {m.name} <small>{tag}</small>
+                      </button>
+                    )
+                  })}
                 </div>
               )}
               <div className="enc-actions">
@@ -130,7 +149,7 @@ function EncounterScreen({ e, onClose }: { e: Encounter; onClose: () => void }) 
                   const ok = o.cost <= gold
                   return (
                     <button key={o.id} disabled={!ok} onClick={() => doThrow(o.cost)} data-testid={`orb-${o.id}`} title={ok ? '' : `Needs ${o.cost} gold`}>
-                      <span className="orb-dot" style={{ background: o.color }} /> {o.name} <small>{o.cost ? `🪙${o.cost}` : 'free'} · {Math.round(catchChance(e, o.cost, hpNow) * 100)}%</small>
+                      <span className="orb-dot" style={{ background: o.color }} /> {o.name} <small>{o.cost ? `🪙${o.cost}` : 'free'} · {Math.round(catchChance(e, o.cost, hpNow, !!lead && drowsy) * 100)}%</small>
                     </button>
                   )
                 })}
@@ -213,8 +232,77 @@ function GymFight({ gym, lead, onDone }: { gym: Gym; lead: Critter; onDone: (won
           <div className="enc-my-info"><b>{critterName(lead.family, lead.stage).toUpperCase()}</b> <span>Lv{lead.level}</span><div className="hpbar"><i style={{ width: `${myHp}%` }} /></div></div>
         </div>
         <div className="enc-box">
-          <p className="enc-text">{won == null ? `${gym.leader}: "${gym.quote}"` : won ? `You beat ${gym.leader}! You earned the ${gym.badge} and 🪙 ${gym.gold} gold!` : `${gym.leader} won this time. Train a little more!`}</p>
+          <p className="enc-text">{won == null ? (t === 0 || !lead.moves.length ? `${gym.leader}: "${gym.quote}"` : `${critterName(lead.family, lead.stage).toUpperCase()} used ${MOVES[lead.moves[(t - 1) % lead.moves.length]].name}!`) : won ? `You beat ${gym.leader}! You earned the ${gym.badge} and 🪙 ${gym.gold} gold!` : `${gym.leader} won this time. Train a little more!`}</p>
           {won != null && <div className="enc-actions"><button className="primary" onClick={() => onDone(won)} data-testid="gym-done">{won ? `${gym.icon} Take the badge` : 'Back'}</button></div>}
+        </div>
+      </div>
+    </div>
+  )
+}
+
+const MOVES_KEY = 'focus-todo-moves-seen' // per device: how many of its moves you've seen each critter learn
+const readSeenMoves = (): Record<string, number> => { try { return JSON.parse(localStorage.getItem(MOVES_KEY) ?? '{}') } catch { return {} } }
+const writeSeenMoves = (m: Record<string, number>) => { try { localStorage.setItem(MOVES_KEY, JSON.stringify(m)) } catch { /* fine */ } }
+
+function MoveChip({ m }: { m: Move }) {
+  return <span className="move-chip" title={m.blurb} style={m.type ? { ['--mt' as string]: TYPES[m.type].color } : undefined}>{m.power > 0 ? (m.type ? TYPES[m.type].icon : '👊') : EFFECT_INFO[m.effect].icon} {m.name}</span>
+}
+const moveStats = (m: Move) => [m.power > 0 ? `Power ${Math.round(m.power * 100)}` : EFFECT_INFO[m.effect].label, m.acc < 1 ? `${Math.round(m.acc * 100)}% accurate` : '', m.effect === 'drain' ? 'heals half' : ''].filter(Boolean).join(' · ')
+
+/** "CINDROP learned Blaze Charge!" — or, with four moves already, pick one to forget (or skip it: it can be swapped in later). */
+function LearnMove({ c, move, onDone }: { c: Critter; move: Move; onDone: () => void }) {
+  const setMoves = useStore((s) => s.setMoves), name = critterName(c.family, c.stage).toUpperCase()
+  useEffect(() => { playMusic('badge') }, [])
+  const known = learnedMoves(c.family, c.level), k = known.indexOf(move.id), using = c.moves.includes(move.id)
+  const dropped = using && k >= MAX_MOVES ? known.slice(0, k).reverse().find((id) => !c.moves.includes(id)) : undefined
+  return (
+    <div className="encounter-backdrop" role="dialog" aria-label="New move" data-testid="learn-move">
+      <div className="learn-move">
+        <CritterArt fam={c.family} stage={c.stage} shiny={c.shiny} size={110} className="learn-art" />
+        <p className="enc-text">{using ? `${name} learned ${move.name.toUpperCase()}!` : `${name} wants to learn ${move.name.toUpperCase()}… but it already knows ${MAX_MOVES} moves.`}</p>
+        <div className="learn-new"><MoveChip m={move} /> <small>{moveStats(move)} — {move.blurb}</small></div>
+        {using ? (
+          <div className="enc-actions">
+            {dropped && <p className="hint learn-note">To make room it stopped using {MOVES[dropped].name}.</p>}
+            {dropped && <button onClick={() => { setMoves(c.id, c.moves.map((id) => (id === move.id ? dropped : id))); onDone() }} data-testid="learn-keep">Keep {MOVES[dropped].name} instead</button>}
+            <button className="primary" onClick={onDone} data-testid="learn-ok">Awesome!</button>
+          </div>
+        ) : (
+          <div className="enc-actions">
+            <p className="hint learn-note">Which move should it forget? (It can always relearn it from the Moves menu.)</p>
+            {c.moves.map((id) => <button key={id} onClick={() => { setMoves(c.id, c.moves.map((x) => (x === id ? move.id : x))); onDone() }} data-testid={`forget-${id}`}>Forget {MOVES[id].name}</button>)}
+            <button className="primary" onClick={onDone} data-testid="learn-skip">Keep my moves</button>
+          </div>
+        )}
+      </div>
+    </div>
+  )
+}
+
+/** Pick up to four of the moves a critter has learned; see what it learns next. */
+function MoveManager({ c, onClose }: { c: Critter; onClose: () => void }) {
+  const setMoves = useStore((s) => s.setMoves), [sel, setSel] = useState<string[]>(c.moves)
+  const toggle = (id: string) => setSel((x) => (x.includes(id) ? x.filter((y) => y !== id) : x.length < MAX_MOVES ? [...x, id] : x))
+  return (
+    <div className="encounter-backdrop" role="dialog" aria-label={`${critterName(c.family, c.stage)}'s moves`} data-testid="move-manager" onClick={(ev) => { if (ev.target === ev.currentTarget) onClose() }}>
+      <div className="move-manager">
+        <h4><CritterArt fam={c.family} stage={c.stage} shiny={c.shiny} size={44} /> {critterName(c.family, c.stage)}'s moves <small>Lv{c.level} · pick up to {MAX_MOVES}</small></h4>
+        <ul>
+          {learnset(c.family).map(({ level, move: m }) => {
+            const known = level <= c.level, on = sel.includes(m.id)
+            return (
+              <li key={m.id} className={`${known ? '' : 'locked'} ${on ? 'on' : ''}`}>
+                <button disabled={!known || (!on && sel.length >= MAX_MOVES)} onClick={() => toggle(m.id)} data-testid={`mm-${m.id}`} aria-pressed={on}>
+                  <MoveChip m={m} /> <small>{known ? moveStats(m) : `Learns at Lv${level}`}</small> <span className="mm-check">{on ? '✓' : known ? '' : '🔒'}</span>
+                </button>
+              </li>
+            )
+          })}
+        </ul>
+        {sel.length >= MAX_MOVES && <p className="hint learn-note">All {MAX_MOVES} slots are full: untick a move to swap another one in.</p>}
+        <div className="enc-actions">
+          <button onClick={onClose}>Cancel</button>
+          <button className="primary" disabled={!sel.length} onClick={() => { setMoves(c.id, sel); onClose() }} data-testid="mm-save">Save moves ({sel.length}/{MAX_MOVES})</button>
         </div>
       </div>
     </div>
@@ -234,6 +322,15 @@ export function Wilds() {
     if (fresh.length) { const m = { ...evoSeen }; for (const c of fresh) m[c.id] = c.stage; writeEvo(m); setEvoSeen(m) }
   }, [w.party, evoSeen])
   useEffect(() => { if (musicEnabled()) playMusic('route'); return () => stopMusic() }, [])
+  // new moves: like evolutions, each plays once per device; critters you haven't seen yet start with what they know
+  const [movesSeen, setMovesSeen] = useState(readSeenMoves), [managing, setManaging] = useState<string | null>(null)
+  useEffect(() => {
+    const fresh = w.party.filter((c) => movesSeen[c.id] == null)
+    if (fresh.length) { const m = { ...movesSeen }; for (const c of fresh) m[c.id] = learnedMoves(c.family, c.level).length; writeSeenMoves(m); setMovesSeen(m) }
+  }, [w.party, movesSeen])
+  const learner = evolving ? undefined : w.party.find((c) => movesSeen[c.id] != null && learnedMoves(c.family, c.level).length > movesSeen[c.id])
+  const newMove = learner ? MOVES[learnedMoves(learner.family, learner.level)[movesSeen[learner.id]]] : undefined
+  const managed = w.party.find((c) => c.id === managing)
 
   return (
     <div className="panel wilds" data-testid="wilds">
@@ -271,6 +368,8 @@ export function Wilds() {
                 <TypeTag fam={c.family} />
                 <div className="meter" title={`${Math.max(0, Math.round(span - into))} focus min to Lv${c.level + 1}`}><div style={{ width: `${Math.min(100, (into / span) * 100)}%` }} /></div>
                 <small className="hint">{c.level >= 100 ? 'Max level' : `${hm(c.nextLevelIn)} to Lv${c.level + 1}`}{nextEvo ? ` · evolves at Lv${nextEvo}` : ''}</small>
+                <div className="cc-moves" data-testid="cc-moves">{c.moves.map((id) => <MoveChip key={id} m={MOVES[id]} />)}</div>
+                <button className="cc-moves-btn" onClick={() => setManaging(c.id)} data-testid="moves-btn">Moves ({learnedMoves(c.family, c.level).length} learned)</button>
                 {isLead ? <span className="lead-tag">★ Lead</span> : <button className="cc-lead" onClick={() => setLead(c.id)}>Make lead</button>}
               </div>
             )
@@ -314,6 +413,8 @@ export function Wilds() {
 
       {open && <EncounterScreen key={open.id} e={open} onClose={() => setOpen(null)} />}
       {!open && !fight && evolving && <Evolution c={evolving} from={evoSeen[evolving.id]} onDone={() => { const m = { ...evoSeen, [evolving.id]: evolving.stage }; writeEvo(m); setEvoSeen(m); playMusic('route') }} />}
+      {!open && !fight && learner && newMove && <LearnMove key={`${learner.id}:${newMove.id}`} c={learner} move={newMove} onDone={() => { const m = { ...movesSeen, [learner.id]: movesSeen[learner.id] + 1 }; writeSeenMoves(m); setMovesSeen(m); playMusic('route') }} />}
+      {managed && <MoveManager c={managed} onClose={() => setManaging(null)} />}
       {fight && w.lead && <GymFight gym={fight} lead={w.lead} onDone={() => setFight(null)} />}
     </div>
   )

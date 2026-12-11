@@ -9,7 +9,7 @@ const num = (t) => Number(String(t).replace(/[^\d]/g, ''))
 
 // 60 sessions of 25 min, one a day, the last ones in the past 3 days (so their critters still wait in the grass).
 // `thrown`: orb records already made for the first N encounters (an Ultra Orb each), so the party has grown-up critters.
-const seed = ({ thrown, evoSeen }) => {
+const seed = ({ thrown, evoSeen, movesSeen }) => {
   if (sessionStorage.getItem('seeded')) return
   const tz = Intl.DateTimeFormat().resolvedOptions().timeZone, DAY = 86400000, sod = new Date(); sod.setHours(0, 0, 0, 0)
   const sessions = []
@@ -21,6 +21,7 @@ const seed = ({ thrown, evoSeen }) => {
     activeTaskId: null, mode: 'focus', status: 'idle', endsAt: null, remainingMs: 1500000, resumedAt: null, startedAt: null, focusCount: 0, timerUpdatedAt: 0, prefsUpdatedAt: 0, cursor: 0, dirty: {} } }))
   localStorage.setItem('focus-todo-journey-seen', '999999')
   if (evoSeen) localStorage.setItem('focus-todo-evolutions-seen', JSON.stringify(evoSeen))
+  if (movesSeen) localStorage.setItem('focus-todo-moves-seen', JSON.stringify(movesSeen))
   sessionStorage.setItem('seeded', '1')
 }
 
@@ -143,6 +144,43 @@ const seed = ({ thrown, evoSeen }) => {
   await S.goto(BASE)
   await S.waitForSelector('[data-testid=arena-partner]'); step('the partner fights beside the hero in the arena')
   if (SHOT) await S.locator('[data-testid=arena]').screenshot({ path: `${SHOT}/wilds-arena.png` })
+
+  // ---- L: grown critters learn new moves. w0 was last seen knowing 1 move, so each move since then gets its pop-up.
+  const allSeen = Object.fromEntries(Array.from({ length: 20 }, (_, i) => [`w${i}`, 2]))
+  const L = await open({ thrown: 20, evoSeen: allSeen, movesSeen: { w0: 1 } })
+  const paths = new Set(); let pops = 0
+  for (; pops < 10; pops++) {
+    if (!(await L.locator('[data-testid=learn-move]').count())) { await L.waitForTimeout(300); if (!(await L.locator('[data-testid=learn-move]').count())) break }
+    const txt = (await L.textContent('[data-testid=learn-move] .enc-text')).trim()
+    if (pops === 0 && SHOT) await L.waitForTimeout(700), await L.screenshot({ path: `${SHOT}/wilds-learn.png` })
+    if (await L.locator('[data-testid^=forget-]').count()) {
+      paths.add('forget'); step(`pop-up: "${txt}"`)
+      if (!paths.has('skipped')) { paths.add('skipped'); await L.click('[data-testid=learn-skip]') } else { await L.locator('[data-testid^=forget-]').first().click(); paths.add('forgot') }
+    } else { paths.add('learned'); step(`pop-up: "${txt}"`); await L.click('[data-testid=learn-ok]') }
+    await L.waitForTimeout(200)
+  }
+  assert.ok(pops >= 3, `pops ${pops}`); assert.ok(paths.has('learned') && paths.has('forgot'), [...paths].join()); step(`${pops} move pop-ups: auto-learned when there was room, "forget a move?" when it already knew four`)
+  await L.reload(); await L.click('nav button:text("Journey")'); await L.waitForSelector('[data-testid=wilds]'); await L.waitForTimeout(500)
+  assert.equal(await L.locator('[data-testid=learn-move]').count(), 0); step('move pop-ups do not replay after a reload')
+  // the move manager: swap moves and keep them
+  const card = L.locator('[data-testid=critter]').first(), chips0 = await card.locator('.move-chip').allTextContents()
+  assert.equal(chips0.length, 4); await card.locator('[data-testid=moves-btn]').click(); await L.waitForSelector('[data-testid=move-manager]')
+  if (SHOT) { await L.waitForTimeout(500); await L.locator('.move-manager').screenshot({ path: `${SHOT}/wilds-moves.png` }) }
+  const on = L.locator('[data-testid=move-manager] li.on button'), off = L.locator('[data-testid=move-manager] li:not(.on):not(.locked) button')
+  assert.ok(await off.count() >= 1, 'something to swap in'); await on.first().click(); const pick = (await off.first().textContent()).trim(); await off.first().click()
+  await L.click('[data-testid=mm-save]'); await L.waitForSelector('[data-testid=move-manager]', { state: 'detached' })
+  const chips1 = await card.locator('.move-chip').allTextContents(); assert.notDeepEqual(chips1, chips0); assert.ok(chips1.some((c) => pick.includes(c.trim())), `${pick} in ${chips1}`)
+  await L.reload(); await L.click('nav button:text("Journey")'); await L.waitForSelector('[data-testid=wilds]')
+  assert.deepEqual(await L.locator('[data-testid=critter]').first().locator('.move-chip').allTextContents(), chips1); step(`swapped moves in the Moves menu (${chips0.join(', ')} → ${chips1.join(', ')}) and they stay after a reload`)
+  // a status move in a real battle
+  await L.locator('[data-testid=grass-patch]').first().click(); await L.waitForSelector('[data-testid=move-3]')
+  const effects = await L.locator('[data-testid^=move-]').evaluateAll((bs) => bs.map((b) => b.dataset.effect)); step(`lead's battle moves: ${(await L.locator('[data-testid^=move-]').allTextContents()).map((t) => t.trim()).join(' | ')}`)
+  const trick = effects.findIndex((x) => x === 'lull' || x === 'weaken')
+  if (trick >= 0) {
+    for (let i = 0; i < 4 && !(await L.locator('[data-testid=foe-status]').count()); i++) { await L.click(`[data-testid=move-${trick}]`); await L.waitForSelector(`[data-testid=move-${trick}]:not([disabled])`, { timeout: 10000 }) }
+    assert.equal(await L.locator('[data-testid=foe-status]').count(), 1); step(`using ${effects[trick] === 'lull' ? 'a sleepy move made it drowsy 💤' : 'a scare move weakened its attacks 😤'}`)
+    if (SHOT) await L.screenshot({ path: `${SHOT}/wilds-status.png` })
+  }
 
   // ---- phone: the battle screen fits
   const P = await open({ thrown: 0 }, { width: 390, height: 844 })
