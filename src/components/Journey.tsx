@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { LANDMARKS, LOOT, RELICS, ROAD_LENGTH, WAYPOINTS, journeyAt, newlyReached, relicBonusText, relicsFound, trail, type Landmark } from '../game/journey'
 import { potion, species } from '../game/petTypes'
 import { Wilds } from './Wilds'
+import { TRAINERS, beatenTrainers, trainerState } from '../game/trainers'
 import { wildsOf } from '../game/critters'
 import { critterPixels } from '../game/critterArt'
 import { heroPixels } from '../game/pixelHero'
@@ -125,6 +126,7 @@ function HeroOnMap({ x, y, walking }: { x: number; y: number; walking: boolean }
 export function Journey() {
   const g = useGame(), sessions = useStore((s) => s.sessions), tz = useStore((s) => s.settings.timeZone)
   const total = g.xp.focusMinutes
+  const unlocksAll = useStore((st) => st.unlocks), beatenT = beatenTrainers(unlocksAll)
   const today = useMemo(() => analyzeSessions(sessions).rows.filter((r) => sessionDay(r.session, tz) === g.today).reduce((a, r) => a + r.minutes, 0), [sessions, tz, g.today])
   const [shown, setShown] = useState(() => { const seen = readSeen(); return seen != null && seen < total ? seen : total })
   const [walking, setWalking] = useState(false)
@@ -192,6 +194,16 @@ export function Journey() {
             {!knownAll && LANDMARKS.slice(nextIdx + 1).map((l) => (
               <g key={l.id} className="fog" filter="url(#fog)" aria-hidden="true"><ellipse cx={l.x} cy={l.y} rx="78" ry="54" fill="#fbf6ea" /><ellipse cx={l.x + 34} cy={l.y - 18} rx="52" ry="40" fill="#ffffff" /><ellipse cx={l.x - 36} cy={l.y + 14} rx="48" ry="34" fill="#f4eedf" /></g>
             ))}
+            {TRAINERS.filter((t) => trainerState(t, total, beatenT) !== 'ahead' && t.at < ROAD_LENGTH).map((t) => {
+              const p = journeyAt(t.at), st = trainerState(t, total, beatenT)
+              return (
+                <g key={t.id} className={`map-trainer ${st}`} transform={`translate(${p.x} ${p.y})`} data-testid={`map-trainer-${t.id}`} data-state={st}>
+                  <title>{st === 'beaten' ? `${t.name} (beaten)` : `${t.name} is waiting for a battle!`}</title>
+                  <circle r="11" fill={st === 'beaten' ? '#9bd68a' : '#e5484d'} stroke="#fff" strokeWidth="3" />
+                  <text y="5" textAnchor="middle" fontSize="14" fontWeight="800" fill="#fff">{st === 'beaten' ? '✓' : '!'}</text>
+                </g>
+              )
+            })}
             <HeroOnMap x={s.x} y={s.y} walking={walking} />
           </svg>
           {walking && travelled > 0 && <div className="journey-banner" role="status">🥾 Walking the {hm(travelled)} you focused since your last visit…</div>}

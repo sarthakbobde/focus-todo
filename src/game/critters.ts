@@ -210,16 +210,8 @@ export function damage(seed: string, atkLevel: number, defLevel: number, move: P
   const gap = Math.max(-0.5, Math.min(0.9, (atkLevel - defLevel) / 25))
   return Math.max(4, Math.round(base * (1 + gap) * move.power * typeMult(move.type, defFamily) * (0.85 + 0.3 * roll(seed))))
 }
-export const WILD_HIT = 15
 /** Does this use of the move land? Strong finishers can miss. */
 export const moveHits = (seed: string, m: Move) => m.acc >= 1 || roll(seed) < m.acc
-/** The wild critter's reply: one of its attacking moves (it doesn't bother with tricks). */
-export function wildMove(e: Encounter, turn: number): Move {
-  const hits = movesOf(e.family, e.level).filter((m) => m.power > 0)
-  return hits[Math.floor(roll(`wild-move:${e.id}:${turn}`) * hits.length)] ?? MOVES.pounce
-}
-/** A drowsy critter dozes through about half its turns. */
-export const dozes = (e: Encounter, turn: number) => roll(`doze:${e.id}:${turn}`) < 0.5
 export const DROWSY_CATCH = 1.3
 
 export const STARTERS = ['sprout', 'cinder', 'puddle'] as const

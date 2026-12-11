@@ -851,3 +851,25 @@ html[data-theme='dark'] .forest3d-canvas { background: #0b1026; }
 .move-manager li.locked button { opacity: .55; }
 .move-manager li small { color: #5a5468; } .mm-check { margin-left: auto; font-weight: 700; }
 .move-manager .move-chip, .learn-move .move-chip { color: #1d1726; background: color-mix(in srgb, var(--mt, #888) 18%, #fff); }
+
+/* road rivals: the alert above the grass, the list, the battle screen and the map pins */
+.trainer-alert { display: flex; align-items: center; gap: 10px; width: 100%; margin: 6px 0 10px; padding: 8px 12px; border-radius: 12px; border: 2px solid #e5484d; background: color-mix(in srgb, #e5484d 10%, var(--surface)); color: var(--text); text-align: left; cursor: pointer; animation: alert-pulse 1.6s ease-in-out infinite; }
+.trainer-alert > span:nth-child(2) { display: grid; gap: 2px; min-width: 0; flex: 1; } .trainer-alert small { color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.trainer-alert .trainer-sprite { width: 40px; height: auto; flex: none; transform: scaleX(-1); }
+.trainer-go { flex: none; font-weight: 800; color: #e5484d; }
+@keyframes alert-pulse { 50% { box-shadow: 0 0 0 4px color-mix(in srgb, #e5484d 25%, transparent); } }
+.trainer-row .trainer-sprite { width: 38px; height: auto; flex: none; transform: scaleX(-1); }
+.trainer-row.ahead { opacity: .7; }
+.encounter.trainer .enc-field { background: linear-gradient(#cfe8ff 0 52%, #b8dc8a 52%); }
+.enc-field .trainer-sprite { position: absolute; right: 70px; top: 18px; width: 104px; height: auto; transform: scaleX(-1); z-index: 1; }
+.enc-field .trainer-sprite.enter { animation: trainer-in .8s ease-out both; }
+@keyframes trainer-in { from { transform: scaleX(-1) translateX(-220px); opacity: 0; } to { transform: scaleX(-1); opacity: 1; } }
+.enc-foe.sendout { animation: sendout .7s ease-out both; } .enc-foe.faint, .enc-mine.faint { transform: translateY(60px); opacity: 0; transition: transform .8s, opacity .8s; }
+.team-pips { display: inline-flex; gap: 3px; } .team-pips i { width: 9px; height: 9px; border-radius: 50%; border: 1.5px solid #2a2438; background: linear-gradient(#e5484d 0 45%, #2a2438 45% 55%, #fff 55%); }
+.team-pips i.down { background: #8a8494; opacity: .6; }
+.trainer-teams { grid-column: 1 / -1; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 13px; font-weight: 700; }
+.trainer-teams .orb-dot { width: 14px; height: 14px; background: linear-gradient(#e5484d 0 45%, #1d1726 45% 55%, #fff 55%); }
+.trainer-prize { grid-column: 1 / -1; margin: 0; font-size: 15px; text-align: center; }
+.map-trainer { cursor: default; } .map-trainer.waiting circle { animation: pin-pulse 1.2s ease-in-out infinite; transform-origin: center; transform-box: fill-box; }
+@keyframes pin-pulse { 50% { transform: scale(1.25); } }
+@media (max-width: 520px) { .enc-field .trainer-sprite { right: 20px; width: 84px } }

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Session, Unlock } from '../types'
 import { critterPixels, CW, CH } from './critterArt'
-import { BEATS, DEX_SIZE, EVOLVE_AT, FAMILIES, GYMS, HABITAT, TYPES, badgeGold, catchChance, damage, encounters, movesOf, MOVES, learnset, learnedMoves, activeMoves, moveHits, wildMove, fightPower, gymBlock, levelsFor, stageAt, throwHolds, wildsOf } from './critters'
+import { BEATS, DEX_SIZE, EVOLVE_AT, FAMILIES, GYMS, HABITAT, TYPES, badgeGold, catchChance, damage, encounters, movesOf, MOVES, learnset, learnedMoves, activeMoves, moveHits, fightPower, gymBlock, levelsFor, stageAt, throwHolds, wildsOf } from './critters'
 
 const MIN = 60_000, DAY = 86_400_000, T0 = Date.UTC(2026, 5, 1, 9)
 const mk = (i: number, minutes = 25): Session => ({ id: `s${i}`, taskId: null, startedAt: T0 + i * DAY, durationMs: minutes * MIN, status: 'completed', updatedAt: T0 })
@@ -158,8 +158,5 @@ describe('moves', () => {
       expect(wildsOf(sessions, [rec(`weak:${x.id}:40`, 0, x.at + 1), rec(`wild:${x.id}`, 0, x.at + 1)]).missed.map((y) => y.id)).toContain(x.id)
       expect(wildsOf(sessions, [rec(`weak:${x.id}:40:z`, 0, x.at + 1), rec(`wild:${x.id}`, 0, x.at + 1)]).party.map((y) => y.id)).toContain(x.id)
     }
-  })
-  it('wild critters only attack with moves that do damage', () => {
-    for (const e of encounters(sessions)) for (let t = 1; t < 6; t++) expect(wildMove(e, t).power).toBeGreaterThan(0)
   })
 })

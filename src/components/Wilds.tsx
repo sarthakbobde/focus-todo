@@ -1,15 +1,17 @@
 import { useEffect, useMemo, useState } from 'react'
 import { musicEnabled, nowPlaying, onMusicChange, playMusic, setMusicEnabled, stopMusic } from '../chiptune'
-import { critterPixels } from '../game/critterArt'
+import { CritterArt, TypeTag } from './CritterArt'
 import {
-  BEATS, DEX_SIZE, EVOLVE_AT, FAMILIES, GYMS, ORBS, STARTERS, TYPES, EFFECT_INFO, MAX_MOVES, MOVES, catchChance, learnedMoves, learnset, critterName, damage, dexNo, dozes, family, fightPower, gymBlock, minutesForLevels, moveHits, typeMult, WILD_HIT, wildMove, wildsOf, wobbles, throwHolds,
+  BEATS, DEX_SIZE, EVOLVE_AT, FAMILIES, GYMS, ORBS, STARTERS, TYPES, EFFECT_INFO, activeMoves, stageAt, MAX_MOVES, MOVES, catchChance, learnedMoves, learnset, critterName, dexNo, family, fightPower, gymBlock, minutesForLevels, wildsOf, wobbles, throwHolds,
   type Critter, type Encounter, type Gym, type Move,
 } from '../game/critters'
 import { LANDMARKS } from '../game/journey'
 import { heroPixels } from '../game/pixelHero'
 import { useGame } from '../game/useGame'
-import { playSfx } from '../sound'
 import { useStore } from '../store'
+import { activeOf, startBattle, WILD_HIT } from '../game/critterBattle'
+import { TRAINERS, asFighter, beatenTrainers, myTeam, trainerState, type Trainer } from '../game/trainers'
+import { InfoBox, MoveButtons, TrainerBattle, TrainerSprite, fighterName, useBattle } from './CritterBattle'
 
 // The tall grass: wild critters from your focus sessions, the orb throw, your party, evolutions, the dex and the gyms.
 
@@ -18,16 +20,6 @@ const readEvo = (): Record<string, number> => { try { return JSON.parse(localSto
 const writeEvo = (m: Record<string, number>) => { try { localStorage.setItem(EVO_KEY, JSON.stringify(m)) } catch { /* fine */ } }
 const placeName = (id: string) => LANDMARKS.find((l) => l.id === id)?.name ?? id
 const hm = (m: number) => { const h = Math.floor(m / 60), r = Math.round(m % 60); return h ? `${h} h ${r} min` : `${r} min` }
-
-export function CritterArt({ fam, stage, shiny = false, size = 64, silhouette = false, className = '' }: { fam: string; stage: number; shiny?: boolean; size?: number; silhouette?: boolean; className?: string }) {
-  const px = useMemo(() => critterPixels(fam, stage, shiny), [fam, stage, shiny])
-  return (
-    <svg viewBox={`0 0 ${px.w} ${px.h}`} width={size * (px.w / px.h)} height={size} shapeRendering="crispEdges" className={`critter-art ${className}`} role="img" aria-label={silhouette ? 'Unknown critter' : critterName(fam, stage)}>
-      {px.rects.map((r, i) => <rect key={i} x={r.x} y={r.y} width={r.w} height={r.h} fill={silhouette ? '#2a2438' : r.fill} />)}
-    </svg>
-  )
-}
-const TypeTag = ({ fam }: { fam: string }) => { const t = family(fam)?.type; return t ? <span className="type-tag" style={{ background: TYPES[t].color }}>{TYPES[t].icon} {TYPES[t].name}</span> : null }
 
 function MusicButton() {
   const [on, setOn] = useState(musicEnabled()), [, force] = useState(0)
@@ -40,18 +32,22 @@ function MusicButton() {
   )
 }
 
-type Phase = 'intro' | 'menu' | 'turn' | 'throw' | 'wobble' | 'caught' | 'escaped'
-const wait = (ms: number) => new Promise((r) => window.setTimeout(r, ms))
-/** A wild battle, handheld style: your lead critter fights the wild one to wear it down, then your hero throws an orb.
- *  The lower its HP when the orb flies, the better the odds. Every hit is decided by the encounter and turn number. */
+type Phase = 'intro' | 'menu' | 'throw' | 'wobble' | 'caught' | 'escaped'
+/** A wild battle, handheld style: your lead critter fights the wild one to wear it down (it never faints), then your
+ *  hero throws an orb. The lower its HP when the orb flies, the better the odds. The rules live in critterBattle.ts. */
 function EncounterScreen({ e, onClose }: { e: Encounter; onClose: () => void }) {
   const g = useGame(), throwOrb = useStore((s) => s.throwOrb), stance = useStore((s) => s.settings.stance), face = useStore((s) => s.settings.face)
   const sessions = useStore((s) => s.sessions), unlocks = useStore((s) => s.unlocks)
   const [lead] = useState(() => wildsOf(sessions, unlocks).lead) // fixed for this battle, even when the party changes
   const [phase, setPhase] = useState<Phase>('intro'), [orb, setOrb] = useState(0), [wob, setWob] = useState(0), [text, setText] = useState('')
-  const [foeHp, setFoeHp] = useState(100), [myHp, setMyHp] = useState(100), [turn, setTurn] = useState(0), [msg, setMsg] = useState('')
-  const [fx, setFx] = useState<{ foe?: string; me?: string }>({}), [throwHp, setThrowHp] = useState(100)
-  const name = critterName(e.family, e.stage).toUpperCase(), mine = lead ? critterName(lead.family, lead.stage).toUpperCase() : ''
+  const [throwHp, setThrowHp] = useState(100)
+  const name = critterName(e.family, e.stage).toUpperCase()
+  const b = useBattle(
+    () => startBattle(`wild:${e.id}`, lead ? [asFighter(lead)] : [], [{ family: e.family, stage: e.stage, level: e.level, shiny: e.shiny, moves: activeMoves(e.family, e.level), hp: 100 }], { foeBase: WILD_HIT, smart: false, floor: 1 }),
+    (v, who) => (who === 'me' ? fighterName(activeOf(v.me)) : `Wild ${name}`),
+  )
+  const { state, shown, busy, msg, setMsg, fx } = b
+  const myHp = lead ? activeOf(shown.me).hp : 0, foeHp = activeOf(shown.foe).hp
   const hero = useMemo(() => heroPixels(g.equipped, stance, face), [g.equipped, stance, face])
   const full = phase === 'intro' ? `${e.shiny ? '✨ A SHINY ' : 'A wild '}${name} appeared!` : phase === 'throw' || phase === 'wobble' ? `Your hero threw a ${ORBS.find((o) => o.cost === orb)!.name}!` : phase === 'caught' ? `Gotcha! ${name} was caught!` : phase === 'escaped' ? `Oh no! ${name} broke free and ran away!` : msg
   useEffect(() => { // typewriter text box
@@ -63,51 +59,27 @@ function EncounterScreen({ e, onClose }: { e: Encounter; onClose: () => void }) 
     playMusic('appear', 'battle')
     const t = window.setTimeout(() => { setMsg(lead ? `Go, ${critterName(lead.family, lead.stage).toUpperCase()}! Wear it down, then throw.` : 'What will you throw?'); setPhase('menu') }, 1500)
     return () => { clearTimeout(t); playMusic('route') }
-  }, [lead])
-  const [drowsy, setDrowsy] = useState(false), [guard, setGuard] = useState(false), [foeAtk, setFoeAtk] = useState(1)
-  const fought = lead && myHp > 0
-  const attack = async (m: Move) => {
-    if (!lead || phase !== 'menu') return
-    setPhase('turn'); const n = turn + 1; setTurn(n)
-    let left = foeHp, mineNow = myHp, dz = drowsy, gd = guard, atk = foeAtk
-    setMsg(`${mine} used ${m.name}!`); setFx({ me: m.power > 0 ? 'lunge' : 'glow' }); playSfx(m.power > 0 ? 'hit' : 'magic'); await wait(420)
-    if (!moveHits(`acc:${e.id}:${n}`, m)) { setFx({}); setMsg('…but it missed!'); await wait(900) }
-    else if (m.power > 0) { // hit or drain
-      const hit = damage(`battle:${e.id}:${n}`, lead.level, e.level, m, e.family), mult = typeMult(m.type, e.family)
-      left = Math.max(1, foeHp - hit); setFoeHp(left); setFx({ foe: 'hit' }); await wait(620)
-      if (mult > 1) { setMsg('A great hit! It really felt that!'); await wait(900) } else if (mult < 1) { setMsg('It shrugged most of it off…'); await wait(900) }
-      if (m.effect === 'drain') { const got = Math.min(100 - mineNow, Math.round(hit / 2)); mineNow += got; setMyHp(mineNow); setMsg(`${mine} drained ${got} HP!`); await wait(900) }
-    } else if (m.effect === 'heal') { mineNow = Math.min(100, myHp + 35); setMyHp(mineNow); setMsg(`${mine} feels refreshed! 💚`); await wait(900) }
-    else if (m.effect === 'lull') { dz = true; setDrowsy(true); setMsg(drowsy ? `${name} is already drowsy… 💤` : `${name} grew drowsy… 💤 (easier to catch)`); await wait(1000) }
-    else if (m.effect === 'guard') { gd = true; setGuard(true); setMsg(`${mine} braced itself! 🛡️`); await wait(900) }
-    else if (m.effect === 'weaken') { atk = Math.max(0.4, foeAtk * 0.7); setFoeAtk(atk); setMsg(`${name}'s attacks got weaker! 😤`); await wait(900) }
-    setFx({})
-    if (left <= 1) { setMsg(`${name} is barely standing! Throw an orb now!`); setPhase('menu'); return }
-    if (dz && dozes(e, n)) { setMsg(`${name} is dozing… 💤`); await wait(1000); setMsg(`What will ${mine} do?`); setPhase('menu'); return }
-    const wm = wildMove(e, n)
-    setMsg(`Wild ${name} used ${wm.name}!`); setFx({ foe: 'lunge' }); await wait(420)
-    if (!moveHits(`wild-acc:${e.id}:${n}`, wm)) { setFx({}); setMsg('…but it missed!'); await wait(900) }
-    else {
-      const back = Math.round(damage(`wild-hit:${e.id}:${n}`, e.level, lead.level, wm, lead.family, WILD_HIT) * atk * (gd ? 0.3 : 1))
-      mineNow = Math.max(0, mineNow - back); setMyHp(mineNow); setFx({ me: 'hit' }); playSfx('slash'); await wait(700); setFx({})
-      if (gd) { setGuard(false); setMsg(`${mine}'s guard soaked up most of it!`); await wait(800) }
-    }
-    if (mineNow <= 0) { setMsg(`${mine} is worn out! Your hero steps in with the orbs.`); await wait(400) }
-    else setMsg(left < 35 ? `${name} is getting tired… (${left}% HP)` : `What will ${mine} do?`)
-    setPhase('menu')
+  }, [lead, setMsg])
+  const attack = async (id: string) => {
+    const next = await b.run({ move: id }); if (!next) return
+    const left = activeOf(next.foe).hp, me = activeOf(next.me)
+    if (left <= 1) setMsg(`${name} is barely standing! Throw an orb now!`)
+    else if (me.hp <= 0) setMsg(`${fighterName(me)} is worn out! Your hero steps in with the orbs.`)
+    else setMsg(left < 35 ? `${name} is getting tired… (${left}% HP)` : `What will ${fighterName(me)} do?`)
   }
+  const fought = !!lead && state.turn > 0, hpNow = fought ? activeOf(state.foe).hp : 100, drowsy = fought && state.foe.drowsy
   const doThrow = (cost: number) => {
-    const hp = lead && turn > 0 ? foeHp : 100, dz = !!lead && drowsy
+    const hp = hpNow, dz = drowsy
     if (!throwOrb(e.id, cost, hp, dz)) return
     setThrowHp(hp); setOrb(cost); setPhase('throw')
     window.setTimeout(() => { setPhase('wobble'); let n = 0; const t = window.setInterval(() => { n++; setWob(n); if (n >= wobbles(e, cost, hp, dz)) { clearInterval(t); window.setTimeout(() => { const ok = throwHolds(e, cost, hp, dz); setPhase(ok ? 'caught' : 'escaped'); playMusic(ok ? 'caught' : 'escaped') }, 450) } }, 650) }, 700)
   }
-  const gold = g.gold.spendable, hpNow = lead && turn > 0 ? foeHp : 100
+  const gold = g.gold.spendable
   return (
     <div className="encounter-backdrop" role="dialog" aria-label={`Wild ${name}`} data-testid="encounter">
       <div className={`encounter ${e.shiny ? 'shiny' : ''} place-${e.place}`}>
         <div className="enc-field">
-          <div className="enc-foe-info"><b>{name}</b> <span>Lv{e.level}</span><TypeTag fam={e.family} />{(drowsy || foeAtk < 1) && <span className="enc-status" data-testid="foe-status">{drowsy && '💤'}{foeAtk < 1 && '😤'}</span>}<div className={`hpbar ${foeHp < 25 ? 'low' : foeHp < 55 ? 'mid' : ''}`} data-testid="foe-hp" data-hp={foeHp}><i style={{ width: `${foeHp}%` }} /></div></div>
+          <InfoBox side={shown.foe} who="foe" testid="foe-hp" />
           <div className="enc-pad foe" />
           <div className={`enc-foe ${phase === 'intro' ? 'enter' : ''} ${phase === 'throw' ? 'absorb' : ''} ${phase === 'wobble' || phase === 'caught' ? 'gone' : ''} ${phase === 'escaped' ? 'flee' : ''} ${fx.foe ?? ''}`}>
             <CritterArt fam={e.family} stage={e.stage} shiny={e.shiny} size={120} />
@@ -122,34 +94,21 @@ function EncounterScreen({ e, onClose }: { e: Encounter; onClose: () => void }) 
           {lead && (
             <>
               <div className={`enc-mine ${phase === 'intro' ? 'sendout' : ''} ${myHp <= 0 ? 'tired' : ''} ${fx.me ?? ''}`} data-testid="my-critter"><CritterArt fam={lead.family} stage={lead.stage} shiny={lead.shiny} size={132} /></div>
-              <div className="enc-my-info"><b>{mine}</b> <span>Lv{lead.level}</span>{guard && <span className="enc-status">🛡️</span>}<div className={`hpbar ${myHp < 25 ? 'low' : myHp < 55 ? 'mid' : ''}`} data-testid="my-hp"><i style={{ width: `${myHp}%` }} /></div></div>
+              <InfoBox side={shown.me} who="me" testid="my-hp" />
             </>
           )}
         </div>
         <div className="enc-box">
           <p className="enc-text" data-testid="enc-text">{text}<span className="caret">▼</span></p>
-          {phase === 'menu' && (
+          {phase === 'menu' && !busy && (
             <>
-              {lead && (
-                <div className="enc-actions moves">
-                  {lead.moves.map((id, i) => {
-                    const m = MOVES[id], mult = typeMult(m.type, e.family)
-                    const tag = m.power <= 0 ? EFFECT_INFO[m.effect].label : mult > 1 ? 'great vs it' : mult < 1 ? 'weak vs it' : m.power >= 1.4 ? 'strong · can miss' : m.power < 0.7 ? 'gentle' : m.effect === 'drain' ? 'drains HP' : 'attack'
-                    return (
-                      <button key={id} disabled={!fought || foeHp <= 1} onClick={() => attack(m)} data-testid={`move-${i}`} data-effect={m.effect} title={m.blurb}
-                        style={m.type ? { ['--mt' as string]: TYPES[m.type].color } : undefined} className={m.type ? 'typed' : ''}>
-                        {m.power > 0 ? (m.type ? TYPES[m.type].icon : '👊') : EFFECT_INFO[m.effect].icon} {m.name} <small>{tag}</small>
-                      </button>
-                    )
-                  })}
-                </div>
-              )}
+              {lead && <MoveButtons f={activeOf(shown.me)} foe={activeOf(shown.foe)} disabled={myHp <= 0 || foeHp <= 1} onPick={attack} />}
               <div className="enc-actions">
                 {ORBS.map((o) => {
                   const ok = o.cost <= gold
                   return (
                     <button key={o.id} disabled={!ok} onClick={() => doThrow(o.cost)} data-testid={`orb-${o.id}`} title={ok ? '' : `Needs ${o.cost} gold`}>
-                      <span className="orb-dot" style={{ background: o.color }} /> {o.name} <small>{o.cost ? `🪙${o.cost}` : 'free'} · {Math.round(catchChance(e, o.cost, hpNow, !!lead && drowsy) * 100)}%</small>
+                      <span className="orb-dot" style={{ background: o.color }} /> {o.name} <small>{o.cost ? `🪙${o.cost}` : 'free'} · {Math.round(catchChance(e, o.cost, hpNow, drowsy) * 100)}%</small>
                     </button>
                   )
                 })}
@@ -313,7 +272,9 @@ export function Wilds() {
   const sessions = useStore((s) => s.sessions), unlocks = useStore((s) => s.unlocks), setLead = useStore((s) => s.setLead)
   const g = useGame()
   const w = useMemo(() => wildsOf(sessions, unlocks), [sessions, unlocks])
-  const [open, setOpen] = useState<Encounter | null>(null), [fight, setFight] = useState<Gym | null>(null), [view, setView] = useState<'party' | 'dex' | 'gyms'>('party')
+  const [open, setOpen] = useState<Encounter | null>(null), [fight, setFight] = useState<Gym | null>(null), [view, setView] = useState<'party' | 'dex' | 'gyms' | 'trainers'>('party')
+  const [rival, setRival] = useState<Trainer | null>(null), beaten = beatenTrainers(unlocks)
+  const waiting = TRAINERS.filter((t) => trainerState(t, g.xp.focusMinutes, beaten) === 'waiting')
   const [evoSeen, setEvoSeen] = useState(readEvo)
   const evolving = w.party.find((c) => evoSeen[c.id] != null && c.stage > evoSeen[c.id])
   // remember the stage of newly caught critters without playing an evolution for them
@@ -340,6 +301,11 @@ export function Wilds() {
       </div>
       <p className="hint wilds-intro">Every focus session of 10+ minutes rustles the grass where your hero stands on the road. Throw an orb before it runs off (3 days). Longer sessions leave critters drowsier and easier to catch.</p>
 
+      {waiting.length > 0 && w.party.length > 0 && (
+        <button className="trainer-alert" onClick={() => setRival(waiting[0])} data-testid="trainer-alert">
+          <TrainerSprite t={waiting[0]} /> <span><b>❗ {waiting[0].name} spotted you!</b><small>"{waiting[0].quote}" · prize 🪙{waiting[0].prize}{waiting.length > 1 ? ` · ${waiting.length - 1} more rival${waiting.length > 2 ? 's' : ''} waiting` : ''}</small></span> <span className="trainer-go">Battle ⚔️</span>
+        </button>
+      )}
       <div className="grass-row" data-testid="grass">
         {w.pending.length === 0 && <div className="grass-empty">🌾 The grass is still. Finish a focus session and something will stir…</div>}
         {w.pending.slice(0, 8).map((e) => (
@@ -352,7 +318,7 @@ export function Wilds() {
       </div>
 
       <div className="seg shop-tabs" role="tablist">
-        {(['party', 'dex', 'gyms'] as const).map((v) => <button key={v} role="tab" aria-selected={view === v} className={view === v ? 'on' : ''} onClick={() => setView(v)}>{v === 'party' ? `Party ${w.party.length}` : v === 'dex' ? `Critterdex ${w.caught.size}/${DEX_SIZE}` : `Gyms ${w.badges.length}/${GYMS.length}`}</button>)}
+        {(['party', 'dex', 'trainers', 'gyms'] as const).map((v) => <button key={v} role="tab" aria-selected={view === v} className={view === v ? 'on' : ''} onClick={() => setView(v)}>{v === 'party' ? `Party ${w.party.length}` : v === 'dex' ? `Critterdex ${w.caught.size}/${DEX_SIZE}` : v === 'trainers' ? `Rivals ${beaten.size}/${TRAINERS.length}` : `Gyms ${w.badges.length}/${GYMS.length}`}</button>)}
       </div>
 
       {view === 'party' && (
@@ -411,9 +377,28 @@ export function Wilds() {
         </div>
       )}
 
+      {view === 'trainers' && (
+        <div className="gym-list" data-testid="trainers">
+          {TRAINERS.map((t) => {
+            const st = trainerState(t, g.xp.focusMinutes, beaten), far = Math.ceil(t.at - g.xp.focusMinutes)
+            return (
+              <div key={t.id} className={`gym-row trainer-row ${st}`} data-testid={`trainer-${t.id}`} data-state={st}>
+                {st === 'ahead' ? <span className="badge-icon" aria-hidden="true">❔</span> : <TrainerSprite t={t} />}
+                <div className="gym-info">
+                  <b>{st === 'ahead' ? '???' : t.name}</b> <span className="hint">{st === 'ahead' ? `${hm(far)} of focus further down the road` : t.title}</span>
+                  <div className="hint">{st === 'ahead' ? `Prize 🪙${t.prize}` : <>Team: {t.team.map(([f, l]) => `${critterName(f, stageAt(l))} Lv${l}`).join(', ')} · prize 🪙{t.prize}</>}</div>
+                </div>
+                {st === 'beaten' ? <span className="lead-tag">Beaten ✓</span> : st === 'waiting' ? <button className="primary" disabled={!w.party.length} title={w.party.length ? '' : 'Catch or pick a critter first'} onClick={() => setRival(t)} data-testid={`battle-${t.id}`}>Battle!</button> : <span className="hint">Ahead</span>}
+              </div>
+            )
+          })}
+        </div>
+      )}
+
+      {rival && w.party.length > 0 && <TrainerBattle key={rival.id} t={rival} team={myTeam(w.party, w.lead)} onDone={() => setRival(null)} />}
       {open && <EncounterScreen key={open.id} e={open} onClose={() => setOpen(null)} />}
-      {!open && !fight && evolving && <Evolution c={evolving} from={evoSeen[evolving.id]} onDone={() => { const m = { ...evoSeen, [evolving.id]: evolving.stage }; writeEvo(m); setEvoSeen(m); playMusic('route') }} />}
-      {!open && !fight && learner && newMove && <LearnMove key={`${learner.id}:${newMove.id}`} c={learner} move={newMove} onDone={() => { const m = { ...movesSeen, [learner.id]: movesSeen[learner.id] + 1 }; writeSeenMoves(m); setMovesSeen(m); playMusic('route') }} />}
+      {!open && !fight && !rival && evolving && <Evolution c={evolving} from={evoSeen[evolving.id]} onDone={() => { const m = { ...evoSeen, [evolving.id]: evolving.stage }; writeEvo(m); setEvoSeen(m); playMusic('route') }} />}
+      {!open && !fight && !rival && learner && newMove && <LearnMove key={`${learner.id}:${newMove.id}`} c={learner} move={newMove} onDone={() => { const m = { ...movesSeen, [learner.id]: movesSeen[learner.id] + 1 }; writeSeenMoves(m); setMovesSeen(m); playMusic('route') }} />}
       {managed && <MoveManager c={managed} onClose={() => setManaging(null)} />}
       {fight && w.lead && <GymFight gym={fight} lead={w.lead} onDone={() => setFight(null)} />}
     </div>

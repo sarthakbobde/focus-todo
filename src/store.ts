@@ -13,7 +13,8 @@ import { makeDemo } from './demo'
 import { checkSession, overlapMessage, overlapping } from './sessions'
 import { clampNotes, clampSubtasks, reset } from './taskDetails'
 import { feedBlock, feedId, hatchBlock, hatchId, stableOf } from './game/pets'
-import { badgeGold, GYMS, gymBlock, learnedMoves, MAX_MOVES, ORBS, STARTERS, wildsOf } from './game/critters'
+import { GYMS, gymBlock, learnedMoves, MAX_MOVES, ORBS, STARTERS, wildsOf } from './game/critters'
+import { beatenTrainers, critterGold, trainer, trainerState } from './game/trainers'
 import { logTreeSet, seedTreeLog } from './game/trees'
 import { CATALOG, SETTING_OF, balanceFor, inSeason, isOwned, itemFor, spendableGold, spendableXp, type Category } from './game/unlocks'
 import type { Goal, Kind, Mode, Project, Repeat, Session, Settings, Subtask, Task, Unlock } from './types'
@@ -96,6 +97,7 @@ interface State {
   refundGold: () => number // undo every gold purchase (gear, army); returns the gold given back
   throwOrb: (encounterId: string, orbCost: number, hpLeft?: number, drowsy?: boolean) => boolean // false: no such pending encounter, unknown orb, or not enough gold
   setMoves: (critterId: string, moveIds: string[]) => boolean // false: not in your party, or a move it hasn't learned
+  beatTrainer: (trainerId: string) => boolean // false: unknown, not reached yet, already beaten, or no critters
   chooseStarter: (familyId: string) => boolean // false once you already have a starter
   setLead: (critterId: string) => boolean
   challengeGym: (gymId: string) => boolean // true = you won the badge
@@ -136,7 +138,7 @@ export const elapsedMs = (s: Pick<State, 'status' | 'remainingMs' | 'resumedAt'>
 function goldBalance(s: State) {
   const goal = s.goals.find((g) => g.id === 'daily' && !g.deleted), data = { sessions: s.sessions, tasks: s.tasks, projects: s.projects }, today = dayKey(Date.now(), s.settings.timeZone)
   const { report: _report, ...xp } = computeProgress(data, s.settings.timeZone, goal, today)
-  const loot = battleReport(data, s.settings.timeZone, goal, s.unlocks, today).loot + badgeGold(s.unlocks)
+  const loot = battleReport(data, s.settings.timeZone, goal, s.unlocks, today).loot + critterGold(s.unlocks)
   return spendableGold(goldEarned(xp, loot), s.unlocks)
 }
 /** Appends one of your own action records (an unlock) and marks it for sync. */
@@ -298,7 +300,7 @@ export const useStore = create<State>()(
         const goal = s.goals.find((g) => g.id === 'daily' && !g.deleted)
         const data = { sessions: s.sessions, tasks: s.tasks, projects: s.projects }, today = dayKey(Date.now(), s.settings.timeZone)
         const { report: _report, ...xp } = computeProgress(data, s.settings.timeZone, goal, today)
-        const loot = battleReport(data, s.settings.timeZone, goal, s.unlocks, today).loot + badgeGold(s.unlocks) // gold from battles and gym badges
+        const loot = battleReport(data, s.settings.timeZone, goal, s.unlocks, today).loot + critterGold(s.unlocks) // gold from battles, gym badges and road trainers
         const balances = { xp: spendableXp(xp.total, s.unlocks), gold: spendableGold(goldEarned(xp, loot), s.unlocks) }
         if (balanceFor(item, balances) < item.cost) return false
         const u: Unlock = { id: item.id, cost: item.cost, updatedAt: Date.now(), ...demoFlag(s) }
@@ -329,6 +331,13 @@ export const useStore = create<State>()(
         if (!c || moveIds.length < 1 || moveIds.length > MAX_MOVES || new Set(moveIds).size !== moveIds.length) return false
         const known = learnedMoves(c.family, c.level); if (!moveIds.every((id) => known.includes(id))) return false
         return addRecord(`moves:${critterId}:${moveIds.join(',')}`, 0)
+      },
+      beatTrainer: (trainerId) => {
+        const s = get(), t = trainer(trainerId), goal = s.goals.find((g) => g.id === 'daily' && !g.deleted), today = dayKey(Date.now(), s.settings.timeZone)
+        if (!t || !wildsOf(s.sessions, s.unlocks).party.length) return false
+        const minutes = computeProgress({ sessions: s.sessions, tasks: s.tasks, projects: s.projects }, s.settings.timeZone, goal, today).focusMinutes
+        if (trainerState(t, minutes, beatenTrainers(s.unlocks)) !== 'waiting') return false
+        return addRecord(`trainer:${trainerId}`, 0)
       },
       chooseStarter: (familyId) => {
         const s = get()

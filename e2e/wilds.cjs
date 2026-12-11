@@ -72,7 +72,7 @@ const seed = ({ thrown, evoSeen, movesSeen }) => {
     assert.equal(await A.locator('[data-testid=critter]').count(), 1); assert.match(await A.textContent('[data-testid=critter]'), /★ Lead/)
     step(`the caught critter joins the party as lead: ${(await A.textContent('[data-testid=critter] .cc-name')).trim()}`)
   }
-  await A.reload(); await A.click('nav button:text("Journey")'); await A.waitForSelector('[data-testid=wilds]')
+  await A.reload(); await A.waitForSelector('.timer', { timeout: 60000 }); await A.click('nav button:text("Journey")'); await A.waitForSelector('[data-testid=wilds]')
   assert.equal(await A.locator('[data-testid=critter]').count(), caught); assert.equal(await A.locator('[data-testid=grass-patch]').count(), patches - thrownN); step('party and grass survive a reload')
 
   // ---- B: twenty Ultra Orbs thrown long ago: the caught critters have grown with every session since, and some evolved
@@ -87,7 +87,7 @@ const seed = ({ thrown, evoSeen, movesSeen }) => {
   const party = await B.locator('[data-testid=critter]').count(); assert.ok(party >= 3, `party ${party}`)
   const levels = (await B.locator('[data-testid=critter] .cc-lv').allTextContents()).map(num); assert.ok(Math.max(...levels) >= 16, `levels ${levels}`)
   step(`party of ${party}; they grew with the focus since their catch (levels ${levels.join(', ')})`)
-  await B.reload(); await B.click('nav button:text("Journey")'); await B.waitForSelector('[data-testid=wilds]'); await B.waitForTimeout(500)
+  await B.reload(); await B.waitForSelector('.timer', { timeout: 60000 }); await B.click('nav button:text("Journey")'); await B.waitForSelector('[data-testid=wilds]'); await B.waitForTimeout(500)
   assert.equal(await B.locator('[data-testid=evolution]').count(), 0); step('evolutions do not replay after a reload')
 
   assert.equal(await B.locator('[data-testid=journey-follower]').count(), 1); step('the lead critter walks behind the hero on the map')
@@ -160,7 +160,7 @@ const seed = ({ thrown, evoSeen, movesSeen }) => {
     await L.waitForTimeout(200)
   }
   assert.ok(pops >= 3, `pops ${pops}`); assert.ok(paths.has('learned') && paths.has('forgot'), [...paths].join()); step(`${pops} move pop-ups: auto-learned when there was room, "forget a move?" when it already knew four`)
-  await L.reload(); await L.click('nav button:text("Journey")'); await L.waitForSelector('[data-testid=wilds]'); await L.waitForTimeout(500)
+  await L.reload(); await L.waitForSelector('.timer', { timeout: 60000 }); await L.click('nav button:text("Journey")'); await L.waitForSelector('[data-testid=wilds]'); await L.waitForTimeout(500)
   assert.equal(await L.locator('[data-testid=learn-move]').count(), 0); step('move pop-ups do not replay after a reload')
   // the move manager: swap moves and keep them
   const card = L.locator('[data-testid=critter]').first(), chips0 = await card.locator('.move-chip').allTextContents()
@@ -170,7 +170,7 @@ const seed = ({ thrown, evoSeen, movesSeen }) => {
   assert.ok(await off.count() >= 1, 'something to swap in'); await on.first().click(); const pick = (await off.first().textContent()).trim(); await off.first().click()
   await L.click('[data-testid=mm-save]'); await L.waitForSelector('[data-testid=move-manager]', { state: 'detached' })
   const chips1 = await card.locator('.move-chip').allTextContents(); assert.notDeepEqual(chips1, chips0); assert.ok(chips1.some((c) => pick.includes(c.trim())), `${pick} in ${chips1}`)
-  await L.reload(); await L.click('nav button:text("Journey")'); await L.waitForSelector('[data-testid=wilds]')
+  await L.reload(); await L.waitForSelector('.timer', { timeout: 60000 }); await L.click('nav button:text("Journey")'); await L.waitForSelector('[data-testid=wilds]')
   assert.deepEqual(await L.locator('[data-testid=critter]').first().locator('.move-chip').allTextContents(), chips1); step(`swapped moves in the Moves menu (${chips0.join(', ')} → ${chips1.join(', ')}) and they stay after a reload`)
   // a status move in a real battle
   await L.locator('[data-testid=grass-patch]').first().click(); await L.waitForSelector('[data-testid=move-3]')
@@ -182,6 +182,49 @@ const seed = ({ thrown, evoSeen, movesSeen }) => {
     if (SHOT) await L.screenshot({ path: `${SHOT}/wilds-status.png` })
   }
 
+  // ---- T: road rivals. 1500 focus minutes walked: six rivals are waiting; the party (Lv24-30) takes them on.
+  const quiet = Object.fromEntries(Array.from({ length: 20 }, (_, i) => [`w${i}`, 99]))
+  const T = await open({ thrown: 20, evoSeen: allSeen, movesSeen: quiet })
+  await T.waitForSelector('[data-testid=trainer-alert]'); assert.match(await T.textContent('[data-testid=trainer-alert]'), /Snooze-button Sam spotted you!.*5 more rivals waiting/s); step('the road alert: "Snooze-button Sam spotted you!" (+5 more rivals waiting)')
+  assert.equal(await T.locator('.map-trainer.waiting').count(), 6); assert.equal(await T.getAttribute('[data-testid=map-trainer-sam]', 'data-state'), 'waiting'); step('six red pins on the map mark the rivals you walked past')
+  await T.click('[role=tab]:has-text("Rivals")')
+  assert.equal(await T.getAttribute('[data-testid=trainer-simon]', 'data-state'), 'ahead'); assert.match(await T.textContent('[data-testid=trainer-simon]'), /\?\?\?.*further down the road/s); step('rivals further down the road stay hidden: "???"')
+  const tg0 = await gold(T)
+  await T.click('[data-testid=trainer-alert]'); await T.waitForSelector('[data-testid=trainer-battle]')
+  await T.waitForFunction(() => /wants to battle/.test(document.querySelector('[data-testid=enc-text]').textContent))
+  if (SHOT) { await T.waitForTimeout(900); await T.screenshot({ path: `${SHOT}/trainer-intro.png` }) }
+  await T.click('[data-testid=trainer-start]'); await T.waitForSelector('[data-testid=move-0]')
+  const fight = async (p, max = 40) => { // pick the strongest-looking attack each turn; switch when a critter faints
+    for (let i = 0; i < max; i++) {
+      await p.waitForFunction(() => document.querySelector('[data-testid=trainer-done]') || document.querySelector('[data-testid=switch-0]') || (document.querySelector('[data-testid=move-0]') && !document.querySelector('[data-testid=move-0]').disabled), null, { timeout: 15000 })
+      if (await p.locator('[data-testid=trainer-done]').count()) return i
+      if (await p.locator('[data-testid=switch-0]').count()) { await p.locator('[data-testid^=switch-]:not([disabled])').first().click(); continue }
+      const k = await p.locator('[data-testid^=move-]').evaluateAll((bs) => { const hit = bs.findIndex((b) => /great vs it/.test(b.textContent)); return hit >= 0 ? hit : Math.max(0, bs.findIndex((b) => b.dataset.effect === 'hit')) })
+      await p.click(`[data-testid=move-${k}]`)
+      if (i === 1 && SHOT && p === T) { await p.waitForTimeout(500); await p.screenshot({ path: `${SHOT}/trainer-battle.png` }) }
+      await p.waitForTimeout(100)
+    }
+    throw new Error('battle did not end')
+  }
+  const turnsT = await fight(T)
+  await T.waitForFunction(() => /You beat Snooze-button Sam! Sam: .*awake/.test(document.querySelector('[data-testid=enc-text]').textContent)); step(`"${(await T.textContent('[data-testid=enc-text]')).replace('▼', '').trim()}"`); assert.match(await T.textContent('[data-testid=trainer-prize]'), /80 gold/)
+  assert.equal(await T.locator('[data-testid=foe-pips] i.down').count(), 2); step(`beat Sam in ${turnsT} turns: both of his critters fainted; prize 🪙80`)
+  if (SHOT) await T.screenshot({ path: `${SHOT}/trainer-won.png` })
+  await T.click('[data-testid=trainer-done]'); await T.waitForSelector('[data-testid=trainer-battle]', { state: 'detached' })
+  assert.equal(await gold(T), tg0 + 80); assert.equal(await T.getAttribute('[data-testid=trainer-sam]', 'data-state'), 'beaten'); step(`the prize lands in your gold (${tg0} → ${await gold(T)}) and Sam shows "Beaten ✓"`)
+  assert.equal(await T.getAttribute('[data-testid=map-trainer-sam]', 'data-state'), 'beaten'); assert.match(await T.textContent('[data-testid=trainer-alert]'), /Tab-hoarder Tia/); step('his pin turns green and the next rival, Tab-hoarder Tia, steps up')
+  // switch mid-battle, then give up: no prize, she keeps waiting
+  await T.click('[data-testid=trainer-alert]'); await T.click('[data-testid=trainer-start]'); await T.waitForSelector('[data-testid=move-0]:not([disabled])')
+  const first = (await T.textContent('.enc-my-info b')).trim()
+  await T.click('[data-testid=switch-btn]'); await T.locator('[data-testid^=switch-]:not([disabled]):not([data-testid=switch-btn])').first().click()
+  await T.waitForFunction((f) => document.querySelector('.enc-my-info b').textContent.trim() !== f, first, { timeout: 8000 })
+  step(`switched ${first} out for ${(await T.textContent('.enc-my-info b')).trim()} (Tia gets a free hit)`)
+  await T.waitForSelector('[data-testid=move-0]:not([disabled])', { timeout: 10000 }); await T.click('button:has-text("Give up")')
+  await T.waitForSelector('[data-testid=trainer-done]'); await T.waitForFunction(() => /You gave up/.test(document.querySelector('[data-testid=enc-text]').textContent)); await T.click('[data-testid=trainer-done]')
+  assert.equal(await T.getAttribute('[data-testid=trainer-tia]', 'data-state'), 'waiting'); step('giving up costs nothing; Tia keeps waiting')
+  await T.reload(); await T.waitForSelector('.timer', { timeout: 60000 }); await T.click('nav button:text("Journey")'); await T.waitForSelector('[data-testid=wilds]'); await T.click('[role=tab]:has-text("Rivals")')
+  assert.equal(await T.getAttribute('[data-testid=trainer-sam]', 'data-state'), 'beaten'); assert.equal(await gold(T), tg0 + 80); step('the win and the prize survive a reload')
+
   // ---- phone: the battle screen fits
   const P = await open({ thrown: 0 }, { width: 390, height: 844 })
   await P.click('[data-testid=starter-puddle]'); await P.click('[data-testid=starter-confirm]')
@@ -189,6 +232,11 @@ const seed = ({ thrown, evoSeen, movesSeen }) => {
   const box = await P.locator('.encounter').boundingBox(); assert.ok(box.x >= 0 && box.x + box.width <= 390, JSON.stringify(box))
   assert.equal(await P.evaluate(() => document.documentElement.scrollWidth), 390); step('on a phone the encounter screen fits and nothing scrolls sideways')
   if (SHOT) await P.screenshot({ path: `${SHOT}/wilds-phone.png` })
+  await P.click('button.enc-run')
+  const PT = await open({ thrown: 20, evoSeen: allSeen, movesSeen: quiet }, { width: 390, height: 844 })
+  await PT.click('[data-testid=trainer-alert]'); await PT.click('[data-testid=trainer-start]'); await PT.waitForSelector('[data-testid=move-0]')
+  const tb = await PT.locator('.encounter').boundingBox(); assert.ok(tb.x >= 0 && tb.x + tb.width <= 390, JSON.stringify(tb)); assert.equal(await PT.evaluate(() => document.documentElement.scrollWidth), 390)
+  step('on a phone the rival battle fits too'); if (SHOT) await PT.screenshot({ path: `${SHOT}/trainer-phone.png` })
 
   assert.deepEqual(errors, []); step('no errors in the console')
   await browser.close(); console.log('wilds OK')

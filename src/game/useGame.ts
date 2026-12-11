@@ -9,7 +9,7 @@ import { forestByDay, forestStats } from './forest'
 import { streakStats } from './streak'
 import { companions, stableOf } from './pets'
 import { goldEarned, heroStats } from './hero'
-import { badgeGold } from './critters'
+import { critterGold } from './trainers'
 import { equippedKeys, spendableGold, spendableXp, spentGold } from './unlocks'
 import { levelForXp, levelInfo } from './xp'
 import { computeProgress } from './quests'
@@ -27,7 +27,7 @@ export function gameFor(s: Pick<State, 'sessions' | 'tasks' | 'projects' | 'goal
   const equipped = equippedKeys(s.settings, s.unlocks)
   const streak = streakStats(data, tz, today, goal)
   const battle = battleReport(data, tz, goal, s.unlocks, today)
-  const gold = goldEarned(xp, battle.loot + badgeGold(s.unlocks))
+  const gold = goldEarned(xp, battle.loot + critterGold(s.unlocks))
   const stable = stableOf(s.sessions, s.unlocks, tz)
   return {
     xp, level: levelInfo(xp.total),
