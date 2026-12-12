@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Session, Unlock } from '../types'
-import { critterPixels, CW, CH } from './critterArt'
+import { critterPixels, CW, CH, RES } from './critterArt'
 import { BEATS, DEX_SIZE, EVOLVE_AT, FAMILIES, GYMS, HABITAT, TYPES, badgeGold, catchChance, damage, encounters, movesOf, MOVES, learnset, learnedMoves, activeMoves, moveHits, fightPower, gymBlock, levelsFor, stageAt, throwHolds, wildsOf } from './critters'
 
 const MIN = 60_000, DAY = 86_400_000, T0 = Date.UTC(2026, 5, 1, 9)
@@ -19,7 +19,7 @@ describe('critters: data', () => {
       const looks = new Set<string>()
       for (const st of [0, 1, 2]) for (const sh of [false, true]) {
         const px = critterPixels(f.id, st, sh); expect(px.rects.length, `${f.id}${st}`).toBeGreaterThan(20)
-        expect(px.rects.every((r) => r.x >= 0 && r.y >= 0 && r.x + r.w <= CW && r.y < CH)).toBe(true); looks.add(JSON.stringify(px.rects))
+        expect(px.rects.every((r) => r.x >= 0 && r.y >= 0 && r.x + r.w <= CW * RES && r.y < CH * RES)).toBe(true); looks.add(JSON.stringify(px.rects))
       }
       expect(looks.size).toBe(6)
     }

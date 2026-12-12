@@ -5,6 +5,7 @@ import { Wilds } from './Wilds'
 import { TRAINERS, beatenTrainers, trainerState } from '../game/trainers'
 import { wildsOf } from '../game/critters'
 import { critterPixels } from '../game/critterArt'
+import { critterSprite } from './critterSprite'
 import { heroPixels } from '../game/pixelHero'
 import { useGame } from '../game/useGame'
 import { analyzeSessions } from '../game/xp'
@@ -109,9 +110,11 @@ function HeroOnMap({ x, y, walking }: { x: number; y: number; walking: boolean }
       {cpx && ( // your lead critter tags along behind the hero
         <g className={walking ? 'walker walking follower' : 'walker follower'} data-testid="journey-follower">
           <ellipse cx="-30" cy="4" rx="12" ry="4" fill="rgba(0,0,0,.2)" />
-          <svg x={-50} y={-30} width={40} height={36} viewBox={`0 0 ${cpx.w} ${cpx.h}`} shapeRendering="crispEdges">
-            {cpx.rects.map((r, i) => <rect key={i} x={r.x} y={r.y} width={r.w} height={r.h} fill={r.fill} />)}
-          </svg>
+          {lead && critterSprite(lead.family, lead.stage, lead.shiny)
+            ? <image x={-50} y={-30} width={40} height={36} href={critterSprite(lead.family, lead.stage, lead.shiny)} style={{ imageRendering: 'pixelated' }} />
+            : <svg x={-50} y={-30} width={40} height={36} viewBox={`0 0 ${cpx.w} ${cpx.h}`} shapeRendering="crispEdges">
+                {cpx.rects.map((r, i) => <rect key={i} x={r.x} y={r.y} width={r.w} height={r.h} fill={r.fill} />)}
+              </svg>}
         </g>
       )}
       <g className={walking ? 'walker walking' : 'walker'}>

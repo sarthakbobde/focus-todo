@@ -3,9 +3,10 @@
 // Each evolution is bigger and more dramatic, and a shiny swaps to its own palette. Pure: family + stage + shiny in,
 // rectangles out (so it is cheap to cache and identical on every device).
 import { toRects, type PixelRect } from './pixelHero'
-import { G, INK, OUT, WHITE, blush, bolt, crystal, eye, flame, leaf, mix, orb, poly, ramp, smile, wing, type C, type Ramp } from './pixelKit'
+import { G, INK, WHITE, blush, polish, type Texture, bolt, crystal, eye, flame, leaf, mix, orb, poly, ramp, smile, wing, type C, type Ramp } from './pixelKit'
 
-export const CW = 48, CH = 44
+export const CW = 48, CH = 44 // logical canvas; drawn at RES× resolution for smooth curves and fine detail
+export const RES = 2
 type Draw = (g: G, stage: number, c: FamCols) => void
 interface FamCols { a: Ramp; b: Ramp; c: Ramp } // main, secondary, accent
 
@@ -210,6 +211,11 @@ const wyrm: Draw = (g, s, { a, b, c }) => { // Drake: a dragon hatchling in its 
 
 // ---- palettes ---------------------------------------------------------------------------------------------------
 const P = (a: C, b: C, c: C): FamCols => ({ a: ramp(a), b: ramp(b), c: ramp(c) })
+/** The surface each family's skin gets in the polish pass, and which colour carries it ('b' for magmite's rock shell). */
+const SKIN: Record<string, [Texture, 'a' | 'b']> = {
+  sprout: ['speckle', 'a'], moth: ['fur', 'a'], chirp: ['feather', 'a'], puddle: ['scale', 'a'], pebble: ['crack', 'a'], zap: ['fur', 'a'],
+  flurry: ['frost', 'b'], dune: ['grain', 'a'], cinder: ['fur', 'a'], magmite: ['crack', 'b'], gloom: ['star', 'a'], wyrm: ['scale', 'a'],
+}
 const FAMS: Record<string, { draw: Draw; normal: FamCols; shiny: FamCols }> = {
   sprout: { draw: sprout, normal: P('#7ccf5a', '#3f9e3a', '#b97a3a'), shiny: P('#f0c44a', '#d47a2a', '#b97a3a') },
   moth: { draw: moth, normal: P('#f3e7c4', '#b9d86a', '#f2c230'), shiny: P('#f8d8ec', '#e07ac0', '#7fd8ff') },
@@ -229,9 +235,13 @@ const cache = new Map<string, { w: number; h: number; rects: PixelRect[] }>()
 export function critterPixels(familyId: string, stage: number, shiny = false) {
   const key = `${familyId}:${stage}:${shiny}`
   const hit = cache.get(key); if (hit) return hit
-  const f = FAMS[familyId], g = new G(CW, CH)
-  if (f) { f.draw(g, Math.max(0, Math.min(2, stage)), shiny ? f.shiny : f.normal); g.outline(OUT) }
+  const f = FAMS[familyId], g = new G(CW, CH, RES)
+  if (f) {
+    const cols = shiny ? f.shiny : f.normal, [tex, skin] = SKIN[familyId] ?? ['none', 'a']
+    f.draw(g, Math.max(0, Math.min(2, stage)), cols)
+    polish(g, [cols.a, cols.b, cols.c], tex, cols[skin])
+  }
   if (shiny && f) for (const [x, y] of [[3, 6], [43, 4], [41, 30]] as const) { g.set(x, y, '#fff6a0'); g.set(x - 1, y, '#ffe070'); g.set(x + 1, y, '#ffe070'); g.set(x, y - 1, '#ffe070'); g.set(x, y + 1, '#ffe070') } // shiny sparkles
-  const out = { w: CW, h: CH, rects: toRects(g) }
+  const out = { w: g.w, h: g.h, rects: toRects(g) }
   cache.set(key, out); return out
 }

@@ -769,7 +769,7 @@ html[data-theme='dark'] .forest3d-canvas { background: #0b1026; }
 .enc-mine.sendout { animation: sendout .7s ease-out both; }
 @keyframes sendout { from { transform: scale(.1) translate(60px, -60px); opacity: 0; filter: brightness(4); } to { transform: none; opacity: 1; filter: none; } }
 @keyframes shake { 25% { translate: -4px 0 } 75% { translate: 4px 0 } }
-.enc-foe svg { transform: scaleX(-1); } /* critters are drawn facing right: the wild one faces you */
+.enc-foe :is(svg, .critter-art) { transform: scaleX(-1); } /* critters are drawn facing right: the wild one faces you */
 .enc-foe.lunge { transform: translate(-30px, 14px); } .enc-foe.hit { animation: shake .3s; }
 .enc-hero.behind { left: 6px; bottom: 2px; opacity: .95; }
 .hpbar.mid i { background: #f2c230; } .hpbar.low i { background: #e5484d; }
@@ -783,7 +783,7 @@ html[data-theme='dark'] .forest3d-canvas { background: #0b1026; }
 .starter:hover { border-color: var(--tc); transform: translateY(-2px); }
 .starter.on { border-color: var(--tc); box-shadow: 0 0 0 3px color-mix(in srgb, var(--tc) 35%, transparent); }
 .starter small { color: var(--muted); font-size: 11px; line-height: 1.3; }
-@media (max-width: 520px) { .starter-row { grid-template-columns: minmax(0, 1fr); } .starter { grid-template-columns: auto 1fr; justify-items: start; text-align: left; } .starter svg { grid-row: span 3; } }
+@media (max-width: 520px) { .starter-row { grid-template-columns: minmax(0, 1fr); } .starter { grid-template-columns: auto 1fr; justify-items: start; text-align: left; } .starter .critter-art { grid-row: span 3; } }
 .enc-foe-info, .enc-my-info { position: absolute; padding: 6px 10px; background: #f8f8f0; border: 3px solid #2a2438; border-radius: 10px 4px 10px 4px; font-size: 13px; display: grid; gap: 3px; min-width: 150px; z-index: 2; }
 .enc-foe-info { left: 14px; top: 14px; } .enc-my-info { right: 14px; bottom: 14px; }
 .enc-foe-info b, .enc-my-info b { letter-spacing: .04em; }
@@ -858,7 +858,7 @@ html[data-theme='dark'] .forest3d-canvas { background: #0b1026; }
   .evo-burst .evo-flash, .evo-done .evo-new { animation: none }
 }
 @keyframes burst-in { from { transform: scale(1.4); filter: brightness(3) } }
-@media (max-width: 520px) { .enc-field { height: 230px } .enc-foe { right: 20px } .enc-pad.foe { right: 6px } .enc-hero { left: 6px; width: 96px } .enc-hero.behind { width: 64px } .enc-mine { left: 40px } .enc-mine svg { width: 104px; height: auto } .enc-actions.moves { grid-template-columns: repeat(2, minmax(0, 1fr)) } .enc-actions.moves small { display: none } .enc-actions { grid-template-columns: minmax(0, 1fr) } .enc-orb.flying { animation-name: orb-fly-s } }
+@media (max-width: 520px) { .enc-field { height: 230px } .enc-foe { right: 20px } .enc-pad.foe { right: 6px } .enc-hero { left: 6px; width: 96px } .enc-hero.behind { width: 64px } .enc-mine { left: 40px } .enc-mine .critter-art { width: 104px; height: auto } .enc-actions.moves { grid-template-columns: repeat(2, minmax(0, 1fr)) } .enc-actions.moves small { display: none } .enc-actions { grid-template-columns: minmax(0, 1fr) } .enc-orb.flying { animation-name: orb-fly-s } }
 @keyframes orb-fly-s { from { right: 260px; top: 200px } to { right: 120px; top: 100px; transform: rotate(720deg) } }
 @media (prefers-reduced-motion: reduce) { .grass-patch .rustle, .shiny-burst { animation: none } }
 .follower { animation-delay: .15s; }
@@ -871,7 +871,7 @@ html[data-theme='dark'] .forest3d-canvas { background: #0b1026; }
 @keyframes float-up { to { transform: translateY(-22px); opacity: 0; } }
 .partner-text { display: grid; gap: 2px; min-width: 0; } .partner-text small { color: var(--muted); }
 .arena-partner { position: absolute; left: 12%; bottom: 9%; width: 18cqw; z-index: 13; line-height: 0; animation: bob 1.3s ease-in-out infinite; --reach: 30cqw; }
-.arena-partner svg { width: 100%; height: auto; display: block; filter: drop-shadow(0 1px 0 #0003); }
+.arena-partner .critter-art { width: 100%; height: auto; display: block; filter: drop-shadow(0 1px 0 #0003); }
 .arena-partner.lunge { animation: lunge .6s ease-out .12s; } .arena-partner.cheer { animation: cheer .7s ease-in-out infinite; }
 
 /* moves: chips, the learn-a-move pop-up and the move manager */
@@ -914,3 +914,5 @@ html[data-theme='dark'] .forest3d-canvas { background: #0b1026; }
 .map-trainer { cursor: default; } .map-trainer.waiting circle { animation: pin-pulse 1.2s ease-in-out infinite; transform-origin: center; transform-box: fill-box; }
 @keyframes pin-pulse { 50% { transform: scale(1.25); } }
 @media (max-width: 520px) { .enc-field .trainer-sprite { right: 20px; width: 84px } }
+
+.critter-art { image-rendering: pixelated; image-rendering: crisp-edges; image-rendering: pixelated; -webkit-user-drag: none; user-select: none; }
