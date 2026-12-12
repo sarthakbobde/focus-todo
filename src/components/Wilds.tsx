@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState, type CSSProperties } from 'react'
 import { musicEnabled, nowPlaying, onMusicChange, playMusic, setMusicEnabled, stopMusic } from '../chiptune'
 import { CritterArt, TypeTag } from './CritterArt'
 import {
@@ -151,18 +151,33 @@ function StarterPick() {
 }
 
 /** "What? SPROUTLE is evolving!" — plays once per device when a critter has grown into its next form. */
+type EvoPhase = 'gather' | 'morph' | 'burst' | 'done'
+const EVO_TIMES: [EvoPhase, number][] = [['morph', 1200], ['burst', 4400], ['done', 5000]]
+const SPARKS = Array.from({ length: 14 }, (_, i) => i)
 function Evolution({ c, from, onDone }: { c: Critter; from: number; onDone: () => void }) {
-  const [phase, setPhase] = useState<'flash' | 'done'>('flash')
-  useEffect(() => { playMusic('evolve'); const t = window.setTimeout(() => setPhase('done'), 3600); return () => clearTimeout(t) }, [])
+  const [phase, setPhase] = useState<EvoPhase>('gather')
+  useEffect(() => {
+    playMusic('evolve')
+    const ts = EVO_TIMES.map(([p, ms]) => window.setTimeout(() => setPhase(p), ms))
+    return () => ts.forEach(clearTimeout)
+  }, [])
+  const glow = TYPES[family(c.family)?.type ?? 'leaf']
+  const style = { '--evo-glow': glow.light, '--evo-core': glow.color } as CSSProperties
   return (
     <div className="encounter-backdrop" role="dialog" aria-label="Evolution" data-testid="evolution">
-      <div className="evolution">
-        <div className={`evo-stage ${phase}`}>
-          <span className="evo-old"><CritterArt fam={c.family} stage={from} shiny={c.shiny} size={130} /></span>
+      <div className={`evolution evo-${phase}`} style={style}>
+        <div className="evo-stage">
+          <i className="evo-rays" aria-hidden />
+          <i className="evo-ring" aria-hidden />
+          {SPARKS.map((i) => <i key={i} className="evo-spark" aria-hidden style={{ '--a': `${(i * 360) / SPARKS.length + (i % 2) * 11}deg`, '--d': `${(i * 0.37) % 1.2}s` } as CSSProperties} />)}
+          {phase !== 'done' && <span className="evo-old"><CritterArt fam={c.family} stage={from} shiny={c.shiny} size={130} /></span>}
           <span className="evo-new"><CritterArt fam={c.family} stage={c.stage} shiny={c.shiny} size={130} /></span>
+          <i className="evo-flash" aria-hidden />
         </div>
-        <p className="enc-text">{phase === 'flash' ? `What? ${critterName(c.family, from).toUpperCase()} is evolving!` : `Congratulations! ${critterName(c.family, from)} evolved into ${critterName(c.family, c.stage).toUpperCase()}!`}</p>
-        {phase === 'done' && <button className="primary" onClick={onDone} data-testid="evo-done">Amazing!</button>}
+        <p className="enc-text">{phase !== 'done' ? `What? ${critterName(c.family, from).toUpperCase()} is evolving!` : `Congratulations! ${critterName(c.family, from)} evolved into ${critterName(c.family, c.stage).toUpperCase()}!`}</p>
+        {phase === 'done'
+          ? <><div className="evo-type"><TypeTag fam={c.family} /> <span>Lv{c.level}</span></div><button className="primary" onClick={onDone} data-testid="evo-done">Amazing!</button></>
+          : <button className="evo-skip" onClick={() => setPhase('done')} data-testid="evo-skip">Skip ▸</button>}
       </div>
     </div>
   )
@@ -397,7 +412,7 @@ export function Wilds() {
 
       {rival && w.party.length > 0 && <TrainerBattle key={rival.id} t={rival} team={myTeam(w.party, w.lead)} onDone={() => setRival(null)} />}
       {open && <EncounterScreen key={open.id} e={open} onClose={() => setOpen(null)} />}
-      {!open && !fight && !rival && evolving && <Evolution c={evolving} from={evoSeen[evolving.id]} onDone={() => { const m = { ...evoSeen, [evolving.id]: evolving.stage }; writeEvo(m); setEvoSeen(m); playMusic('route') }} />}
+      {!open && !fight && !rival && evolving && <Evolution key={evolving.id} c={evolving} from={evoSeen[evolving.id]} onDone={() => { const m = { ...evoSeen, [evolving.id]: evolving.stage }; writeEvo(m); setEvoSeen(m); playMusic('route') }} />}
       {!open && !fight && !rival && learner && newMove && <LearnMove key={`${learner.id}:${newMove.id}`} c={learner} move={newMove} onDone={() => { const m = { ...movesSeen, [learner.id]: movesSeen[learner.id] + 1 }; writeSeenMoves(m); setMovesSeen(m); playMusic('route') }} />}
       {managed && <MoveManager c={managed} onClose={() => setManaging(null)} />}
       {fight && w.lead && <GymFight gym={fight} lead={w.lead} onDone={() => setFight(null)} />}

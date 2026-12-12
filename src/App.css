@@ -809,17 +809,58 @@ html[data-theme='dark'] .forest3d-canvas { background: #0b1026; }
 .orb-dot { display: inline-block; width: 12px; height: 12px; border-radius: 50%; border: 2px solid #1d1726; flex: none; }
 .evolution { width: min(460px, 100%); padding: 20px; border-radius: 14px; background: #101018; color: #fff; text-align: center; border: 4px solid #6a4fa0; font-family: ui-monospace, 'Courier New', monospace; }
 .evolution .enc-text { color: #fff; }
-.evo-stage { position: relative; height: 150px; display: grid; place-items: center; margin-bottom: 10px; }
-.evo-stage > span { position: absolute; }
-.evo-stage.flash .evo-old { animation: evo-a .36s steps(1) infinite, evo-glow 3.6s linear; }
-.evo-stage.flash .evo-new { animation: evo-b .36s steps(1) infinite, evo-glow 3.6s linear; }
-.evo-stage.done .evo-old { display: none; } .evo-stage.done .evo-new { animation: burst-in .6s ease-out; }
-@keyframes evo-a { 0% { opacity: 1 } 50% { opacity: 0 } } @keyframes evo-b { 0% { opacity: 0 } 50% { opacity: 1 } }
-@keyframes evo-glow { from { filter: brightness(1) } 80% { filter: brightness(0) invert(1) } }
+.evolution { position: relative; overflow: hidden; }
+.evo-stage { position: relative; height: 170px; display: grid; place-items: center; margin-bottom: 10px; isolation: isolate; }
+.evo-stage > span { position: absolute; z-index: 2; }
+.evo-stage > i { position: absolute; pointer-events: none; }
+/* light rays spinning up behind the critter */
+.evo-rays { width: 300px; height: 300px; border-radius: 50%; z-index: 0; opacity: 0; transform: scale(.4);
+  background: repeating-conic-gradient(from 0deg, color-mix(in srgb, var(--evo-glow) 70%, transparent) 0 7deg, transparent 7deg 22deg);
+  mask: radial-gradient(circle, #000 18%, transparent 68%); -webkit-mask: radial-gradient(circle, #000 18%, transparent 68%);
+  transition: opacity .8s, transform 3s cubic-bezier(.3, 0, .2, 1); }
+.evo-morph .evo-rays { opacity: 1; transform: scale(1.1); animation: evo-spin 6s linear infinite, evo-spin-fast 3.2s ease-in forwards; }
+.evo-burst .evo-rays, .evo-done .evo-rays { opacity: .55; transform: scale(1.3); animation: evo-spin 14s linear infinite; }
+@keyframes evo-spin { to { rotate: 360deg } }
+@keyframes evo-spin-fast { from { filter: brightness(1) } to { filter: brightness(1.8) } }
+/* specks of light that flow in, then fly out on the reveal */
+.evo-spark { width: 6px; height: 6px; border-radius: 50%; z-index: 3; background: #fff; box-shadow: 0 0 6px 2px var(--evo-glow); opacity: 0; }
+.evo-gather .evo-spark, .evo-morph .evo-spark { animation: evo-in 1.2s ease-in var(--d) infinite; }
+.evo-done .evo-spark { animation: evo-out 1.1s cubic-bezier(.1, .7, .3, 1) forwards; }
+@keyframes evo-in { 0% { opacity: 0; transform: rotate(var(--a)) translateX(120px) scale(1.4) } 30% { opacity: 1 } 100% { opacity: 0; transform: rotate(var(--a)) translateX(6px) scale(.4) } }
+@keyframes evo-out { 0% { opacity: 1; transform: rotate(var(--a)) translateX(10px) } 100% { opacity: 0; transform: rotate(var(--a)) translateX(150px) scale(.3) } }
+/* the critter: glowing, then a white silhouette swapping faster and faster with its new form */
+.evo-gather .evo-old { animation: evo-charge 1.2s ease-in forwards; }
+.evo-gather .evo-new { opacity: 0; }
+.evo-morph .evo-old, .evo-morph .evo-new, .evo-burst .evo-new { filter: brightness(0) invert(1) drop-shadow(0 0 6px var(--evo-glow)) drop-shadow(0 0 16px var(--evo-core)); }
+.evo-morph .evo-old { animation: evo-swap-old 3.2s steps(1, end) forwards, evo-pulse .5s ease-in-out infinite alternate; }
+.evo-morph .evo-new { animation: evo-swap-new 3.2s steps(1, end) forwards, evo-pulse .5s ease-in-out infinite alternate; }
+.evo-burst .evo-old { opacity: 0; }
+.evo-burst .evo-new { transform: scale(1.12); }
+.evo-done .evo-new { animation: evo-reveal .9s cubic-bezier(.2, 1.6, .4, 1) both; }
+@keyframes evo-charge { to { filter: brightness(1.6) drop-shadow(0 0 10px var(--evo-glow)) drop-shadow(0 0 22px var(--evo-core)) } }
+@keyframes evo-pulse { to { transform: scale(1.06) } }
+@keyframes evo-reveal { 0% { transform: scale(1.25); filter: brightness(0) invert(1) drop-shadow(0 0 16px var(--evo-glow)) } 55% { filter: brightness(1.4) drop-shadow(0 0 10px var(--evo-glow)) } 100% { transform: scale(1); filter: drop-shadow(0 0 8px color-mix(in srgb, var(--evo-glow) 60%, transparent)) } }
+/* the burst: one white flash and a shockwave ring */
+.evo-flash { inset: -400px; z-index: 4; background: radial-gradient(circle, #fff 30%, color-mix(in srgb, var(--evo-glow) 50%, #fff) 60%, transparent 80%); opacity: 0; }
+.evo-burst .evo-flash { animation: evo-flash .6s ease-out forwards; }
+@keyframes evo-flash { 0% { opacity: 0 } 25% { opacity: 1 } 100% { opacity: 0 } }
+.evo-ring { width: 60px; height: 60px; border-radius: 50%; border: 4px solid var(--evo-glow); z-index: 1; opacity: 0; }
+.evo-burst .evo-ring { animation: evo-ring .9s ease-out forwards; }
+@keyframes evo-ring { 0% { opacity: 1; transform: scale(.3) } 100% { opacity: 0; transform: scale(5) } }
+.evo-type { display: flex; gap: 8px; justify-content: center; align-items: center; margin: 2px 0 10px; animation: burst-in .5s ease-out; }
+.evo-skip { position: absolute; top: 8px; right: 10px; background: none; border: 1px solid #ffffff40; color: #ffffffb0; font: inherit; font-size: 12px; padding: 2px 8px; border-radius: 6px; cursor: pointer; }
+@keyframes evo-swap-old{0.0%{opacity:1} 15.6%{opacity:0} 28.1%{opacity:1} 38.1%{opacity:0} 46.1%{opacity:1} 52.5%{opacity:0} 57.6%{opacity:1} 62.0%{opacity:0} 66.4%{opacity:1} 70.8%{opacity:0} 75.1%{opacity:1} 79.5%{opacity:0} 83.9%{opacity:1} 88.3%{opacity:0} 92.6%{opacity:1} 97.0%{opacity:0} 100%{opacity:0}}
+@keyframes evo-swap-new{0.0%{opacity:0} 15.6%{opacity:1} 28.1%{opacity:0} 38.1%{opacity:1} 46.1%{opacity:0} 52.5%{opacity:1} 57.6%{opacity:0} 62.0%{opacity:1} 66.4%{opacity:0} 70.8%{opacity:1} 75.1%{opacity:0} 79.5%{opacity:1} 83.9%{opacity:0} 88.3%{opacity:1} 92.6%{opacity:0} 97.0%{opacity:1} 100%{opacity:1}}
+
+@media (prefers-reduced-motion: reduce) {
+  .evo-spark, .evo-rays, .evo-ring { display: none }
+  .evo-morph .evo-old { animation: none; opacity: 0; transition: opacity 1s } .evo-morph .evo-new { animation: none; opacity: 1 }
+  .evo-burst .evo-flash, .evo-done .evo-new { animation: none }
+}
 @keyframes burst-in { from { transform: scale(1.4); filter: brightness(3) } }
 @media (max-width: 520px) { .enc-field { height: 230px } .enc-foe { right: 20px } .enc-pad.foe { right: 6px } .enc-hero { left: 6px; width: 96px } .enc-hero.behind { width: 64px } .enc-mine { left: 40px } .enc-mine svg { width: 104px; height: auto } .enc-actions.moves { grid-template-columns: repeat(2, minmax(0, 1fr)) } .enc-actions.moves small { display: none } .enc-actions { grid-template-columns: minmax(0, 1fr) } .enc-orb.flying { animation-name: orb-fly-s } }
 @keyframes orb-fly-s { from { right: 260px; top: 200px } to { right: 120px; top: 100px; transform: rotate(720deg) } }
-@media (prefers-reduced-motion: reduce) { .grass-patch .rustle, .evo-stage.flash span, .shiny-burst { animation: none } }
+@media (prefers-reduced-motion: reduce) { .grass-patch .rustle, .shiny-burst { animation: none } }
 .follower { animation-delay: .15s; }
 
 /* your partner critter: on the Hero tab and fighting beside the hero in the arena */

@@ -1,6 +1,7 @@
-// Pixel art for the collection. Each species is ONE drawing recoloured by the potion, so 5 drawings give 30 pets. A mount is
-// the same animal with a saddle. Eggs, potions and food are tiny sprites. Same Grid + auto outline as the hero.
+// Pixel art for the collection. Each species has a young pet drawing and a grown-up mount drawing, recoloured by the
+// potion, so 10 drawings give 60 looks. Eggs, potions and food are tiny sprites.
 import { Grid, toRects, type PixelRect } from './pixelHero'
+import { G, INK, OUT, WHITE, blush, eye, flame, orb, poly, ramp, smile, wing, type Ramp } from './pixelKit'
 import { potion } from './petTypes'
 
 const mix = (hex: string, to: number, amt: number) => {
@@ -8,105 +9,153 @@ const mix = (hex: string, to: number, amt: number) => {
   return `#${ch.map((v) => v.toString(16).padStart(2, '0')).join('')}`
 }
 const dark = (h: string, a = 0.25) => mix(h, 0, a), light = (h: string, a = 0.3) => mix(h, 255, a)
-const EYE = '#241c30', NOSE = '#2a2233', GOLD = '#f4c430'
+const GOLD = '#f4c430'
 
-interface Pal { body: string; shade: string; light: string; belly: string }
-const palette = (potionId: string): Pal => { const p = potion(potionId) ?? potion('base')!; return { body: p.body, shade: dark(p.body), light: light(p.body), belly: p.belly } }
+// Pets and mounts, drawn with the same shading toolkit as the critters (pixelKit). A pet is the young animal; a
+// mount is the grown-up form: bigger, more majestic, and saddled. The potion recolours both through a 4-tone ramp.
+export const PW = 52, PH = 44
+const GROUND = 41
+interface Cols { a: Ramp; b: Ramp } // body, belly
+const colsOf = (potionId: string): Cols => { const p = potion(potionId) ?? potion('base')!; return { a: ramp(p.body), b: ramp(p.belly) } }
 
-// A four-legged body facing right, lit from above: the base for wolf, fox and dragon.
-function quad(g: Grid, c: Pal) {
-  g.rect(3, 7, 13, 11, c.body); g.rect(3, 7, 13, 8, c.light); g.rect(4, 10, 12, 11, c.belly)
-  g.rect(4, 12, 5, 15, c.shade); g.rect(7, 12, 8, 15, c.body); g.rect(10, 12, 11, 15, c.shade); g.rect(12, 12, 13, 15, c.body)
-  g.rect(4, 15, 5, 15, dark(c.shade)); g.rect(7, 15, 8, 15, dark(c.body)); g.rect(10, 15, 11, 15, dark(c.shade)); g.rect(12, 15, 13, 15, dark(c.body))
-  g.rect(11, 5, 14, 10, c.body) // neck
+/** Four legs: the far pair darker (drawn first), the near pair after the body. */
+function legs(g: G, xs: number[], top: number, w: number, r: Ramp, far: boolean, paw = r.hi) {
+  for (const x of xs) { g.rect(x, top, x + w - 1, GROUND - 1, far ? r.dark : r.mid); g.rect(x, GROUND - 1, x + w - 1, GROUND, far ? r.mid : paw) }
 }
-const head = (g: Grid, c: Pal, snout = 3) => {
-  g.rect(12, 3, 17, 9, c.body); g.rect(12, 3, 17, 4, c.light); g.rect(17, 6, 17 + snout, 9, c.belly); g.rect(18 + snout - 1, 6, 18 + snout - 1, 7, NOSE)
-  g.set(15, 5, EYE); g.set(15, 4, '#ffffff'); g.rect(16 + snout - 1, 9, 16 + snout, 9, dark(c.belly, 0.35))
+function saddle(g: G, x: number, y: number, w = 9) {
+  orb(g, x, y, w / 2, 2.6, ramp('#b8322a'), -4); g.line(x - w / 2 + 1, y + 2, x + w / 2 - 1, y + 2, GOLD)
+  g.rect(x - 1, y + 3, x, y + 7, '#6b4423'); g.rect(x - 2, y + 7, x + 1, y + 8, GOLD) // strap and stirrup
+  orb(g, x - w / 2 + 1, y - 2, 1.6, 2, ramp('#b8322a'), 0, true) // the back of the seat
+}
+const sparkle = (g: G, x: number, y: number, c = '#fff6a0') => { g.set(x, y, '#ffffff'); for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) g.set(x + dx, y + dy, c) }
+
+type PetDraw = (g: G, c: Cols, mount: boolean) => void
+const canine = (fox: boolean): PetDraw => (g, { a, b }, m) => {
+  const k = m ? 1.3 : 1, cx = m ? (fox ? 27 : 24) : 22, cy = GROUND - (m ? 13 : 9), rx = 9 * k, ry = 5.6 * k
+  const sock = fox ? ramp('#3a2a22') : a
+  // tail: the fox's is huge and fluffy with a white tip (three of them on the grown-up fox), the wolf's a thick plume
+  const tails = fox && m ? [-70, -45, -20] : [fox ? -40 : -25]
+  for (const deg of tails) {
+    const ang = ((180 + deg) * Math.PI) / 180, len = (fox ? 13 : 10) * (m ? 1.1 : 1), tx = cx - rx + 2 + Math.cos(ang) * len / 2, ty = cy - 1 + Math.sin(ang) * len / 2
+    orb(g, tx, ty, len / 2, (fox ? 3.6 : 2.8) * (m ? 1.15 : 1), a, deg)
+    orb(g, cx - rx + 2 + Math.cos(ang) * len * 0.92, cy - 1 + Math.sin(ang) * len * 0.92, 2.4, 2.2, fox ? ramp('#ffffff') : b, deg)
+  }
+  legs(g, [cx - rx + 3, cx + rx - 5 * k], cy + 2, Math.round(2 * k), fox ? sock : a, true)
+  orb(g, cx, cy, rx, ry, a)
+  orb(g, cx + 1, cy + ry * 0.45, rx * 0.7, ry * 0.4, b, 0, true) // belly
+  legs(g, [cx - rx + 6 * k, cx + rx - 2 * k], cy + 3, Math.round(2 * k), fox ? sock : a, false)
+  if (m && !fox) for (let i = 0; i < 7; i++) { const ang = (-100 + i * 30) * Math.PI / 180; poly(g, [[cx + rx - 4, cy - 3], [cx + rx - 4 + Math.cos(ang) * 11, cy - 6 + Math.sin(ang) * 9], [cx + rx - 1, cy - 1]], i % 2 ? a.mid : a.dark) } // a shaggy mane
+  // head
+  const hx = cx + rx - 1, hy = cy - ry - (m ? 3 : 2), hr = (m ? 6.5 : 5.6)
+  for (const d of [-1, 1]) { const ex = hx - 1 + d * 2.6, h = fox ? 7.5 : 6; poly(g, [[ex - 2.4, hy - hr + 2], [ex + d * 0.6, hy - hr - h + 1], [ex + 2.4, hy - hr + 2]], d < 0 ? a.mid : a.base); poly(g, [[ex - 1, hy - hr + 1], [ex + d * 0.4, hy - hr - h + 3.5], [ex + 1, hy - hr + 1]], fox ? '#3a2a22' : '#f2a0a8') }
+  orb(g, hx, hy, hr, hr * 0.92, a)
+  orb(g, hx + hr * 0.75, hy + 2, (m ? 4.2 : 3.4), (m ? 2.6 : 2.2), b, 6) // snout
+  g.rect(hx + hr * 0.75 + (m ? 3 : 2.4), hy + 0.5, hx + hr * 0.75 + (m ? 4 : 3.2), hy + 1.5, INK) // nose
+  if (fox) { orb(g, hx + 1, hy + 2.5, 3, 2.2, ramp('#ffffff'), 0, true); if (m) poly(g, [[hx - 1, hy - 4], [hx, hy - 6], [hx + 1, hy - 4]], '#e5484d') } // white cheeks; a forehead mark when grown
+  eye(g, hx, hy - 2, 3, fox ? '#c07a10' : '#4a7ab8', m)
+  if (m && !fox) { g.set(hx + hr * 0.75 + 1, hy + 3, WHITE); g.set(hx + hr * 0.75 + 3, hy + 3, WHITE) } // fangs
+  else smile(g, hx + hr * 0.75, hy + 3, 3)
+  if (!m) blush(g, hx - 2, hy + 2)
+  if (m) saddle(g, cx - 2, cy - ry + 1, 10)
 }
 
-const SPRITES: Record<string, (g: Grid, c: Pal) => void> = {
-  wolf: (g, c) => {
-    g.rect(0, 5, 3, 8, c.shade); g.rect(0, 4, 1, 5, c.body); g.rect(1, 8, 3, 9, c.shade) // tail
-    quad(g, c); head(g, c, 3)
-    g.rect(12, 0, 13, 3, c.body); g.rect(16, 0, 17, 3, c.shade); g.set(13, 2, '#f2a0a8'); g.set(16, 2, '#f2a0a8') // ears
-    g.rect(11, 8, 13, 9, c.belly) // ruff
-  },
-  fox: (g, c) => {
-    const orange = potion('base') && c.body === palette('base').body ? '#e8833a' : c.body
-    const cc: Pal = { ...c, body: orange, shade: dark(orange), light: light(orange), belly: '#ffffff' }
-    g.rect(0, 4, 4, 9, cc.body); g.rect(0, 4, 4, 5, cc.light); g.rect(1, 8, 4, 9, cc.shade); g.rect(0, 4, 1, 6, '#ffffff') // bushy tail with a white tip
-    quad(g, cc); head(g, cc, 3)
-    g.rect(12, 0, 13, 3, cc.body); g.rect(16, 0, 17, 3, cc.body); g.rect(12, 0, 13, 1, '#3a2a22'); g.rect(16, 0, 17, 1, '#3a2a22')
-    g.rect(11, 9, 14, 11, '#ffffff'); g.rect(4, 12, 5, 15, '#3a2a22'); g.rect(10, 12, 11, 15, '#3a2a22')
-  },
-  owl: (g, c) => {
-    g.rect(4, 3, 15, 13, c.body); g.rect(5, 2, 14, 2, c.body); g.rect(5, 14, 14, 14, c.shade); g.rect(4, 3, 15, 4, c.light)
-    g.rect(2, 6, 3, 12, c.shade); g.rect(16, 6, 17, 12, c.shade) // wings
-    g.rect(7, 8, 12, 13, c.belly); for (const [x, y] of [[8, 9], [11, 9], [9, 11], [10, 11]]) g.set(x, y, c.body) // feather chevrons
-    g.rect(4, 0, 5, 2, c.shade); g.rect(14, 0, 15, 2, c.shade) // ear tufts
-    g.rect(5, 4, 9, 8, '#ffffff'); g.rect(10, 4, 14, 8, '#ffffff'); g.rect(7, 5, 8, 7, EYE); g.rect(11, 5, 12, 7, EYE); g.set(7, 5, '#ffffff'); g.set(11, 5, '#ffffff')
-    g.rect(9, 8, 10, 10, '#f5a623'); g.rect(6, 15, 8, 15, '#f5a623'); g.rect(11, 15, 13, 15, '#f5a623')
-  },
-  slime: (g, c) => {
-    const rows: [number, number, number][] = [[6, 6, 13], [7, 4, 15], [8, 3, 16], [9, 2, 17], [10, 2, 17], [11, 1, 18], [12, 1, 18], [13, 1, 18], [14, 2, 17], [15, 3, 16]]
-    for (const [y, x0, x1] of rows) g.rect(x0, y, x1, y, y >= 13 ? c.shade : c.body)
-    g.rect(5, 8, 7, 9, c.light); g.rect(5, 10, 5, 10, c.light); g.set(8, 7, light(c.light))
-    g.rect(6, 10, 7, 12, EYE); g.rect(12, 10, 13, 12, EYE); g.set(6, 10, '#ffffff'); g.set(12, 10, '#ffffff'); g.rect(9, 13, 11, 13, EYE); g.set(8, 12, EYE); g.set(12, 12, EYE)
-    g.set(15, 12, c.belly); g.set(4, 13, c.belly)
-  },
-  dragon: (g, c) => {
-    const BONE = '#f4e6c0', HORN = '#e8d9b0', EMBER = '#ff6a1a', FLAME = '#ffb02e', CORE = '#fff1a8', EYEG = '#ffe14a'
-    const blend = (a: string, b: string, t: number) => { const A = parseInt(a.slice(1), 16), B = parseInt(b.slice(1), 16), ch = (n: number, k: number) => Math.round(((n >> k) & 255) * (1 - t) + ((B >> k) & 255) * t); return `#${[16, 8, 0].map((k) => ch(A, k).toString(16).padStart(2, '0')).join('')}` }
-    const mem = blend(c.body, '#a3243f', 0.6), memDark = dark(mem, 0.3) // the wing membrane is always a deep crimson, so it stands out against any body colour
-    const inside = (x: number, y: number, poly: [number, number][]) => { // is the pixel inside the polygon (even-odd)?
-      let hit = false
-      for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
-        const [xi, yi] = poly[i], [xj, yj] = poly[j]
-        if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) hit = !hit
-      }
-      return hit
-    }
-    // a big raised wing behind everything: a membrane stretched over bones, with scalloped edges
-    const wing: [number, number][] = [[9, 10], [8, 1], [1, 0], [3, 4], [0, 7], [4, 9], [3, 12], [9, 12]]
-    for (let y = 0; y < 14; y++) for (let x = 0; x < 12; x++) if (inside(x + 0.5, y + 0.5, wing)) g.set(x, y, y > 6 ? memDark : mem)
-    const finger = blend(BONE, mem, 0.5); g.line(9, 10, 8, 1, BONE); g.line(8, 1, 1, 0, BONE); g.line(8, 2, 3, 4, finger); g.line(8, 3, 0, 7, finger); g.line(8, 5, 4, 9, finger); g.set(8, 0, BONE); g.set(9, 0, BONE)
-    // tail sweeping back, ending in a bony spade
-    g.rect(2, 13, 5, 14, c.body); g.rect(0, 12, 2, 13, c.body); g.rect(0, 10, 1, 12, c.shade); g.rect(0, 8, 1, 9, BONE); g.set(1, 7, BONE); g.rect(2, 14, 4, 14, c.shade)
-    // far legs, then body, belly scales and haunch
-    g.rect(7, 14, 8, 17, dark(c.shade, 0.25)); g.rect(12, 14, 13, 17, dark(c.shade, 0.25)); g.rect(6, 17, 9, 17, BONE); g.rect(11, 17, 14, 17, BONE)
-    for (const [y, x0, x1] of [[9, 5, 11], [10, 4, 12], [11, 3, 13], [12, 3, 13], [13, 4, 12], [14, 5, 11]] as const) g.rect(x0, y, x1, y, c.body)
-    g.rect(5, 9, 11, 9, c.light); g.rect(5, 12, 12, 13, c.belly); for (let x = 6; x <= 12; x += 2) g.line(x, 12, x, 13, light(c.belly, 0.45))
-    g.rect(3, 11, 6, 14, c.shade); g.rect(4, 11, 5, 12, c.body)
-    g.rect(4, 14, 6, 17, c.body); g.rect(10, 14, 12, 17, c.body); g.rect(3, 17, 7, 17, BONE); g.rect(9, 17, 13, 17, BONE); g.set(5, 15, c.shade); g.set(11, 15, c.shade)
-    for (const x of [5, 7, 9]) g.set(x, 8, BONE) // spikes along the back
-    // neck rising to the head
-    g.rect(10, 5, 14, 10, c.body); g.rect(10, 5, 11, 9, c.light); g.rect(13, 8, 14, 10, c.belly)
-    // head: angry brow, glowing eye, open jaws with fangs, swept-back horns
-    g.rect(12, 2, 18, 6, c.body); g.rect(12, 2, 18, 3, c.light); g.rect(17, 3, 22, 5, c.body); g.rect(17, 3, 22, 3, c.light)
-    g.rect(16, 7, 21, 8, c.shade); g.rect(15, 6, 21, 6, '#8a1c2a')
-    g.set(20, 6, '#ffffff'); g.set(18, 6, '#ffffff'); g.set(21, 7, '#ffffff'); g.set(19, 5, '#ffffff')
-    g.rect(14, 3, 16, 4, EYEG); g.set(15, 4, EYE); g.rect(13, 2, 16, 2, dark(c.body, 0.45))
-    g.set(22, 3, NOSE); g.rect(12, 3, 12, 5, c.shade)
-    g.line(12, 2, 9, 0, HORN); g.line(14, 2, 12, 0, HORN)
-    // a roar of fire joined to the jaws
-    for (const [y, x0, x1] of [[3, 25, 26], [4, 23, 26], [5, 23, 26], [6, 22, 26], [7, 23, 26], [8, 25, 26]] as const) g.rect(x0, y, x1, y, EMBER)
-    g.rect(24, 4, 26, 7, FLAME); g.rect(23, 5, 24, 6, CORE); g.set(26, 2, FLAME); g.set(26, 9, FLAME)
-  },
+const owl: PetDraw = (g, { a, b }, m) => {
+  const r = m ? 12 : 8.5, cx = 26, cy = GROUND - r - 2
+  for (const x of [cx - 4, cx + 2]) { g.rect(x, GROUND - 2, x + 2, GROUND, '#f5a623'); g.set(x - 1, GROUND, '#c47a12'); g.set(x + 3, GROUND, '#c47a12') } // talons
+  if (m) { wing(g, cx - r + 3, cy - 2, 17, 6, -1, a, 45); wing(g, cx + r - 3, cy - 2, 17, 6, 1, a, 45) } // wings spread wide
+  orb(g, cx, cy, r, r * 1.02, a)
+  orb(g, cx, cy + r * 0.38, r * 0.62, r * 0.52, b, 0, true) // chest
+  for (let i = 0; i < 3; i++) for (let j = 0; j < 3 - (i % 2); j++) { const x = cx - 3 + j * 3 + (i % 2) * 1.5, y = cy + r * 0.2 + i * 2.4; g.set(x, y, a.mid); g.set(x + 1, y + 1, a.mid) } // feather chevrons
+  if (!m) { orb(g, cx - r + 1.5, cy + 1, 2.6, r * 0.55, a, 10); orb(g, cx + r - 1.5, cy + 1, 2.6, r * 0.55, a, -10) } // folded wings
+  for (const d of [-1, 1]) poly(g, [[cx + d * (r * 0.45), cy - r + 2], [cx + d * (r * 0.8), cy - r - (m ? 6 : 4)], [cx + d * (r * 0.9), cy - r + 3]], a.mid) // ear tufts
+  if (m) for (let i = -1; i <= 1; i++) poly(g, [[cx + i * 3 - 1, cy - r + 1], [cx + i * 3, cy - r - 4 - (i === 0 ? 2 : 0)], [cx + i * 3 + 1, cy - r + 1]], GOLD) // a feather crown
+  const fr = m ? 4.6 : 3.6
+  for (const d of [-1, 1]) { orb(g, cx + d * fr, cy - r * 0.25, fr, fr * 0.95, ramp(light(b.base, 0.4)), 0, true); orb(g, cx + d * fr, cy - r * 0.25, fr * 0.6, fr * 0.62, ramp('#f2a63a'), 0, true); orb(g, cx + d * fr, cy - r * 0.25, fr * 0.32, fr * 0.36, ramp(INK), 0, true); g.set(cx + d * fr - 1, cy - r * 0.25 - 1, WHITE) } // the big round eyes
+  poly(g, [[cx - 1.4, cy - r * 0.05], [cx + 1.4, cy - r * 0.05], [cx, cy + r * 0.25]], '#f5a623') // beak
+  if (m) saddle(g, cx, cy - r + 3, 8)
 }
-// Where a saddle sits on each animal (x, y of its top-left corner).
-const SADDLE: Record<string, [number, number]> = { wolf: [6, 6], fox: [6, 6], dragon: [6, 8], owl: [7, 1], slime: [7, 5] }
+
+const slime: PetDraw = (g, { a, b }, m) => {
+  const rx = m ? 15 : 10.5, ry = m ? 11 : 8, cx = 26, cy = GROUND - ry + 2
+  orb(g, cx, cy, rx, ry, a)
+  g.rect(cx - rx + 2, GROUND - 1, cx + rx - 2, GROUND, a.dark) // it sits flat on the ground
+  for (let y = GROUND + 1; y <= cy + ry; y++) for (let x = cx - rx - 1; x <= cx + rx + 1; x++) g.set(x, y, null) // flatten the bottom
+  orb(g, cx - rx * 0.45, cy - ry * 0.45, rx * 0.22, ry * 0.18, ramp('#ffffff'), -25, true) // glossy highlight
+  g.set(cx - rx * 0.2, cy - ry * 0.65, '#ffffff')
+  for (const [dx, dy, rr] of [[0.45, 0.3, 1.4], [0.2, 0.55, 1], [-0.55, 0.4, 1.2]] as const) { orb(g, cx + rx * dx, cy + ry * dy, rr, rr, b, 0, true); g.set(cx + rx * dx - 0.4, cy + ry * dy - 0.4, '#ffffff') } // bubbles inside
+  const es = m ? 3 : 3
+  eye(g, cx - 5, cy - 2, es); eye(g, cx + 3, cy - 2, es); smile(g, cx - 1, cy + 3, 3); blush(g, cx - 8, cy + 2); blush(g, cx + 6, cy + 2)
+  poly(g, [[cx + rx - 4, cy + 2], [cx + rx - 2, cy + 2], [cx + rx - 3, cy + 6]], a.base) // a drip
+  if (m) { // the slime king: a crown with a gem, and a cape of goo
+    const top = cy - ry + 1
+    poly(g, [[cx - 6, top + 2], [cx - 6, top - 4], [cx - 3, top - 1], [cx, top - 6], [cx + 3, top - 1], [cx + 6, top - 4], [cx + 6, top + 2]], GOLD)
+    g.line(cx - 6, top + 2, cx + 6, top + 2, dark(GOLD, 0.3)); orb(g, cx, top - 1, 1.5, 1.5, ramp('#e5484d'), 0); g.set(cx - 1, top - 2, '#ffffff')
+    saddle(g, cx + 6, cy - ry + 4, 7)
+  }
+}
+
+const dragon: PetDraw = (g, { a, b }, m) => {
+  const BONE = '#f4e6c0', mem = ramp(blendHex(a.base, '#5a2a6a', 0.3))
+  if (!m) { // a baby dragon sitting up: round belly, stubby wings, little horns, a curled tail
+    const cx = 24, cy = GROUND - 9
+    orb(g, cx - 9, GROUND - 3, 6, 2.4, a, -20); poly(g, [[cx - 15, GROUND - 5], [cx - 18, GROUND - 9], [cx - 13, GROUND - 6]], BONE) // tail with a spade
+    poly(g, [[cx - 3, cy - 6], [cx - 13, cy - 16], [cx - 10, cy - 8], [cx - 15, cy - 9], [cx - 8, cy - 2]], mem.base); g.line(cx - 3, cy - 6, cx - 13, cy - 16, BONE) // a stubby wing
+    orb(g, cx, cy, 8, 9, a)
+    orb(g, cx + 1.5, cy + 2, 5, 6, b, 0, true); for (let y = cy - 2; y <= cy + 6; y += 2) g.line(cx - 2, y, cx + 5, y, b.mid) // belly plates
+    for (const x of [cx - 5, cx + 2]) { orb(g, x + 1.5, GROUND - 1, 2.8, 1.8, a); g.set(x + 3, GROUND, BONE); g.set(x + 1, GROUND, BONE) } // feet with claws
+    orb(g, cx + 3, cy - 11, 6.5, 5.8, a) // head
+    orb(g, cx + 8, cy - 9.5, 3.5, 2.6, a) // snout
+    for (const d of [0, 3]) poly(g, [[cx - 1 + d, cy - 15], [cx - 3 + d, cy - 21], [cx + 1 + d, cy - 16]], BONE) // horns
+    eye(g, cx + 3, cy - 13, 3, '#d8a020'); blush(g, cx + 1, cy - 9); g.set(cx + 11, cy - 10, INK); smile(g, cx + 7, cy - 8, 3)
+    for (const [x, y] of [[cx - 4, cy - 7], [cx - 6, cy - 3]]) poly(g, [[x, y], [x - 2, y - 2], [x + 1, y - 1]], BONE) // back spikes
+    return
+  }
+  // the grown dragon: wings up, long neck, roaring fire
+  const cx = 18, cy = GROUND - 11
+  batWing(g, [cx + 1, cy - 5], [[cx - 13, cy - 16], [cx - 10, cy - 23], [cx - 3, cy - 25], [cx + 5, cy - 21]], ramp(mem.dark), mem.base) // far wing, in shadow
+  g.thick(cx - 6, cy - 1, cx - 12, GROUND - 6, a.mid, 5); g.thick(cx - 12, GROUND - 5, cx - 15, GROUND - 8, a.mid, 3); poly(g, [[cx - 14, GROUND - 7], [cx - 16, GROUND - 13], [cx - 12, GROUND - 10], [cx - 16, GROUND - 5]], BONE) // a thick tail ending in a spade
+  legs(g, [cx - 6, cx + 6], cy + 3, 3, a, true, ramp(BONE).base)
+  orb(g, cx, cy, 12, 7.5, a)
+  orb(g, cx + 2, cy + 3.5, 8, 3.2, b, 0, true); for (let x = cx - 4; x <= cx + 8; x += 3) g.line(x, cy + 2, x, cy + 6, b.mid)
+  legs(g, [cx - 9, cx + 8], cy + 4, 3, a, false, ramp(BONE).base)
+  for (let i = 0; i < 4; i++) poly(g, [[cx - 8 + i * 4, cy - 6.5], [cx - 7 + i * 4, cy - 10], [cx - 6 + i * 4, cy - 6.5]], BONE) // spines
+  g.thick(cx + 8, cy - 3, cx + 14, cy - 14, a.base, 5) // neck
+  const hx = cx + 16, hy = cy - 17
+  orb(g, hx, hy, 5.5, 4.6, a); orb(g, hx + 5, hy + 1.5, 4, 2.6, a)
+  for (const d of [0, 3]) poly(g, [[hx - 3 + d, hy - 3], [hx - 8 + d, hy - 9], [hx - 1 + d, hy - 4]], BONE) // horns
+  eye(g, hx, hy - 2, 3, '#ffe14a', true); g.line(hx + 2, hy + 3, hx + 8, hy + 4, '#8a1c2a'); g.set(hx + 4, hy + 4, WHITE); g.set(hx + 6, hy + 4, WHITE)
+  flame(g, hx + 11, hy + 8, 9, 4) // fire!
+  batWing(g, [cx + 4, cy - 5], [[cx - 6, cy - 18], [cx - 2, cy - 24], [cx + 5, cy - 27], [cx + 13, cy - 21]], mem, BONE) // near wing
+  saddle(g, cx - 3, cy - 7, 9)
+}
+/** A bat wing: a bony arm along the top, fingers fanning down to the tips, the membrane between them sagging in shallow scallops. */
+function batWing(g: G, sh: [number, number], tips: [number, number][], mem: Ramp, bone: string) {
+  const [sx, sy] = sh
+  for (let i = 0; i < tips.length - 1; i++) {
+    const [ax, ay] = tips[i], [bx, by] = tips[i + 1]
+    const mx = sx + ((ax + bx) / 2 - sx) * 0.84, my = sy + ((ay + by) / 2 - sy) * 0.84 // the scallop between two fingers
+    poly(g, [[sx, sy], [ax, ay], [mx, my], [bx, by]], i % 2 ? mem.mid : mem.base)
+  }
+  const [lx, ly] = tips[tips.length - 1]
+  poly(g, [[sx, sy], [lx, ly], [sx + 4, sy + 2]], mem.mid) // the last web back to the body
+  for (const [tx, ty] of tips.slice(0, -1)) g.line(sx, sy, tx, ty, mem.dark) // fingers
+  // the arm: shoulder up to the wrist (the highest tip), then the thumb claw
+  const wi = tips.reduce((best, t, i) => (t[1] < tips[best][1] ? i : best), 0), [wx, wy] = tips[wi]
+  g.thick(sx, sy, wx, wy, bone, 2); g.set(wx, wy - 1, bone); g.set(wx + 1, wy - 1, mem.hi)
+  for (let i = wi + 1; i < tips.length; i++) g.line(tips[i - 1][0], tips[i - 1][1], tips[i][0], tips[i][1], bone) // the lit leading edge
+}
+const blendHex = (x: string, y: string, t: number) => { const A = parseInt(x.slice(1), 16), B = parseInt(y.slice(1), 16), ch = (k: number) => Math.round(((A >> k) & 255) * (1 - t) + ((B >> k) & 255) * t); return `#${[16, 8, 0].map((k) => ch(k).toString(16).padStart(2, '0')).join('')}` }
+
+const SPRITES: Record<string, PetDraw> = { wolf: canine(false), fox: canine(true), owl, slime, dragon }
+const FOX_BASE = '#e8833a' // a "base" fox keeps its orange coat
 
 export function petPixels(speciesId: string, potionId: string, mount = false): { w: number; h: number; rects: PixelRect[] } {
-  const drawn = new Grid(31, 22, 0), c = palette(potionId)
-  ;(SPRITES[speciesId] ?? SPRITES.slime)(drawn, c)
-  if (mount) {
-    const [x, y] = SADDLE[speciesId] ?? SADDLE.slime
-    drawn.rect(x, y, x + 3, y + 1, '#c0392b'); drawn.rect(x, y + 2, x + 3, y + 2, GOLD); drawn.rect(x + 1, y, x + 2, y, '#e5675e')
-  }
-  const pad = speciesId === 'dragon' ? 2 : 3 // the dragon is drawn a little larger, so it gets less margin
-  const g = drawn.shifted(pad, pad); g.outline()
-  if (mount) for (const [x, y] of [[4, 2], [22, 2], [13, 1]]) g.set(x + 3, y, GOLD) // a few stars mark a grown mount
+  const g = new G(PW, PH)
+  let c = colsOf(potionId)
+  if (speciesId === 'fox' && (potionId === 'base' || !potion(potionId))) c = { a: ramp(FOX_BASE), b: ramp('#ffffff') }
+  ;(SPRITES[speciesId] ?? SPRITES.slime)(g, c, mount)
+  g.outline(OUT)
+  if (mount) for (const [x, y] of [[4, 4], [47, 3], [44, 12]]) sparkle(g, x, y) // a grown mount shines
   return { w: g.w, h: g.h, rects: toRects(g) }
 }
 

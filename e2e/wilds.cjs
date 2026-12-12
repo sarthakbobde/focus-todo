@@ -81,8 +81,17 @@ const seed = ({ thrown, evoSeen, movesSeen }) => {
   await B.waitForSelector('[data-testid=evolution]', { timeout: 8000 })
   assert.match(await B.textContent('[data-testid=evolution]'), /is evolving!/); step(`evolution plays: "${(await B.textContent('[data-testid=evolution] .enc-text')).trim()}"`)
   if (SHOT) await B.screenshot({ path: `${SHOT}/wilds-evolve.png` })
-  await B.waitForSelector('[data-testid=evo-done]', { timeout: 6000 }); assert.match(await B.textContent('[data-testid=evolution]'), /evolved into/)
-  let evos = 0; while (await B.locator('[data-testid=evo-done]').count()) { await B.click('[data-testid=evo-done]'); evos++; await B.waitForTimeout(150); if (await B.locator('[data-testid=evolution]').count()) await B.waitForSelector('[data-testid=evo-done]', { timeout: 6000 }) }
+  await B.waitForTimeout(2000); assert.ok(await B.locator('.evolution.evo-morph').count(), 'the morph phase runs'); step('the old form turns into a glowing silhouette and swaps with the new one')
+  await B.waitForSelector('[data-testid=evo-done]', { timeout: 8000 }); assert.match(await B.textContent('[data-testid=evolution]'), /evolved into/)
+  assert.ok(await B.locator('.evolution.evo-done .evo-type').count(), 'the reveal shows the type'); step('burst, then the new form is revealed with its type')
+  let evos = 0, skipped = 0
+  while (await B.locator('[data-testid=evo-done]').count()) {
+    await B.click('[data-testid=evo-done]'); evos++; await B.waitForTimeout(150)
+    if (!(await B.locator('[data-testid=evolution]').count())) break
+    if (!skipped) { await B.click('[data-testid=evo-skip]'); skipped++; await B.waitForSelector('[data-testid=evo-done]', { timeout: 1000 }) } // Skip jumps straight to the reveal
+    else await B.waitForSelector('[data-testid=evo-done]', { timeout: 8000 })
+  }
+  if (skipped) step('Skip jumps straight to the reveal')
   step(`${evos} evolution(s) watched, each only once`)
   const party = await B.locator('[data-testid=critter]').count(); assert.ok(party >= 3, `party ${party}`)
   const levels = (await B.locator('[data-testid=critter] .cc-lv').allTextContents()).map(num); assert.ok(Math.max(...levels) >= 16, `levels ${levels}`)
