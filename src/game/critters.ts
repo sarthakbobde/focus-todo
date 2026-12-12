@@ -93,7 +93,7 @@ export const HABITAT: Record<string, [string, number][]> = {
   peak: [['flurry', 3], ['wyrm', 2], ['zap', 2], ['gloom', 2], ['mammoth', 2], ['inkcat', 2]],
 }
 /** Sessions that start from this moment on roll on HABITAT; older ones keep rolling on HABITAT_V1. */
-export const HABITAT_FROM = Date.UTC(2026, 11, 13)
+export const HABITAT_FROM = Date.UTC(2026, 11, 12, 18, 35) // the moment the new families arrived: sessions already finished keep their critters
 export const habitatFor = (startedAt: number) => (startedAt >= HABITAT_FROM ? HABITAT : HABITAT_V1)
 
 export const ORBS = [
