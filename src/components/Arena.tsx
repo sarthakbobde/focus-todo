@@ -1,6 +1,6 @@
 import { Weather } from './Weather'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { RANGED, formation, sfxFor, supporterFor, type Fighter } from '../game/arena'
+import { RANGED, formation, partnerSlot, sfxFor, supporterFor, type Fighter } from '../game/arena'
 import type { Battle } from '../game/battle'
 import { onHit, type Channel } from '../game/hitFx'
 import { enemyPixels, hordeForDay } from '../game/enemies'
@@ -25,8 +25,8 @@ function MinionArt({ id, season, name }: { id: string; season: ReturnType<typeof
 
 export function Arena({ b, channel, dealt }: { b: Battle; channel: Channel; dealt: number }) {
   const { equipped, companions } = useGame(), face = useStore((s) => s.settings.face)
-  const hasPets = !!(companions.pet || companions.mount) // with a pet or mount in front, the army stands further back so nobody is hidden
-  const fighters = useMemo(() => formation(b.power.army.counts, companions), [b.power.army.counts, companions.pet?.key, companions.mount?.key]) // eslint-disable-line react-hooks/exhaustive-deps
+  const lead = useLead()
+  const fighters = useMemo(() => formation(b.power.army.counts, companions, !!lead), [b.power.army.counts, companions.pet?.key, companions.mount?.key, !!lead]) // eslint-disable-line react-hooks/exhaustive-deps
   // Survivors of earlier fights stand beside the leader (wounded, with an HP bar); the rest of the escort fills the other places.
   const escort = useMemo(() => {
     const base = hordeForDay(b.day), n = Math.min(4, Math.max(base.length, b.helpers.length))
@@ -56,7 +56,7 @@ export function Arena({ b, channel, dealt }: { b: Battle; channel: Channel; deal
   }, [channel])
 
   const hero = useMemo(() => heroPixels(equipped, strike ? 'attack' : 'ready', face), [equipped, strike, face])
-  const lead = useLead()
+  const partner = partnerSlot(companions)
   const toggle = () => { const on = muted; setSfxEnabled(on); setMuted(!on); if (on) playSfx('hit') }
 
   return (
@@ -67,8 +67,8 @@ export function Arena({ b, channel, dealt }: { b: Battle; channel: Channel; deal
       {fighters.map((f, i) => {
         const on = strike?.sup?.key === f.key
         return (
-          <div key={f.key} className={`arena-unit ${f.pet ? (f.pet.mount ? 'is-mount' : 'is-pet') : ''} ${on ? (RANGED.has(f.type) ? 'shoot' : 'charge') : ''} ${won ? 'cheer' : ''}`}
-            style={{ left: `${f.x}%`, bottom: `${f.pet ? 1 : hasPets ? 25 + f.row * 5.5 : 9 + f.row * 8}%`, zIndex: 10 - f.row, '--i': i, '--go': `${48 - f.x}cqw` } as React.CSSProperties}>
+          <div key={f.key} className={`arena-unit ${f.pet ? (f.pet.mount ? 'is-mount' : 'is-pet') : f.back ? 'is-back' : ''} ${on ? (RANGED.has(f.type) ? 'shoot' : 'charge') : ''} ${won ? 'cheer' : ''}`}
+            style={{ left: `${f.x}%`, bottom: `${f.bottom}%`, zIndex: f.z, ...(f.w ? { width: `${f.w}cqw` } : {}), '--i': i, '--go': `${48 - f.x}cqw` } as React.CSSProperties}>
             {f.pet ? <PetArt species={f.pet.species} potion={f.pet.potion} mount={f.pet.mount} size={f.pet.mount ? 90 : 70} /> : <UnitArt id={f.type} size={34} label={f.type} />}
           </div>
         )
@@ -79,13 +79,13 @@ export function Arena({ b, channel, dealt }: { b: Battle; channel: Channel; deal
         </svg>
       </div>
       {lead && (
-        <div key={`c${strike?.id ?? 0}`} className={`arena-partner ${strike ? 'lunge' : ''} ${won ? 'cheer' : ''}`} data-testid="arena-partner">
+        <div key={`c${strike?.id ?? 0}`} className={`arena-partner ${strike ? 'lunge' : ''} ${won ? 'cheer' : ''}`} data-testid="arena-partner" style={{ left: `${partner.x}%`, bottom: `${partner.bottom}%`, zIndex: partner.z, width: `${partner.w}cqw` }}>
           <CritterArt fam={lead.family} stage={lead.stage} shiny={lead.shiny} size={60} />
         </div>
       )}
       {strike?.sup && RANGED.has(strike.sup.type) && (
         <span key={`p${strike.id}`} className={`arena-proj ${strike.sup.type}`} aria-hidden="true"
-          style={{ left: `${strike.sup.x + 5}%`, bottom: `${9 + strike.sup.row * 8 + 9}%`, '--dist': `${58 - strike.sup.x}cqw` } as React.CSSProperties} />
+          style={{ left: `${strike.sup.x + 5}%`, bottom: `${strike.sup.bottom + (strike.sup.back ? 6 : 9)}%`, '--dist': `${58 - strike.sup.x}cqw` } as React.CSSProperties} />
       )}
       {escort.map((m, i) => (
         <div key={`m${i}`} className={`arena-minion m${i} ${m.hurt !== null ? 'wounded' : ''} ${won ? 'ko' : ''} ${strike ? (strike.minion === i ? 'counter' : 'flinch') : ''}`} style={{ '--i': i } as React.CSSProperties} data-testid={m.hurt !== null ? 'survivor' : 'minion'}>

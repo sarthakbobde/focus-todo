@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { sfxTones } from '../sound'
-import { RANGED, formation, sfxFor, supporterFor } from './arena'
+import { LANES, RANGED, formation, partnerSlot, sfxFor, supporterFor } from './arena'
 
 describe('arena formation', () => {
   it('is empty without an army and lines units up in columns of three', () => {
@@ -15,6 +15,23 @@ describe('arena formation', () => {
     expect(supporterFor([], 5)).toBeNull()
     expect([0, 1, 2, 3].map((n) => supporterFor(f, n)!.key)).toEqual([f[0].key, f[1].key, f[2].key, f[0].key])
     expect(RANGED.has('archer') && RANGED.has('mage') && !RANGED.has('knight')).toBe(true)
+  })
+})
+
+describe('arena lanes: nobody stands on anybody else', () => {
+  const pet = { species: 'dragon', potion: 'frost' }, mount = { species: 'dragon', potion: 'ruby' }
+  it('companions and the partner share the front lane side by side, left of the hero, and push the army to the back', () => {
+    for (const c of [{}, { pet }, { mount }, { pet, mount }]) {
+      const f = formation({ knight: 1, squire: 2, archer: 2, mage: 1 }, c, true), p = partnerSlot(c)
+      const front = [...f.filter((x) => x.pet).map((x) => [x.x, x.x + x.w!]), [p.x, p.x + p.w]].sort((a, b) => a[0] - b[0])
+      for (let i = 1; i < front.length; i++) expect(front[i][0], JSON.stringify(c)).toBeGreaterThanOrEqual(front[i - 1][1] - 4) // sprites have margins: a small touch is fine
+      expect(p.x + p.w, 'the partner stops before the hero').toBeLessThanOrEqual(36)
+      expect(f.filter((x) => !x.pet).every((x) => x.back && x.bottom >= LANES.back.bottom - 4 && x.x >= 0)).toBe(true)
+    }
+  })
+  it('a full army of 12 still fits on the back lane, and an army alone stands on the ground as before', () => {
+    const f = formation({ knight: 3, squire: 3, archer: 3, mage: 3 }, {}, true); expect(f.every((x) => x.x >= 0 && x.x <= 30)).toBe(true)
+    expect(formation({ squire: 3 }).every((x) => !x.back && x.bottom < 30)).toBe(true)
   })
 })
 

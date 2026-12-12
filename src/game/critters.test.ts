@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Session, Unlock } from '../types'
-import { critterPixels, CW, CH, RES } from './critterArt'
-import { BEATS, DEX_SIZE, EVOLVE_AT, FAMILIES, GYMS, HABITAT, TYPES, badgeGold, catchChance, damage, encounters, movesOf, MOVES, learnset, learnedMoves, activeMoves, moveHits, fightPower, gymBlock, levelsFor, stageAt, throwHolds, wildsOf } from './critters'
+import { critterPixels, CW, CH } from './critterArt'
+import { BEATS, DEX_SIZE, EVOLVE_AT, FAMILIES, GYMS, HABITAT, HABITAT_FROM, HABITAT_V1, TYPES, badgeGold, catchChance, damage, encounters, movesOf, MOVES, learnset, learnedMoves, activeMoves, moveHits, fightPower, gymBlock, levelsFor, stageAt, throwHolds, wildsOf } from './critters'
 
 const MIN = 60_000, DAY = 86_400_000, T0 = Date.UTC(2026, 5, 1, 9)
 const mk = (i: number, minutes = 25): Session => ({ id: `s${i}`, taskId: null, startedAt: T0 + i * DAY, durationMs: minutes * MIN, status: 'completed', updatedAt: T0 })
@@ -10,16 +10,16 @@ const rec = (id: string, cost = 0, at = T0): Unlock => ({ id, cost, updatedAt: a
 
 describe('critters: data', () => {
   it('every family has three original names, a known type and shape; habitats only name real families', () => {
-    const names = FAMILIES.flatMap((f) => f.names); expect(new Set(names).size).toBe(names.length); expect(DEX_SIZE).toBe(36)
+    const names = FAMILIES.flatMap((f) => f.names); expect(new Set(names).size).toBe(names.length); expect(DEX_SIZE).toBe(48)
     for (const f of FAMILIES) { expect(TYPES[f.type]).toBeTruthy(); expect(BEATS[f.type]).toBeTruthy() }
-    for (const t of Object.values(HABITAT)) for (const [id] of t) expect(FAMILIES.some((f) => f.id === id), id).toBe(true)
+    for (const t of [...Object.values(HABITAT), ...Object.values(HABITAT_V1)]) for (const [id] of t) expect(FAMILIES.some((f) => f.id === id), id).toBe(true)
   })
   it('every critter, every stage, normal and shiny, draws inside its canvas and the forms differ', () => {
     for (const f of FAMILIES) {
       const looks = new Set<string>()
       for (const st of [0, 1, 2]) for (const sh of [false, true]) {
         const px = critterPixels(f.id, st, sh); expect(px.rects.length, `${f.id}${st}`).toBeGreaterThan(20)
-        expect(px.rects.every((r) => r.x >= 0 && r.y >= 0 && r.x + r.w <= CW * RES && r.y < CH * RES)).toBe(true); looks.add(JSON.stringify(px.rects))
+        expect(px.rects.every((r) => r.x >= 0 && r.y >= 0 && r.x + r.w <= CW && r.y < CH)).toBe(true); looks.add(JSON.stringify(px.rects))
       }
       expect(looks.size).toBe(6)
     }
@@ -33,6 +33,14 @@ describe('critters: encounters', () => {
     const early = encounters(many(2)) // 50 minutes: still around the village
     expect(early.every((e) => HABITAT.village.some(([id]) => id === e.family))).toBe(true)
     const lake = encounters(many(12)).filter((e) => e.place === 'lake'); expect(lake.length).toBeGreaterThan(0)
+  })
+  it('new families only show up in sessions after they arrived, so critters already met never change species', () => {
+    const NEW = ['moss', 'kelp', 'mammoth', 'inkcat']
+    const old = encounters(many(150)); expect(old.some((e) => NEW.includes(e.family))).toBe(false) // all before HABITAT_FROM
+    expect(old.every((e) => (HABITAT_V1[e.place] ?? HABITAT_V1.village).some(([id]) => id === e.family))).toBe(true)
+    const later = encounters(many(400).map((x) => ({ ...x, startedAt: x.startedAt - T0 + HABITAT_FROM })))
+    for (const id of NEW) expect(later.some((e) => e.family === id), id).toBe(true)
+    expect(FAMILIES.slice(0, 12).map((f) => f.id)).toEqual(['sprout', 'moth', 'chirp', 'puddle', 'pebble', 'zap', 'flurry', 'dune', 'cinder', 'magmite', 'gloom', 'wyrm']) // dex numbers stay put
   })
   it('shiny critters are rare (about 1 in 64)', () => {
     const n = encounters(many(3000)).filter((e) => e.shiny).length; expect(n).toBeGreaterThan(20); expect(n).toBeLessThan(85)

@@ -54,14 +54,20 @@ export const FAMILIES: Family[] = [
   { id: 'magmite', type: 'magma', shape: 'blob', rarity: 'rare', names: ['Magmite', 'Crustor', 'Volcanox'], blurb: 'Slow, hot, and it never cools down once it gets going.' },
   { id: 'gloom', type: 'shade', shape: 'bird', rarity: 'rare', names: ['Gloomp', 'Duskwing', 'Nocturne'], blurb: 'Only comes out for people who work past dark.' },
   { id: 'wyrm', type: 'drake', shape: 'serpent', rarity: 'legend', names: ['Embryx', 'Wyverin', 'Aurorath'], blurb: 'A legend of the high road. Few have seen one; fewer have caught one.' },
+  // added later: always append, never reorder, since a family's place in this list is its Critterdex number
+  { id: 'moss', type: 'leaf', shape: 'beast', rarity: 'common', names: ['Mossling', 'Fernback', 'Grovehorn'], blurb: 'Carries a little garden on its back. The crystals grow during long, quiet focus.' },
+  { id: 'kelp', type: 'tide', shape: 'fish', rarity: 'uncommon', names: ['Kelpip', 'Kelpaladin', 'Abyssteed'], blurb: 'A tiny seahorse with a knight\'s heart. Guards whatever you are working on.' },
+  { id: 'mammoth', type: 'frost', shape: 'beast', rarity: 'common', names: ['Woollet', 'Tundrusk', 'Glaciodon'], blurb: 'Never in a hurry, never stopped. One steady step at a time.' },
+  { id: 'inkcat', type: 'shade', shape: 'beast', rarity: 'rare', names: ['Inkit', 'Inkstalker', 'Umbraclaw'], blurb: 'Leaves inky paw prints on unfinished to-do lists.' },
 ]
 export const family = (id: string) => FAMILIES.find((f) => f.id === id)
 export const dexNo = (familyId: string, stage: number) => FAMILIES.findIndex((f) => f.id === familyId) * 3 + stage + 1
 export const DEX_SIZE = FAMILIES.length * 3
 export const EVOLVE_AT = [16, 32] // stage 2 at level 16, stage 3 at level 32
 
-/** Which critters live along each stretch of the road (keyed by the last landmark you passed), with weights. */
-export const HABITAT: Record<string, [string, number][]> = {
+/** Which critters lived along each stretch of the road before the new families arrived. Kept unchanged: an encounter
+ * is re-derived from its session every time, so editing this table would turn critters you already caught into others. */
+export const HABITAT_V1: Record<string, [string, number][]> = {
   village: [['sprout', 5], ['moth', 4], ['chirp', 4], ['pebble', 1]],
   woods: [['sprout', 4], ['moth', 4], ['chirp', 3], ['gloom', 1]],
   lake: [['puddle', 6], ['chirp', 3], ['sprout', 2], ['zap', 1]],
@@ -73,6 +79,22 @@ export const HABITAT: Record<string, [string, number][]> = {
   castle: [['gloom', 3], ['flurry', 3], ['magmite', 2], ['wyrm', 1]],
   peak: [['flurry', 3], ['wyrm', 2], ['zap', 2], ['gloom', 2]],
 }
+/** Since HABITAT_FROM, the road's critters with the new families mixed in (keyed by the last landmark you passed), with weights. */
+export const HABITAT: Record<string, [string, number][]> = {
+  village: [['sprout', 5], ['moth', 4], ['chirp', 4], ['pebble', 1], ['moss', 3]],
+  woods: [['sprout', 4], ['moth', 4], ['chirp', 3], ['gloom', 1], ['moss', 3], ['inkcat', 1]],
+  lake: [['puddle', 6], ['chirp', 3], ['sprout', 2], ['zap', 1], ['kelp', 4]],
+  mill: [['zap', 4], ['pebble', 3], ['sprout', 2], ['moth', 2]],
+  mountains: [['pebble', 4], ['flurry', 4], ['chirp', 2], ['zap', 1], ['mammoth', 3]],
+  desert: [['dune', 5], ['pebble', 3], ['zap', 2], ['cinder', 1]],
+  lava: [['cinder', 5], ['magmite', 3], ['dune', 1], ['gloom', 1]],
+  bridge: [['chirp', 4], ['gloom', 3], ['zap', 2], ['wyrm', 1], ['kelp', 2]],
+  castle: [['gloom', 3], ['flurry', 3], ['magmite', 2], ['wyrm', 1], ['inkcat', 2]],
+  peak: [['flurry', 3], ['wyrm', 2], ['zap', 2], ['gloom', 2], ['mammoth', 2], ['inkcat', 2]],
+}
+/** Sessions that start from this moment on roll on HABITAT; older ones keep rolling on HABITAT_V1. */
+export const HABITAT_FROM = Date.UTC(2026, 11, 13)
+export const habitatFor = (startedAt: number) => (startedAt >= HABITAT_FROM ? HABITAT : HABITAT_V1)
 
 export const ORBS = [
   { cost: 0, id: 'focus', name: 'Focus Orb', mult: 1, color: '#e5484d' },
@@ -109,7 +131,7 @@ export function encounters(sessions: Session[]): Encounter[] {
     if (minutes < MIN_ENCOUNTER_MIN) continue
     const where = journeyAt(walked), place = where.lap > 1 ? 'peak' : where.at.id // after the Moon Gate, the high road's critters
     const leg = Math.min(LANDMARKS.findIndex((l) => l.id === place), 9)
-    const fam = pick(`wild-kind:${s.id}`, HABITAT[place] ?? HABITAT.village)
+    const table = habitatFor(s.startedAt), fam = pick(`wild-kind:${s.id}`, table[place] ?? table.village)
     let level = 2 + leg * 3 + Math.floor(roll(`wild-lvl:${s.id}`) * 4)
     if (family(fam)?.rarity === 'legend') level = Math.max(level, 30)
     out.push({ id: s.id, family: fam, stage: stageAt(level), level, shiny: roll(`shiny:${s.id}`) < SHINY_ODDS, at: s.startedAt + s.durationMs, place, minutes })
