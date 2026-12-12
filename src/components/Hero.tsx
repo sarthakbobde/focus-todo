@@ -119,8 +119,8 @@ export function Hero() {
               </div>
             )}
           </div>
-          <PartnerCard />
         </div>
+        <div className="hero-side">
         <ul className="hero-stats" aria-label="Hero stats">
           {STAT_INFO.map((s) => {
             const total = g.hero.total[s.id], gear = g.hero.gear[s.id], relic = g.hero.relics[s.id]
@@ -132,6 +132,8 @@ export function Hero() {
             )
           })}
         </ul>
+        <PartnerCard />
+        </div>
       </div>
       <p className="hint">Stats grow from the work you have already done. Gear adds on top and is bought with gold.</p>
       {msg && <p className="shop-msg" role="status">{msg}</p>}
