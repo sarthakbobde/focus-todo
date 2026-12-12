@@ -32,6 +32,9 @@ export const BATTLE = {
   armyClear: 1.5, // each day your army wears survivors down by (army bonus x this x the day's enemy HP)
   clearGoldShare: 0.5, // a survivor that finally falls pays this share of its usual gold
   carryCap: 3, // survivors that carry into the next week
+  // The Sunday showdown (from this Sunday on): every enemy still on the field joins the boss for one big fight.
+  gatherStart: '2026-12-13',
+  bossReinforceShare: 0.5, // on Sunday each survivor adds this share of its remaining HP (a weekday fight uses reinforceShare)
 }
 
 // The army: units you recruit with gold. Each adds a flat share of damage in the daily battle.

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { sfxTones } from '../sound'
-import { LANES, RANGED, formation, partnerSlot, sfxFor, supporterFor } from './arena'
+import { MINION_SLOTS, RANGED, SCALE, SPRITE_W, formation, partnerSlot, sfxFor, supporterFor } from './arena'
 
 describe('arena formation', () => {
   it('is empty without an army and lines units up in columns of three', () => {
@@ -8,7 +8,7 @@ describe('arena formation', () => {
     const f = formation({ squire: 4, knight: 1, archer: 2, mage: 1 })
     expect(f).toHaveLength(8); expect(f[0].type).toBe('knight') // the tough ones stand in front
     expect(f.map((x) => x.row)).toEqual([0, 1, 2, 0, 1, 2, 0, 1]); expect(new Set(f.map((x) => x.key)).size).toBe(8)
-    expect(f[3].x).toBeLessThan(f[0].x) // later columns stand further back
+    expect(f[3].bottom).toBeGreaterThan(f[0].bottom); expect(f[3].z).toBeLessThan(f[0].z) // later ranks stand further back, behind
   })
   it('lets the army take turns joining the hero', () => {
     const f = formation({ squire: 2, archer: 1 })
@@ -18,20 +18,25 @@ describe('arena formation', () => {
   })
 })
 
-describe('arena lanes: nobody stands on anybody else', () => {
+describe('arena layout: army against army', () => {
   const pet = { species: 'dragon', potion: 'frost' }, mount = { species: 'dragon', potion: 'ruby' }
-  it('companions and the partner share the front lane side by side, left of the hero, and push the army to the back', () => {
+  it('draws both sides\' troops at one pixel scale, and the hero and boss bigger as champions', () => {
+    const f = formation({ knight: 2, mage: 1 }); expect(f.every((x) => x.w === Math.round(SPRITE_W.unit * SCALE.troop * 10) / 10)).toBe(true)
+    expect(MINION_SLOTS.every((m) => m.w === Math.round(SPRITE_W.enemy * SCALE.troop * 10) / 10)).toBe(true)
+    expect(SCALE.hero).toBeGreaterThan(SCALE.troop); expect(SCALE.boss).toBeGreaterThan(SCALE.hero)
+  })
+  it('a full army of 10 fits left of the hero, and steps back when a mount or pet stands in front', () => {
     for (const c of [{}, { pet }, { mount }, { pet, mount }]) {
-      const f = formation({ knight: 1, squire: 2, archer: 2, mage: 1 }, c, true), p = partnerSlot(c)
-      const front = [...f.filter((x) => x.pet).map((x) => [x.x, x.x + x.w!]), [p.x, p.x + p.w]].sort((a, b) => a[0] - b[0])
-      for (let i = 1; i < front.length; i++) expect(front[i][0], JSON.stringify(c)).toBeGreaterThanOrEqual(front[i - 1][1] - 4) // sprites have margins: a small touch is fine
-      expect(p.x + p.w, 'the partner stops before the hero').toBeLessThanOrEqual(36)
-      expect(f.filter((x) => !x.pet).every((x) => x.back && x.bottom >= LANES.back.bottom - 4 && x.x >= 0)).toBe(true)
+      const f = formation({ knight: 3, squire: 3, archer: 2, mage: 2 }, c), army = f.filter((x) => !x.pet)
+      expect(army).toHaveLength(10); expect(army.every((x) => x.x >= 0 && x.x + x.w <= 30 && x.bottom <= 43)).toBe(true)
+      const front = f.filter((x) => x.pet).sort((a, b) => a.x - b.x)
+      for (let i = 1; i < front.length; i++) expect(front[i].x).toBeGreaterThanOrEqual(front[i - 1].x + front[i - 1].w - 4) // mount and pet side by side
+      if (front.length) expect(Math.min(...army.map((x) => x.bottom))).toBeGreaterThanOrEqual(15)
     }
   })
-  it('a full army of 12 still fits on the back lane, and an army alone stands on the ground as before', () => {
-    const f = formation({ knight: 3, squire: 3, archer: 3, mage: 3 }, {}, true); expect(f.every((x) => x.x >= 0 && x.x <= 30)).toBe(true)
-    expect(formation({ squire: 3 }).every((x) => !x.back && x.bottom < 30)).toBe(true)
+  it('the partner charges in the gap between the sides, and six enemy troops fit in front of the boss', () => {
+    const p = partnerSlot(); expect(p.x).toBeGreaterThan(35); expect(p.x + p.w).toBeLessThanOrEqual(MINION_SLOTS[0].x + 1)
+    expect(MINION_SLOTS).toHaveLength(6); expect(new Set(MINION_SLOTS.map((m) => `${m.x},${m.bottom}`)).size).toBe(6)
   })
 })
 

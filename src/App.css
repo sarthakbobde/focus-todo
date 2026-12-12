@@ -336,6 +336,9 @@ html[data-theme='dark'] .forest3d-canvas { background: #0b1026; }
 .battle-log li { position: relative; display: grid; justify-items: center; gap: 0; padding: 4px 2px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); }
 .battle-log li.won { border-color: #1f9d6b; } .battle-log li.lost { opacity: .75; } .battle-log small { font-size: 10px; color: var(--muted); }
 .battle-log .log-icon { position: absolute; top: -6px; right: -4px; font-size: 13px; }
+.battle-log li.beaten { opacity: 1; border-color: #1f9d6b88; border-style: dashed; } /* lost that day, beaten later */
+.battle-log li.rout { border-color: #e0a526; box-shadow: 0 0 0 1px #e0a52666, 0 0 10px #e0a52655; }
+.battle-log .log-rout { position: absolute; bottom: -7px; left: 50%; transform: translateX(-50%); font: 700 9px/1 system-ui, sans-serif; white-space: nowrap; color: #3a2a00; background: #f5c542; border-radius: 99px; padding: 2px 4px; }
 @media (max-width: 520px) { .battle-today { grid-template-columns: minmax(0, 1fr); justify-items: center; text-align: center; } }
 
 /* army (7.3) */
@@ -478,7 +481,7 @@ html[data-theme='dark'] .forest3d-canvas { background: #0b1026; }
 .arena-ground { position: absolute; left: 0; right: 0; bottom: 0; height: 38%; z-index: -1; background: linear-gradient(var(--grass1), var(--grass2)); border-top: 2px solid #0002; }
 .arena-ground::before { content: ''; position: absolute; inset: 0; background-image: repeating-linear-gradient(90deg, transparent 0 3.2cqw, #0000001a 3.2cqw 3.6cqw); opacity: .5; }
 .arena-hero, .arena-unit, .arena-enemy { position: absolute; line-height: 0; }
-.arena-hero { left: 32%; bottom: 12%; width: 31cqw; z-index: 12; animation: bob 1.5s ease-in-out infinite; --reach: 13cqw; }
+.arena-hero { left: 25%; bottom: 7%; z-index: 12; animation: bob 1.5s ease-in-out infinite; --reach: 13cqw; }
 .arena-hero svg, .arena-unit svg { width: 100%; height: auto; display: block; image-rendering: pixelated; filter: drop-shadow(0 1px 0 #0003); }
 .arena-hero.lunge { animation: lunge .6s ease-out; }
 @keyframes lunge { 0% { transform: translateX(0); } 28% { transform: translateX(var(--reach)) rotate(-5deg); } 50% { transform: translateX(var(--reach)) rotate(-5deg); } 100% { transform: translateX(0); } }
@@ -490,8 +493,8 @@ html[data-theme='dark'] .forest3d-canvas { background: #0b1026; }
 @keyframes charge { 0% { transform: translateX(0); } 35% { transform: translateX(var(--go)); } 55% { transform: translateX(var(--go)); } 100% { transform: translateX(0); } }
 .arena-unit.shoot { animation: shoot .5s ease-out; }
 @keyframes shoot { 0% { transform: translateX(0); } 25% { transform: translateX(-1.5cqw) scale(1.06); } 100% { transform: translateX(0); } }
-.arena-enemy { right: 6%; bottom: 11%; width: 21cqw; z-index: 11; }
-.arena.boss .arena-enemy { width: 27cqw; right: 4%; filter: drop-shadow(0 0 1.5cqw #ff3b2f88); }
+.arena-enemy { right: 6%; bottom: 9%; z-index: 11; } /* sizes come from SCALE in game/arena.ts */
+.arena.boss .arena-enemy { right: 3%; bottom: 8%; filter: drop-shadow(0 0 1.5cqw #ff3b2f88); }
 .arena .enemy-wrap, .arena .enemy-art { width: 100%; height: auto; }
 .arena .dmg-float { font-size: clamp(16px, 7cqw, 30px); }
 .arena-proj { position: absolute; z-index: 13; opacity: 0; animation: proj .38s linear .22s forwards; }
@@ -505,9 +508,10 @@ html[data-theme='dark'] .forest3d-canvas { background: #0b1026; }
 .replay .arena { margin: 6px 0; }
 @media (prefers-reduced-motion: reduce) { .arena *, .arena-hero, .arena-unit { animation: none !important; } .arena-proj { display: none; } }
 /* the enemy's escort: they stand around the leader, flinch when it is hit, and one lunges back at every blow */
-.arena-minion { position: absolute; width: 11cqw; line-height: 0; z-index: 9; animation: bob 1.7s ease-in-out infinite; animation-delay: calc(var(--i) * -.4s); }
+.arena-minion { position: absolute; line-height: 0; animation: bob 1.7s ease-in-out infinite; animation-delay: calc(var(--i) * -.4s); }
 .arena-minion svg { width: 100%; height: auto; display: block; image-rendering: pixelated; filter: drop-shadow(0 1px 0 #0003); }
-.arena-minion.m0 { left: 59%; bottom: 9%; z-index: 12; } .arena-minion.m1 { left: 62%; bottom: 25%; } .arena-minion.m2 { left: 87%; bottom: 25%; width: 10cqw; } .arena-minion.m3 { left: 54%; bottom: 26%; width: 9.5cqw; }
+.arena-more { position: absolute; right: 2%; top: 34%; z-index: 15; font: 700 2.6cqw/1 system-ui, sans-serif; color: #fff; background: #0008; border-radius: 99px; padding: .6cqw 1.2cqw; }
+.arena-showdown { position: absolute; left: 50%; top: 3%; transform: translateX(-50%); z-index: 15; font: 800 2.4cqw/1 system-ui, sans-serif; color: #fff; background: #b4232acc; border-radius: 99px; padding: .7cqw 1.6cqw; letter-spacing: .03em; }
 .arena-minion.counter { animation: counter .7s ease-out .2s; }
 @keyframes counter { 0% { transform: translateX(0); } 35% { transform: translateX(-9cqw); } 55% { transform: translateX(-9cqw); } 100% { transform: translateX(0); } }
 .arena-minion.flinch { animation: flinch .35s ease-out; }
@@ -573,7 +577,7 @@ html[data-theme='dark'] .forest3d-canvas { background: #0b1026; }
 .hero-figure .hero-avatar { z-index: 2; }
 
 /* Companions in the arena: much larger than army units (which are 11cqw), standing in front of the hero. */
-.arena-unit.is-back { width: 8.5cqw; } /* sizes and lanes: see LANES in game/arena.ts */
+
 
 /* Backup reminder: a slim notice under the header. */
 .backup-reminder { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin: 8px 12px 0; padding: 8px 12px; border-radius: 10px; background: var(--surface-2, var(--surface)); border: 1px solid var(--border); font-size: 13.5px; }
@@ -870,7 +874,7 @@ html[data-theme='dark'] .forest3d-canvas { background: #0b1026; }
 .partner-hearts { position: absolute; top: -6px; right: -4px; font-size: 18px; line-height: 1; animation: float-up 1s ease-out forwards; }
 @keyframes float-up { to { transform: translateY(-22px); opacity: 0; } }
 .partner-text { display: grid; gap: 2px; min-width: 0; } .partner-text small { color: var(--muted); }
-.arena-partner { position: absolute; line-height: 0; animation: bob 1.3s ease-in-out infinite; --reach: 30cqw; }
+.arena-partner { position: absolute; /* place and size: partnerSlot in game/arena.ts */ line-height: 0; animation: bob 1.3s ease-in-out infinite; --reach: 30cqw; }
 .arena-partner svg { width: 100%; height: auto; display: block; filter: drop-shadow(0 1px 0 #0003); }
 .arena-partner.lunge { animation: lunge .6s ease-out .12s; } .arena-partner.cheer { animation: cheer .7s ease-in-out infinite; }
 

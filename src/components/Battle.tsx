@@ -56,7 +56,8 @@ export function BattleCompact() {
       <div className="battle-compact-body">
         <div className="battle-name">{b.boss && <span className="boss-tag">BOSS</span>}{b.enemy.name}</div>
         <HpBar b={b} />
-        {b.helpers.length > 0 && <div className="hint" data-testid="backlog-hint">🩹 {b.helpers.length} wounded {b.helpers.length === 1 ? 'enemy is' : 'enemies are'} still on the field{b.power.army.bonus > 0 ? ' · your army is wearing them down' : ' · a bigger army would clear them'}</div>}
+        {b.showdown && b.helpers.length > 0 && <div className="hint" data-testid="showdown-hint">⚔️ <b>Sunday showdown:</b> {b.helpers.length} {b.helpers.length === 1 ? 'enemy you lost to is' : 'enemies you lost to are'} back beside the boss ({b.helpers.map((h) => h.enemy.name).join(', ')}). Beat the boss and they all fall.</div>}
+        {!b.showdown && b.helpers.length > 0 && <div className="hint" data-testid="backlog-hint">🩹 {b.helpers.length} wounded {b.helpers.length === 1 ? 'enemy is' : 'enemies are'} still on the field{b.power.army.bonus > 0 ? ' · your army is wearing them down' : ' · a bigger army would clear them'}</div>}
         <div className="hint">{b.defeated ? 'Won! Loot arrives at midnight.' : `About ${Math.ceil(need / b.power.multiplier)} more focus minutes to win.`}</div>
       </div>
     </div>
@@ -167,7 +168,7 @@ export function BattlePanel() {
           <span aria-hidden="true">{ICON[y.outcome]}</span>
           <div>
             <b>Yesterday: {WORD[y.outcome]}{y.outcome === 'won' || y.outcome === 'lost' ? ` against ${y.enemy.name}` : ''}</b>
-            <div className="hint">{y.outcome === 'won' ? `You dealt ${y.damage} of ${y.hp} HP and looted ${y.gold} gold.` : y.outcome === 'frozen' ? 'Your weekly streak freeze covered the day. Your win streak is safe.' : `You dealt ${y.damage} of ${y.hp} HP. Nothing is lost: you just get no loot.`}</div>
+            <div className="hint">{y.outcome === 'won' ? `You dealt ${y.damage} of ${y.hp} HP and looted ${y.gold} gold.${y.showdown && y.cleared.length ? ` ${y.cleared.length} more ${y.cleared.length === 1 ? 'enemy' : 'enemies'} fell with it (${y.cleared.map((c) => c.enemy.name).join(', ')}): +${y.clearGold} gold.` : ''}` : y.outcome === 'frozen' ? 'Your weekly streak freeze covered the day. Your win streak is safe.' : `You dealt ${y.damage} of ${y.hp} HP. Nothing is lost: you just get no loot.`}</div>
           </div>
           <button onClick={dismiss} aria-label="Dismiss yesterday's result">OK</button>
         </div>
@@ -206,10 +207,11 @@ export function BattlePanel() {
       {log.length > 0 && (
         <ul className="battle-log" aria-label="Recent battles">
           {log.map((x) => (
-            <li key={x.day} className={x.outcome} data-day={x.day}>
-              <button className="log-btn" onClick={() => setReplay(x)} aria-label={`Replay ${dayLabel(x.day)}: ${x.enemy.name}, ${WORD[x.outcome]}`} title={`${dayLabel(x.day)} · ${x.enemy.name} · ${x.damage}/${x.hp} HP · ${WORD[x.outcome]}${x.gold ? ` · +${x.gold} gold` : ''} · click to replay`}>
+            <li key={x.day} className={`${x.outcome} ${x.clearedOn ? 'beaten' : ''} ${x.showdown && x.outcome === 'won' && x.cleared.length ? 'rout' : ''}`} data-day={x.day}>
+              <button className="log-btn" onClick={() => setReplay(x)} aria-label={`Replay ${dayLabel(x.day)}: ${x.enemy.name}, ${WORD[x.outcome]}`} title={`${dayLabel(x.day)} · ${x.enemy.name} · ${x.damage}/${x.hp} HP · ${WORD[x.outcome]}${x.clearedOn ? ` · beaten later, on ${dayLabel(x.clearedOn)}` : ''}${x.showdown && x.cleared.length ? ` · the boss fell with ${x.cleared.length} more: ${x.cleared.map((c) => c.enemy.name).join(', ')}` : ''}${x.gold ? ` · +${x.gold} gold` : ''} · click to replay`}>
                 <EnemyArt id={x.enemy.id} size={34} label={x.enemy.name} day={x.day} />
-                <span className="log-icon" aria-hidden="true">{ICON[x.outcome]}</span>
+                <span className="log-icon" aria-hidden="true">{x.clearedOn ? '✅' : ICON[x.outcome]}</span>
+                {x.showdown && x.outcome === 'won' && x.cleared.length > 0 && <span className="log-rout" data-testid="log-rout">👑 +{x.cleared.length}</span>}
                 <small>{dayLabel(x.day).split(',')[0]}</small>
               </button>
             </li>

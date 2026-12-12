@@ -77,3 +77,29 @@ describe('today is a projection and never changes the field', () => {
     expect(more.backlog).toEqual(lost.backlog); expect(more.today.survivor).toBeNull(); expect(more.today.cleared).toEqual([])
   })
 })
+
+describe('the Sunday showdown: everyone still on the field joins the boss', () => {
+  const SUN = BATTLE.gatherStart // the first showdown Sunday, the day before the campaign
+  const wk = (n: number) => addDays(SUN, n - 6) // n = 0 is that week's Monday
+  it('brings back the week\'s losses at half their remaining HP, even before the campaign began', () => {
+    const r = report([...sessionsOn(wk(0), 8), ...sessionsOn(wk(1), 8), ...sessionsOn(wk(4), 8), ...sessionsOn(wk(5), 8)], SUN) // Wednesday and Thursday missed: one is a rest day (streak freeze), one a loss
+    const sun = r.today; expect(sun.boss && sun.showdown).toBe(true)
+    const lost = [wk(2), wk(3)].filter((d) => byDay(r, d).outcome === 'lost'); expect(lost).toHaveLength(1)
+    expect(sun.helpers.map((h) => h.day)).toEqual(lost)
+    expect(sun.reinforce).toBe(Math.round(sun.helpers[0].hpLeft * BATTLE.bossReinforceShare)); expect(sun.hp).toBe(sun.ownHp + sun.reinforce)
+  })
+  it('never changes an earlier Sunday', () => {
+    const last = addDays(SUN, -7), r = report([...sessionsOn(addDays(last, -6), 8)], addDays(last, 1))
+    const b = byDay(r, last); expect(b.showdown).toBe(false); expect(b.helpers).toEqual([]); expect(b.reinforce).toBe(0)
+  })
+  it('beating the boss beats them all: they pay out and their lost days are marked as beaten', () => {
+    const r = report([...sessionsOn(wk(0), 8), ...sessionsOn(SUN, 11, 120)], addDays(SUN, 1)) // Tue-Sat lost, then a huge Sunday
+    const sun = byDay(r, SUN); expect(sun.outcome).toBe('won'); expect(sun.cleared.length).toBe([1, 2, 3, 4, 5].filter((i) => byDay(r, wk(i)).outcome === 'lost').length); expect(sun.cleared.length).toBeGreaterThanOrEqual(4); expect(sun.clearGold).toBeGreaterThan(0)
+    for (let i = 1; i <= 5; i++) { const lost = byDay(r, wk(i)); if (lost.outcome === 'lost') expect(lost.clearedOn).toBe(SUN) }
+    expect(r.backlog).toEqual([])
+  })
+  it('losing the showdown carries at most carryCap of them into the campaign', () => {
+    const r = report(sessionsOn(wk(0), 8), addDays(SUN, 1))
+    expect(byDay(r, SUN).outcome).toBe('lost'); expect(r.backlog.length).toBeLessThanOrEqual(BATTLE.carryCap); expect(r.today.helpers.length).toBe(r.backlog.length)
+  })
+})

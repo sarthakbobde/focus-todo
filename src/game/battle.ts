@@ -34,6 +34,8 @@ export interface Battle {
   reinforce: number
   survivor: Survivor | null // set when you lost: the day's enemy stays, wounded
   cleared: Survivor[] // survivors that fell this day (your extra damage, your army, or the boss)
+  showdown: boolean // a Sunday showdown: everyone still on the field fights beside the boss
+  clearedOn: string | null // for a lost day: the day its enemy was finally beaten (by the boss, your army or extra damage)
   chip: number // HP your army wore off the survivors this day
   clearGold: number
   damage: number // what you dealt
@@ -120,9 +122,14 @@ export function battleReport(data: Data, tz: string, goal: Goal | undefined, unl
     const enemy = enemyForDay(day), boss = isBossDay(day)
     // Enemies grow as you do (by your BASE stats), so training alone never makes a day trivial; gear, resolve and combos are your edge.
     const ownHp = enemyHp(enemy, base, total)
-    const camp = inCampaign(day)
-    const helpers = camp ? backlog : []
-    const reinforce = Math.round(helpers.reduce((n, h) => n + h.hpLeft, 0) * BATTLE.reinforceShare)
+    const camp = inCampaign(day), showdown = boss && day >= BATTLE.gatherStart
+    // On a showdown Sunday before the campaign began, the week's losses come back for the big fight (worked out the
+    // same way a campaign survivor is). Only Sundays from gatherStart on are affected, so no past result changes.
+    const weekLosses = (): Survivor[] => out.filter((x) => x.day >= weekStartOf(day) && x.outcome === 'lost' && !x.boss)
+      .map((x) => ({ day: x.day, enemy: x.enemy, hpLeft: Math.max(1, Math.round(x.ownHp * (1 - Math.min(0.99, x.damage / x.hp)))), hpMax: x.ownHp }))
+    const field = camp || showdown
+    const helpers = camp ? backlog : showdown ? weekLosses() : []
+    const reinforce = Math.round(helpers.reduce((n, h) => n + h.hpLeft, 0) * (showdown ? BATTLE.bossReinforceShare : BATTLE.reinforceShare))
     const hp = ownHp + reinforce
     const army = armySummary(armyOn(allUnits, day, tz))
     const pets = petBonusOn(collection, day, tz)
@@ -134,7 +141,7 @@ export function battleReport(data: Data, tz: string, goal: Goal | undefined, unl
     if (hits.length) hits[hits.length - 1].damage = Math.max(0, hits[hits.length - 1].damage + (damage - hits.reduce((s, h) => s + h.damage, 0)))
     const outcome: Outcome = day === today ? 'live' : defeated ? 'won' : frozen.has(day) ? 'frozen' : 'lost'
     // ---- the campaign: what the day does to the field ----
-    let next = camp ? backlog.map((h) => ({ ...h })) : []
+    let next = field ? helpers.map((h) => ({ ...h })) : []
     const cleared: Survivor[] = []
     let survivor: Survivor | null = null, chip = 0
     const hurt = (amount: number) => { // wear the oldest survivors down first
@@ -143,7 +150,7 @@ export function battleReport(data: Data, tz: string, goal: Goal | undefined, unl
         if (h.hpLeft > amount) { h.hpLeft -= amount; amount = 0 } else { amount -= h.hpLeft; cleared.push(next.shift()!) }
       }
     }
-    if (camp) {
+    if (field) {
       if (defeated) { if (boss) { cleared.push(...next); next = [] } else hurt(damage - hp) } // the boss falling routs everyone; extra damage spills onto survivors
       else if (outcome === 'lost') survivor = { day, enemy, hpLeft: Math.max(1, Math.round(ownHp * (1 - Math.min(0.99, damage / hp)))), hpMax: ownHp }
       if (day !== today) { chip = Math.round(army.bonus * BATTLE.armyClear * ownHp); hurt(chip) } // the army fights on while you rest
@@ -152,9 +159,12 @@ export function battleReport(data: Data, tz: string, goal: Goal | undefined, unl
     }
     const clearGold = outcome === 'live' ? 0 : cleared.reduce((n, h) => n + Math.round(h.enemy.gold * BATTLE.clearGoldShare), 0)
     if (day !== today) backlog = next
-    out.push({ day, enemy, boss, hp, ownHp, campaign: camp, helpers, reinforce, survivor: outcome === 'lost' ? survivor : null, cleared, chip, clearGold, damage, sessions: a.sessions, tasks: a.tasks, hits, outcome, defeated, gold: outcome === 'won' ? enemy.gold : 0, power: { base, gear, army, pets, multiplier } })
+    out.push({ day, enemy, boss, hp, ownHp, campaign: camp, helpers, reinforce, survivor: outcome === 'lost' ? survivor : null, cleared, showdown, clearedOn: null, chip, clearGold, damage, sessions: a.sessions, tasks: a.tasks, hits, outcome, defeated, gold: outcome === 'won' ? enemy.gold : 0, power: { base, gear, army, pets, multiplier } })
   }
 
+  // mark each lost day whose enemy fell later, so the log can show it was beaten in the end
+  const byDayAll = new Map(out.map((b) => [b.day, b]))
+  for (const b of out) if (b.outcome !== 'live') for (const c of b.cleared) { const lost = byDayAll.get(c.day); if (lost) lost.clearedOn = b.day }
   const todayBattle = out[out.length - 1]
   const resolved = out.slice(0, -1)
   let streak = 0, best = 0, wins = 0, losses = 0, loot = 0
