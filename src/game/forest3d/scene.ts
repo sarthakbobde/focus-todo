@@ -6,12 +6,13 @@ import {
   HemisphereLight, IcosahedronGeometry, InstancedMesh, Material, Mesh, MeshBasicMaterial, MeshLambertMaterial, Object3D, PerspectiveCamera,
   Points, PointsMaterial, Raycaster, Scene, SphereGeometry, Vector2, WebGLRenderer,
 } from 'three'
+import { daylightAt, type Daylight } from './daylight'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import type { Plant } from './flora'
 import { forestRadius, hash01, type Placed } from './layout'
 
-export interface SceneState { trees: Placed[]; plants: Plant[]; night: boolean; setKey: string }
+export interface SceneState { trees: Placed[]; plants: Plant[]; light: Daylight; setKey: string }
 export interface ForestScene {
   update(s: SceneState): void
   grow(treeId: string): void // play the "growing" animation for one tree
@@ -137,8 +138,6 @@ const FRUIT: Record<string, string> = { pine: '#d93a3a', oak: '#f08a1c', palm: '
 const palette = (setKey: string) => SETS[setKey] ?? SETS.default
 const FRUIT_OFFSETS: [number, number, number][] = [[0.6, 1.5, 0.3], [-0.5, 1.7, 0.4], [0.2, 2.1, -0.6], [-0.3, 1.3, -0.5], [0.7, 1.9, -0.2]]
 
-const SKY = { day: new Color('#bfe3ff'), night: new Color('#0b1026') }
-const GROUND = { day: new Color('#63ae5c'), night: new Color('#1d3a2a') }
 
 export function createForestScene(canvas: HTMLCanvasElement, opts: { reducedMotion: boolean }): ForestScene | null {
   let renderer: WebGLRenderer
@@ -151,16 +150,16 @@ export function createForestScene(canvas: HTMLCanvasElement, opts: { reducedMoti
   const hemi = new HemisphereLight(0xffffff, 0x4a6b3a, 1.0), sun = new DirectionalLight(0xffffff, 1.5), amb = new AmbientLight(0xffffff, 0.15)
   sun.position.set(30, 50, 20); scene.add(hemi, sun, amb)
 
-  const ground = new Mesh(new CircleGeometry(1, 72).rotateX(-Math.PI / 2), new MeshLambertMaterial({ color: GROUND.day }))
+  const ground = new Mesh(new CircleGeometry(1, 72).rotateX(-Math.PI / 2), new MeshLambertMaterial({ color: '#63ae5c' }))
   scene.add(ground)
 
   // Stars sit low in the sky (the camera looks down at the forest, so only the band just above the horizon is ever in view).
   const starPos = new Float32Array(900 * 3)
   for (let i = 0; i < 900; i++) { const a = hash01(`sa${i}`) * Math.PI * 2, e = 0.02 + hash01(`se${i}`) * 0.6; starPos.set([Math.cos(a) * Math.cos(e) * 600, Math.sin(e) * 600, Math.sin(a) * Math.cos(e) * 600], i * 3) }
   const starGeo = new BufferGeometry(); starGeo.setAttribute('position', new Float32BufferAttribute(starPos, 3))
-  const stars = new Points(starGeo, new PointsMaterial({ color: 0xffffff, size: 3, sizeAttenuation: false, fog: false })); stars.visible = false
+  const starMat = new PointsMaterial({ color: 0xffffff, size: 3, sizeAttenuation: false, fog: false, transparent: true, opacity: 0 }), stars = new Points(starGeo, starMat); stars.visible = false
   scene.add(stars)
-  // the sun by day, the moon by night: one disc low over the horizon
+  // the sun by day, the moon by night: one disc that rises on the left of the starting view, arcs over and sets on the right
   const orbMat = new MeshBasicMaterial({ color: '#fff0a8', fog: false })
   const orb = new Mesh(new SphereGeometry(1, 20, 14), orbMat)
   // placed where the starting camera looks (it faces the centre from +x,+z), a little to the right
@@ -182,7 +181,7 @@ export function createForestScene(canvas: HTMLCanvasElement, opts: { reducedMoti
 
   // ---- state ----
   let mounted: Object3D[] = [], disposables: { dispose(): void }[] = []
-  let current: SceneState = { trees: [], plants: [], night: false, setKey: 'default' }
+  let current: SceneState = { trees: [], plants: [], light: daylightAt(12), setKey: 'default' }
   let radius = 14, dirty = true, running = true, visible = true
   const meshTrees = new Map<InstancedMesh, Placed[]>() // instance id -> tree, per mesh, for hover picking
   const treeIndex = new Map<string, { mesh: InstancedMesh; i: number; base: Object3D }[]>() // for the grow animation
@@ -281,18 +280,23 @@ export function createForestScene(canvas: HTMLCanvasElement, opts: { reducedMoti
     radius = forestRadius(s.trees.length)
     // the ground is much wider than the forest and fades into the sky with fog, so there is a believable horizon
     ground.scale.setScalar(radius * 4.2)
-    scene.fog = new Fog(s.night ? SKY.night : SKY.day, radius * 1.6, radius * 5.2)
+    scene.fog = new Fog(s.light.sky, radius * 1.6, radius * 5.2)
     dirty = true
   }
 
   function restyle(s: SceneState) {
-    const sky = s.night ? SKY.night : SKY.day
+    const L = s.light, sky = new Color(L.sky)
     scene.background = sky; if (scene.fog) (scene.fog as Fog).color.copy(sky)
-    ;(ground.material as MeshLambertMaterial).color.copy(s.night ? GROUND.night : GROUND.day)
-    hemi.color.set(s.night ? '#5a6bb0' : '#ffffff'); hemi.groundColor.set(s.night ? '#10182e' : '#4a6b3a'); hemi.intensity = s.night ? 0.9 : 1.0
-    sun.color.set(s.night ? '#9fb4ff' : '#fff4dc'); sun.intensity = s.night ? 0.7 : 1.5
-    stars.visible = s.night
-    orbMat.color.set(s.night ? '#e8ecff' : '#fff0a8'); orb.scale.setScalar(s.night ? 17 : 24)
+    ;(ground.material as MeshLambertMaterial).color.set(L.ground)
+    hemi.color.set(L.hemiSky); hemi.groundColor.set(L.hemiGround); hemi.intensity = L.hemi
+    sun.color.set(L.sunColor); sun.intensity = L.sun
+    starMat.opacity = L.stars; stars.visible = L.stars > 0.02
+    orbMat.color.set(L.orbColor); orb.scale.setScalar(L.orbSize)
+    // the starting camera sits at +x,+z looking at the centre, so the sky it sees is towards -x,-z (angle about -2.23)
+    const ang = -2.23 + (L.orbArc - 0.5) * 0.75 // rises on the left of that view, sets on the right
+    orb.position.set(Math.cos(ang) * 540, 10 + Math.sin(Math.PI * L.orbArc) * 30, Math.sin(ang) * 540)
+    // the direct light comes from the disc's side of the sky; kept fairly high so low sun or moon light still reaches the trees
+    sun.position.set(Math.cos(ang) * 40, 38 + Math.sin(Math.PI * L.orbArc) * 18, Math.sin(ang) * 40)
     dirty = true
   }
 
@@ -372,7 +376,7 @@ export function createForestScene(canvas: HTMLCanvasElement, opts: { reducedMoti
       clear(); controls.dispose()
       for (const g of Object.values(geo)) g.dispose()
       for (const m of [trunkBrown, trunkGrey, white, stemGreen, rockGrey, cream, shadowMat]) m.dispose()
-      ground.geometry.dispose(); (ground.material as Material).dispose(); starGeo.dispose(); (stars.material as Material).dispose(); orb.geometry.dispose(); orbMat.dispose()
+      ground.geometry.dispose(); (ground.material as Material).dispose(); starGeo.dispose(); starMat.dispose(); orb.geometry.dispose(); orbMat.dispose()
       renderer.dispose(); renderer.forceContextLoss()
     },
   }

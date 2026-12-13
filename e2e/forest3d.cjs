@@ -76,10 +76,10 @@ const waitDrawn = (page) => page.waitForFunction(() => { const c = document.quer
   step(`hovering a tree shows its details: "${tip.replace(/\s+/g, ' ').trim()}"`)
   await page.mouse.move(box.x + 5, box.y + 5); await page.waitForTimeout(150)
 
-  // the theme drives day / night
-  assert.equal((await data(page)).night, 'false')
-  await page.click('.theme-toggle'); await page.waitForFunction(() => document.querySelector('.forest3d-canvas').dataset.night === 'true', null, { timeout: 5000 })
-  step('switching to dark mode turns the forest to night')
+  // the clock drives the time of day, not the theme
+  const phase0 = (await data(page)).phase; assert.ok(phase0, 'the forest knows the time of day')
+  await page.click('.theme-toggle'); await page.waitForTimeout(700); assert.equal((await data(page)).phase, phase0)
+  step(`the forest follows the clock (${phase0} now); switching the theme does not change it`)
   await page.click('.theme-toggle')
 
   // list <-> 3D, remembered
@@ -93,6 +93,16 @@ const waitDrawn = (page) => page.waitForFunction(() => { const c = document.quer
   // the equipped tree set restyles the scene
   assert.equal((await data(page)).set, 'default')
   assert.deepEqual(errors, [], 'console/page errors: ' + JSON.stringify(errors))
+  // ---- the time of day, with the browser clock set (UTC, so the seed's time zone is UTC too)
+  for (const [at, phase, night] of [['2026-12-13T13:00:00Z', 'midday', 'false'], ['2026-12-13T23:00:00Z', 'night', 'true']]) {
+    const c3 = await browser.newContext({ viewport: { width: 1000, height: 800 }, timezoneId: 'UTC' }), p3 = await c3.newPage()
+    await p3.clock.install({ time: new Date(at) }); await p3.addInitScript(seed, 'default'); await p3.goto(BASE); await p3.waitForSelector('.timer')
+    await p3.click('nav button:text("Forest")'); await waitDrawn(p3)
+    await p3.waitForFunction((ph) => document.querySelector('.forest3d-canvas').dataset.phase === ph, phase, { timeout: 5000 })
+    assert.equal((await data(p3)).night, night); await c3.close()
+  }
+  step('at 13:00 the forest shows midday, at 23:00 night')
+
   await browser.close()
 
   // ================= WebGL unavailable: graceful fallback =================

@@ -9,14 +9,17 @@ import { sessionDay } from '../reports/compute'
 import { treeGlyph, treeSetAt, treeSetSince } from '../game/trees'
 import { useGame } from '../game/useGame'
 import { useStore } from '../store'
-import { useEffectiveTheme } from '../theme'
+import { daylightAt, hourIn } from '../game/forest3d/daylight'
 
 // Hosts the 3D scene. three.js (~0.5 MB) is imported on first render of this component, never earlier, so the rest of
 // the app does not pay for it. If WebGL is unavailable we tell the parent, which shows the emoji forest instead.
 export function Forest3D({ onUnsupported }: { onUnsupported: () => void }) {
   const sessions = useStore((s) => s.sessions), tasks = useStore((s) => s.tasks), tz = useStore((s) => s.settings.timeZone)
   const g = useGame()
-  const night = useEffectiveTheme() === 'dark'
+  // the forest follows the clock (in your time zone): checked every 5 minutes, and it blends smoothly between times of day
+  const [now, setNow] = useState(() => Date.now())
+  useEffect(() => { const id = setInterval(() => setNow(Date.now()), 5 * 60_000); return () => clearInterval(id) }, [])
+  const light = useMemo(() => daylightAt(hourIn(tz, now)), [tz, now]), night = light.phase === 'night'
   const setKey = g.equipped.trees, log = useStore((s) => s.settings.treeSetLog)
   const since = useStore((s) => treeSetSince(setKey, s.unlocks))
 
@@ -56,7 +59,7 @@ export function Forest3D({ onUnsupported }: { onUnsupported: () => void }) {
   useEffect(() => {
     const sc = sceneRef.current
     if (!sc || !ready) return
-    sc.update({ trees: placed, plants, night, setKey })
+    sc.update({ trees: placed, plants, light, setKey })
     // a tree that has JUST finished grows in; trees that merely appear (page load, sync) do not animate
     const ids = new Set(placed.map((p) => p.id))
     if (seenIds.current) {
@@ -64,17 +67,17 @@ export function Forest3D({ onUnsupported }: { onUnsupported: () => void }) {
       if (fresh) sc.grow(fresh.id)
     }
     seenIds.current = ids
-  }, [placed, plants, night, setKey, ready])
+  }, [placed, plants, light, setKey, ready])
 
   // lightweight read-out of what the scene is drawing (used by the browser test, and handy for debugging)
   useEffect(() => {
     if (!ready) return
     const id = setInterval(() => {
       const st = sceneRef.current?.stats(), c = canvasRef.current
-      if (st && c) { c.dataset.night = String(night); c.dataset.set = setKey; c.dataset.trees = String(st.trees); c.dataset.plants = String(st.plants); c.dataset.triangles = String(st.triangles); c.dataset.drawCalls = String(st.drawCalls); c.dataset.azimuth = String(st.azimuth) }
+      if (st && c) { c.dataset.night = String(night); c.dataset.phase = light.phase; c.dataset.set = setKey; c.dataset.trees = String(st.trees); c.dataset.plants = String(st.plants); c.dataset.triangles = String(st.triangles); c.dataset.drawCalls = String(st.drawCalls); c.dataset.azimuth = String(st.azimuth) }
     }, 300)
     return () => clearInterval(id)
-  }, [ready, night, setKey])
+  }, [ready, night, light.phase, setKey])
 
   const tipBox = tip && wrapRef.current ? wrapRef.current.getBoundingClientRect() : null
   const tipSet = tip?.t.set ?? setKey
