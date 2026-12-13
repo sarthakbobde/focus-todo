@@ -1,5 +1,5 @@
 import { Journey } from './components/Journey'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState, useSyncExternalStore } from 'react'
 import { Celebration } from './components/Celebration'
 import { Forest } from './components/Forest'
 import { Icon } from './components/icons'
@@ -27,10 +27,11 @@ import './App.css'
 
 // Storage is async (IndexedDB), so the store starts empty and fills in a moment later.
 // Rendering or syncing before hydration would show/push an empty state.
+// Whether the saved data has loaded from IndexedDB (the app shows nothing until then). useSyncExternalStore subscribes
+// and re-reads hasHydrated() in one step. The old useState + useEffect version could miss the "finished" event when
+// IndexedDB answered between the first render and the effect, and then showed a blank page forever.
 function useHydrated() {
-  const [ok, setOk] = useState(useStore.persist.hasHydrated())
-  useEffect(() => useStore.persist.onFinishHydration(() => setOk(true)), [])
-  return ok
+  return useSyncExternalStore(useStore.persist.onFinishHydration, useStore.persist.hasHydrated)
 }
 
 type Tab = 'tasks' | 'stats' | 'forest' | 'journey' | 'hero' | 'settings'
